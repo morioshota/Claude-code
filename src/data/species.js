@@ -1,4 +1,4 @@
-/* 種族データ: タイプごと6種族×10タイプ=60種族のドット絵(12px幅の文字列グリッド)。
+/* 種族データ: タイプごと6種族×11タイプ=66種族(2026-12にバスケット〈ETF〉の6種族を追加)のドット絵(12px幅の文字列グリッド)。
    2026-09末: 3Dの部品モデル方式(creature3d/rigs)は「表情が不気味・何の動物か分からない」
    (不気味の谷)というオーナー指摘で撤回し、9月上旬までの手描きドット方式に戻した。
    並びは「旧30種族を偶数番目(0,2,4)・新30種族を奇数番目(1,3,5)」——抽選は
@@ -17,6 +17,7 @@ const CREATURE_LOOK = {
   tech:   { bodies: ["#22d3ee", "#06b6d4", "#67e8f9"], belly: "#cffafe", accent: "#0e7490" },
   money:  { bodies: ["#a3e635", "#84cc16", "#bef264"], belly: "#f7fee7", accent: "#ca8a04" },
   market: { bodies: ["#e879f9", "#d946ef", "#f0abfc"], belly: "#fae8ff", accent: "#f472b6" },
+  basket: { bodies: ["#d4a373", "#c8915a", "#e0b98a"], belly: "#fdf0dc", accent: "#e8553a" },
 };
 
 /*
@@ -738,6 +739,87 @@ const SPECIES_POOL = {
       "wwbssssssbbb",
       ".wssssss...b",
       "............",
+    ]},
+  ],
+  // 2026-12 追加: バスケット(ETF・投資信託)。テーマは「たくさんが集まってひとつ」
+  // (新しいタイプなので旧/新の偶数・奇数の並びは無い。1番目がカッコいい枠)
+  basket: [
+    { name: "カゴたまご", px: [
+      "...nnnnnn...",
+      "..n......n..",
+      ".nww.cc.wwn.",
+      ".nwwwccwwwn.",
+      "nnnnnnnnnnnn",
+      ".bbbbbbbbbb.",
+      ".bbebbbbebb.",
+      ".bbbbaabbbb.",
+      ".nnbbnnbbnn.",
+      "..bbnnbbnn..",
+      "...oo..oo...",
+    ]},
+    { name: "フェニックス", px: [
+      "....y..y....",
+      "a...bbbb...a",
+      "aa.bebbeb.aa",
+      "aaabbyybbaaa",
+      ".aabbbbbbaa.",
+      "..aabssbaa..",
+      "...bssssb...",
+      "....bbbb....",
+      "...aaaaaa...",
+      "...aayyaa...",
+      "...ayyyya...",
+      "....ayya....",
+      ".....aa.....",
+    ]},
+    { name: "ミツバチ", px: [ // 黄色と黒のしま・羽・おしりの針
+      "......ww.ww.",
+      ".o...wwwwwww",
+      "..o...wwwww.",
+      ".yyyyyoyoyo.",
+      "yyeyyyoyoyo.",
+      "yyyyyyoyoyoo",
+      ".yyyyyoyoyo.",
+      "..o.o..o.o..",
+    ]},
+    { name: "ペンギン", px: [ // 黒い背中・白いおなか・黄色いくちばし
+      "...oooo.....",
+      "..oooooo....",
+      ".oowwwwoo...",
+      ".owewwewo...",
+      ".owwyywwo...",
+      "oowwwwwwoo..",
+      "o.owwwwo.o..",
+      "..owwwwo....",
+      "...oooo.....",
+      "..yy..yy....",
+    ]},
+    { name: "つみき", px: [
+      ".....yyyy...",
+      ".....ywyy...",
+      ".....yyyy...",
+      "...aaaaa....",
+      "...awaaa....",
+      "...aaaaa....",
+      ".bbbbbbbbbb.",
+      ".bbebbbbebb.",
+      ".bbbbssbbbb.",
+      ".bbbbbbbbbb.",
+      "..oo....oo..",
+    ]},
+    { name: "さかなのむれ", px: [
+      "..bbb.b.....",
+      ".bebbbb.....",
+      "..sss.b.....",
+      "............",
+      ".....bbbbb.b",
+      "....bebbbbbb",
+      "....bssbbbbb",
+      ".....ssss..b",
+      "............",
+      "..bbb.b.....",
+      ".bebbbb.....",
+      "..sss.b.....",
     ]},
   ],
 };

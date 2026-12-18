@@ -628,6 +628,7 @@ export default function KabuDex() {
         .kzHoloT-tech   { background-image: linear-gradient(rgba(255,255,255,.14) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.14) 1px, transparent 1px), radial-gradient(circle, rgba(255,255,255,.3) 0 1.4px, transparent 2px); background-size: 12px 12px, 12px 12px, 24px 24px; }
         .kzHoloT-money  { background-image: radial-gradient(circle, transparent 0 3px, rgba(255,255,255,.22) 3px 4.4px, transparent 5px); background-size: 15px 15px; }
         .kzHoloT-market { background-image: linear-gradient(45deg, rgba(255,255,255,.15) 25%, transparent 25% 75%, rgba(255,255,255,.15) 75%), linear-gradient(45deg, rgba(255,255,255,.15) 25%, transparent 25% 75%, rgba(255,255,255,.15) 75%); background-size: 16px 16px; background-position: 0 0, 8px 8px; }
+        .kzHoloT-basket { background-image: repeating-linear-gradient(0deg, rgba(255,255,255,.15) 0 2px, transparent 2px 8px), repeating-linear-gradient(90deg, rgba(255,255,255,.08) 0 4px, transparent 4px 8px); background-size: auto; }
         @keyframes kzHoloDrift { from{background-position:0% 0%} to{background-position:220% 220%} }
         /* 走査光。ステージ2から出す。出だしは銘柄ごとにずらす(DexCard側のanimationDelay) */
         .kzHoloBeam { background: linear-gradient(105deg,

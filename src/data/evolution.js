@@ -38,6 +38,7 @@ export const EVO_POOLS = {
   tech:   ["halo", "flower", "aura"],
   money:  ["flower", "aura", "scarf"],
   market: ["ribbon", "wings", "scarf"],
+  basket: ["ribbon", "halo", "wand"],
 };
 
 export const evoPoolFor = (type) => EVO_POOLS[type] || EVO_POOLS.metal;

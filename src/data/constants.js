@@ -17,6 +17,8 @@ const TYPES = {
   tech:   { label: "テック",   sub: "IT・半導体",       icon: "💻", color: "#22d3ee", dark: "#0d3540" },
   money:  { label: "マネー",   sub: "金融",             icon: "💹", color: "#a3e635", dark: "#293a0e" },
   market: { label: "マーケット", sub: "小売・サービス", icon: "🛒", color: "#e879f9", dark: "#3c1444" },
+  // 2026-12 追加(オーナー要望): 日経225・S&P500などのETF・投資信託。たくさんの銘柄をひとつのカゴにまとめたもの
+  basket: { label: "バスケット", sub: "ETF・投資信託", icon: "🧺", color: "#d4a373", dark: "#3d2a16" },
 };
 
 const RARITIES = [
@@ -52,7 +54,7 @@ const ACHIEVEMENTS = [
   { id: "first",   icon: "🎉", name: "はじめてのゲット",   desc: "銘柄を1件登録する" },
   { id: "col10",   icon: "📚", name: "コレクター",         desc: "10銘柄を登録する" },
   { id: "type5",   icon: "🧭", name: "タイプハンター",     desc: "5タイプの銘柄を発見" },
-  { id: "typeAll", icon: "🌈", name: "タイプコンプリート", desc: "全10タイプを発見" },
+  { id: "typeAll", icon: "🌈", name: "タイプコンプリート", desc: "10タイプを発見" },
   { id: "note1",   icon: "🔬", name: "フィールドワーカー", desc: "生態調査記録を1件保存" },
   { id: "note10",  icon: "🎓", name: "カブ博士",           desc: "生態調査記録を合計10件" },
   { id: "stage4",  icon: "👑", name: "マスター調査員",     desc: "1銘柄をステージ4まで育成" },
@@ -63,7 +65,7 @@ const ACHIEVEMENTS = [
   { id: "ultraEvo", icon: "🌈", name: "ゴッドえんしゅつ",   desc: "超レア進化演出（5%）を引き当てる" },
   { id: "check1",   icon: "🔔", name: "てんけんたい",       desc: "トリガー点検をおこなう" },
   { id: "species10", icon: "🔍", name: "しゅぞくウォッチャー", desc: "10種族と出会う（種族図鑑）" },
-  { id: "species30", icon: "🗺️", name: "しゅぞくはかせ",     desc: "30種族と出会う（全60種族の半分）" },
+  { id: "species30", icon: "🗺️", name: "しゅぞくはかせ",     desc: "30種族と出会う（種族図鑑）" },
   { id: "memo30",    icon: "📝", name: "メモま",             desc: "クイックメモを合計30件" },
   { id: "lesson1",   icon: "🎓", name: "ふりかえり上手",     desc: "卒業アルバムに「学んだこと」を残す" },
   { id: "plan1",     icon: "🧭", name: "じゅんびばんたん",   desc: "🧭つぎの一手に計画を控える" },

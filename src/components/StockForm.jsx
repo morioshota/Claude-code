@@ -56,6 +56,11 @@ function StockForm({ initial, onSave, onCancel }) {
             </button>
           ))}
         </div>
+        {f.type === "basket" && (
+          <div style={{ fontSize: 10.5, color: "#8b93b8", marginTop: 6, lineHeight: 1.6 }}>
+            🧺 東証のETF（例: 1321）や米国のETF（例: VOO）は、証券コード・ティッカーを入れると参考株価が取れます。投資信託はコードが無いので株価は自動で取れません。PERなどの指標はETFでは「—」になることが多いです。
+          </div>
+        )}
 
         <label style={label}>ステータス</label>
         <div style={{ display: "flex", gap: 6 }}>
