@@ -309,11 +309,13 @@ const lockScroll = () => {
   if (typeof document === "undefined" || lockCount++ > 0) return;
   document.documentElement.style.overflow = "hidden";
   document.body.style.overflow = "hidden";
+  document.documentElement.classList.add("kzLocked"); // 裏の図鑑カードの演出を止める(重さ対策)
 };
 const unlockScroll = () => {
   if (typeof document === "undefined" || lockCount === 0 || --lockCount > 0) return;
   document.documentElement.style.overflow = "";
   document.body.style.overflow = "";
+  document.documentElement.classList.remove("kzLocked");
 };
 
 function Overlay({ onClose, children, z = 50 }) {

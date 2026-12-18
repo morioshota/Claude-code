@@ -762,6 +762,11 @@ export default function KabuDex() {
         @keyframes kzGlint { 0%,100%{ transform: scale(.28) rotate(0deg); opacity:.35 } 50%{ transform: scale(1) rotate(45deg); opacity:1 } }
         @keyframes kzGlintGlow { 0%,100%{ transform: scale(.5) rotate(0deg); opacity:.18 } 50%{ transform: scale(1.55) rotate(45deg); opacity:.65 } }
 
+        /* 重さ対策(2026-12・オーナー指摘「重くなって真っ暗になる」): 画面外の図鑑カード(cardfx.js が kzOff を付ける)と、
+           詳細などを開いているあいだの裏のカードは、アニメを止める。画面外は描画も省く(content-visibility) */
+        .kzOff, .kzOff * { animation: none !important; }
+        .kzOff { content-visibility: auto; contain-intrinsic-size: auto 280px; }
+        .kzLocked .kzCardRoot, .kzLocked .kzCardRoot * { animation-play-state: paused !important; }
         .kzTopBtn { -webkit-tap-highlight-color: transparent; font-family: inherit; }
         .kzTopBtn:active { transform: scale(.94); }
         /* ---- ガラス調のパネル(数値のまとめ等)。HD-2D試作と同じ質感 ---- */

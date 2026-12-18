@@ -97,6 +97,7 @@ function DexCard({ stock, onClick, stopLossState, aimState }) {
   return (
     <button
       ref={rootRef}
+      className="kzCardRoot"
       onClick={onClick}
       onPointerMove={(e) => { if (e.pointerType !== "touch") setPointer(rootRef.current, e.clientX, e.clientY); }}
       onPointerDown={(e) => setPointer(rootRef.current, e.clientX, e.clientY)}

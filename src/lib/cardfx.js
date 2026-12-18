@@ -79,12 +79,27 @@ const wire = () => {
 };
 
 /* カードの登録。戻り値を呼ぶと解除される */
+/* 画面の外にあるカードは演出を止める(2026-12・オーナー指摘「触っていると重くなって真っ暗になる」)。
+   カードごとに無限ループのアニメ(虹の枠・後光・王冠・なごり・まわるほし…)が何層も重なっていて、
+   枚数が増えると iPhone のメモリ(描画の層)が足りなくなり、ページごと落ちて真っ暗になっていた。
+   画面外のカードには kzOff を付け、CSS でアニメを外して描画も省く(KabuDex.jsx の .kzOff) */
+let io = null;
+const offObserver = () => {
+  if (io || typeof IntersectionObserver === "undefined") return io;
+  io = new IntersectionObserver((entries) => {
+    entries.forEach((en) => en.target.classList.toggle("kzOff", !en.isIntersecting));
+  }, { rootMargin: "240px 0px" });
+  return io;
+};
+
 export const registerCard = (el) => {
   if (!el) return () => {};
   wire();
   cards.add(el);
+  const ob = offObserver();
+  if (ob) ob.observe(el);
   kick();
-  return () => { cards.delete(el); };
+  return () => { cards.delete(el); if (ob) ob.unobserve(el); };
 };
 
 export const setPointer = (el, x, y) => { pointer = { el, x, y }; kick(); };
