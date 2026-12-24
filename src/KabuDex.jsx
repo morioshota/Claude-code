@@ -764,9 +764,14 @@ export default function KabuDex() {
         @keyframes kzGlintGlow { 0%,100%{ transform: scale(.5) rotate(0deg); opacity:.18 } 50%{ transform: scale(1.55) rotate(45deg); opacity:.65 } }
 
         /* 重さ対策(2026-12・オーナー指摘「重くなって真っ暗になる」): 画面外の図鑑カード(cardfx.js が kzOff を付ける)と、
-           詳細などを開いているあいだの裏のカードは、アニメを止める。画面外は描画も省く(content-visibility) */
+           詳細などを開いているあいだの裏のカードは、アニメを止める。画面外は重い装飾の層も外す */
         .kzOff, .kzOff * { animation: none !important; }
-        .kzOff { content-visibility: auto; contain-intrinsic-size: auto 280px; }
+        /* ⚠ content-visibility は使わない: 画面外の高さが仮の値(280px)になり、今日タブの行(約120px)などが
+           出入りするたびに伸び縮みして、iPhoneで画面が上下にブレ続けた(2026-12・オーナー指摘)。
+           代わりに、位置や高さに関わらない重ね物の層だけを外してメモリを空ける */
+        .kzOff .kzHoloSheet, .kzOff .kzHoloFine, .kzOff .kzHoloBeam, .kzOff .kzGlare, .kzOff .kzUr { display: none; }
+        .kzOff .kzCard3d { will-change: auto; transform: none; transform-style: flat; transition: none; }
+        .kzOff .kzCardFg, .kzOff .kzCardHero { transform: none; }
         .kzLocked .kzCardRoot, .kzLocked .kzCardRoot * { animation-play-state: paused !important; }
         .kzTopBtn { -webkit-tap-highlight-color: transparent; font-family: inherit; }
         .kzTopBtn:active { transform: scale(.94); }

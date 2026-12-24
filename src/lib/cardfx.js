@@ -82,7 +82,8 @@ const wire = () => {
 /* 画面の外にあるカードは演出を止める(2026-12・オーナー指摘「触っていると重くなって真っ暗になる」)。
    カードごとに無限ループのアニメ(虹の枠・後光・王冠・なごり・まわるほし…)が何層も重なっていて、
    枚数が増えると iPhone のメモリ(描画の層)が足りなくなり、ページごと落ちて真っ暗になっていた。
-   画面外のカードには kzOff を付け、CSS でアニメを外して描画も省く(KabuDex.jsx の .kzOff) */
+   画面外のカードには kzOff を付け、CSS でアニメと重い装飾の層を外す(KabuDex.jsx の .kzOff)。
+   ⚠ 今日・分析・アルバムの枠(SectionFx)もここに登録される。kzOff で高さが変わる指定をしないこと */
 let io = null;
 const offObserver = () => {
   if (io || typeof IntersectionObserver === "undefined") return io;

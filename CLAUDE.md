@@ -180,7 +180,7 @@ npm run build    # 本番ビルド(dist/)
 ## 重さ対策（2026-12・オーナー指摘「触っていると重くなって真っ暗になる」）
 
 - 図鑑カード1枚に無限ループのアニメが十数個（虹の枠・後光・王冠・走査光・なごり・まわるほし・まばたき…）重なっていて、枚数が増えるとiPhoneの描画メモリが足りなくなり、ページごと落ちて真っ暗になっていた（30枚で約450本が同時に動いていた）
-- `lib/cardfx.js` の `registerCard` が IntersectionObserver で**画面外（上下240px より外）のカードに `kzOff`** を付け、CSS（`KabuDex.jsx`）で `.kzOff *{animation:none}`＋`content-visibility:auto` にする。詳細などの `Overlay` を開いているあいだは html に `kzLocked` を付けて、裏のカード（`.kzCardRoot`）のアニメを一時停止する
+- `lib/cardfx.js` の `registerCard` が IntersectionObserver で**画面外（上下240px より外）のカードに `kzOff`** を付け、CSS（`KabuDex.jsx`）で `.kzOff *{animation:none}`＋虹・光沢などの重ね物の層を `display:none` にする。⚠ **`content-visibility` は使わないこと**——最初はこれで描画も省いていたが、画面外の高さが仮の280pxになり、同じ仕組みに登録される今日タブの行（`SectionFx`・約120px）が出入りのたびに伸び縮みして、iPhoneで画面が上下にブレ続けた（2026-12・オーナー指摘）。`kzOff` で高さが変わる指定は禁止。テスト: `npm run build && node test/ui-scroll.mjs`（本物のブラウザで各タブをスクロールし、高さが変わらないか確かめる）。詳細などの `Overlay` を開いているあいだは html に `kzLocked` を付けて、裏のカード（`.kzCardRoot`）のアニメを一時停止する
 - ⚠ 演出を足すときは「画面外・裏では止まる」ことを確かめること（`document.getAnimations().length` で数えられる）
 
 ## iPhoneの画面上端と、銘柄詳細の閉じる・うら面ボタン（2026-11・オーナー指摘「上の方がボヤけて見づらい・押しづらい」）
