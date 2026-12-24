@@ -14,6 +14,7 @@ import { holdingOf, pnlOf } from "./holdings.js";
 import { fetchChart } from "./fundamentals.js";
 import { hasTrades, replayTrades, stateAt, partialRealizedOf } from "./lots.js";
 import { tradeOf, currencyOf } from "./trade.js";
+import { dividendTotalOf } from "./dividends.js";
 
 const curOfCode = (s) => (/^[0-9]/.test(String(s.code)) ? "JPY" : "USD");
 
@@ -213,9 +214,12 @@ const soldCostOfTrades = (trades) => {
 };
 export function totalsOf(stocks, quotes, today = new Date().toISOString().slice(0, 10)) {
   const by = {};
-  const cur = (c) => (by[c] ||= { currency: c, unreal: 0, realized: 0, costNow: 0, costSold: 0, holdN: 0, soldN: 0 });
+  const cur = (c) => (by[c] ||= { currency: c, unreal: 0, realized: 0, dividend: 0, costNow: 0, costSold: 0, holdN: 0, soldN: 0 });
   const missingQuote = [], missingSale = [];
   stocks.forEach((s) => {
+    // 受け取った配当は銘柄に1本の一覧(卒業生・ウォッチ中の銘柄のぶんも数える)。graduatesOf の側では数えない
+    const div = dividendTotalOf(s);
+    if (div) cur(currencyOf(s)).dividend += div;
     if (s.status === "sold") return;
     const c = currencyOf(s);
     const p = pnlOf(s, quotes[s.id]);
@@ -239,7 +243,7 @@ export function totalsOf(stocks, quotes, today = new Date().toISOString().slice(
   // ％の分母は「平均取得額」(上の avgCostOf)。以前の「取得額の合計(持っている分＋売った分)」は買い替えのたびに積み上がるのでやめた
   const avg = avgCostOf(stocks, today);
   const list = Object.values(by).map((t) => {
-    const pnl = t.unreal + t.realized;
+    const pnl = t.unreal + t.realized + t.dividend;
     const a = avg.by[t.currency];
     return { ...t, pnl, avgCost: a ? a.avgCost : null, days: a ? a.days : null, since: a ? a.since : null,
       pct: a && a.avgCost > 0 ? (pnl / a.avgCost) * 100 : null };

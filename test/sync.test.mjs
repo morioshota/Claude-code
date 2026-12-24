@@ -213,6 +213,21 @@ await t("決算日: 両方で足した日は両方残り、片方で消した自
   }
 });
 
+await t("配当・売買の記録: 片方で直した1件が、もう片方の別の変更で消えない", async () => {
+  edit(phone, "a", (s) => ({ ...s, dividends: [{ id: "d1", date: "2026-06-20", amount: 1000 }, { id: "d2", date: "2026-06-21", amount: 500 }] }));
+  await sync(phone); await sync(pc);
+  const { applyTrades } = await import("../src/lib/lots.js");
+  edit(phone, "a", (s) => applyTrades({ ...s, dividends: [{ id: "d1", date: "2026-06-20", amount: 1200 }] }, s.trades.map((x) => (x.id === "t2" ? { ...x, price: 1900 } : x))));
+  edit(pc, "a", (s) => ({ ...s, hypothesis: "PCで変更", dividends: [...s.dividends, { id: "d3", date: "2026-12-05", amount: 700 }] }));
+  await sync(phone); await sync(pc); await sync(phone);
+  for (const d of [phone, pc]) {
+    const a = stocks(d).find((s) => s.id === "a");
+    assert.deepEqual(a.dividends.map((x) => [x.id, x.amount]), [["d1", 1200], ["d3", 700]]);
+    assert.equal(a.trades.find((x) => x.id === "t2").price, 1900);
+    assert.equal(a.hypothesis, "PCで変更");
+  }
+});
+
 await t("クイックメモ: 片方で直したメモ・消したメモが相手にも伝わる", async () => {
   edit(phone, "a", (s) => ({ ...s, logs: [{ date: "2026-10-01", text: "決算は11/6" }, { date: "2026-10-02", text: "消すメモ" }] }));
   await sync(phone); await sync(pc);

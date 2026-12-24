@@ -41,7 +41,7 @@ function MdView({ text }) {
                       border: "1px solid #2a3050", padding: "4px 8px",
                       color: ri === 0 ? "#ffd166" : "#dfe4ff",
                       fontWeight: ri === 0 ? 700 : 400, whiteSpace: "nowrap",
-                    }}>{c}</td>
+                    }}>{inlineBold(c, `c${ri}-${ci}`)}</td>
                   ))}
                 </tr>
               ))}
@@ -323,7 +323,7 @@ function Overlay({ onClose, children, z = 50 }) {
   return (
     // ⚠ iPhoneの画面上端(時計・電池の帯)の下は、iOSがぼかしをかける(ホーム画面アプリ・viewport-fit=cover)。
     //   中身がそこへ入らないよう、上下に端末の安全域(safe-area)ぶんの余白を取る(2026-11・オーナー指摘「上の方がボヤけて見づらい・押しづらい」)
-    <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(5,7,18,.82)", backdropFilter: "blur(4px)", zIndex: z, display: "flex", justifyContent: "center", alignItems: "flex-start", overflowY: "auto",
+    <div data-overlay onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(5,7,18,.82)", backdropFilter: "blur(4px)", zIndex: z, display: "flex", justifyContent: "center", alignItems: "flex-start", overflowY: "auto",
       overscrollBehavior: "contain", WebkitOverflowScrolling: "touch", // 端まで行ってもスクロールを裏の画面へ渡さない
       padding: "calc(env(safe-area-inset-top, 0px) + 14px) 12px calc(env(safe-area-inset-bottom, 0px) + 24px)" }}>
       <div onClick={(e) => e.stopPropagation()} style={{ width: "min(580px, 100%)" }}>{children}</div>

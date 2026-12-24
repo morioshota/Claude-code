@@ -2,10 +2,8 @@
    本物のブラウザ(Chromium)でアプリを開き、各タブを少しずつスクロールして
    「ページの高さが変わらない」「1コマで動いた量=スクロールした量」を確かめる。
    ⚠ iPhone(Safari)には、ずれを自動で打ち消すスクロールアンカーが無い。Chromiumでは切って条件をそろえる
-   実行: npm run build && node test/ui-scroll.mjs （Playwright が要る。場所は PLAYWRIGHT で指定可） */
-import { preview } from "vite";
-const pwPath = process.env.PLAYWRIGHT || "/opt/node22/lib/node_modules/playwright/index.mjs";
-const { chromium } = await import(pwPath);
+   実行: npm run build && node test/ui-scroll.mjs（全部まとめては npm run test:ui） */
+import { openApp, openTab, runAll } from "./ui-helper.mjs";
 
 const types = ["cosmo", "metal", "spark", "build", "play", "drive", "life", "tech", "money", "market", "basket"];
 const stocks = Array.from({ length: 24 }, (_, i) => ({
@@ -15,21 +13,10 @@ const stocks = Array.from({ length: 24 }, (_, i) => ({
   hypothesis: "", bullets: [], risks: [], triggers: [], logs: [], noteCount: (i % 5) * 3, lastResearch: "2026-12-20", evoPattern: "aura", evoFx: "sakura",
 }));
 
-const server = await preview({ preview: { port: 5199, strictPort: false }, logLevel: "error" });
-const url = server.resolvedUrls.local[0];
-const browser = await chromium.launch();
-let failed = 0;
-
 const run = async (tab) => {
-  const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true, serviceWorkers: "block" });
-  const page = await ctx.newPage();
-  await page.route("**/api/**", (r) => (r.request().url().includes("/api/quote")
-    ? r.fulfill({ json: { symbol: "X", close: 1050, prevClose: 1030, date: "2026-12-24", time: "15:00", currency: /VOO|SPY|AAA|BBB|CCC/.test(r.request().url()) ? "USD" : "JPY" } })
-    : r.fulfill({ status: 404, json: {} })));
-  await page.addInitScript((s) => { localStorage.setItem("kabu-zukan-v1", JSON.stringify({ stocks: s })); }, stocks);
-  await page.goto(url);
+  const page = await openApp({ stocks });
   await page.addStyleTag({ content: "html,body,*{overflow-anchor:none!important}" });
-  await page.getByRole("button", { name: tab }).first().click();
+  await openTab(page, tab);
   await page.waitForTimeout(1500);
   const r = await page.evaluate(async () => {
     const frame = () => new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)));
@@ -54,10 +41,6 @@ const run = async (tab) => {
   });
   // カードは傾き(3D)のぶん外形がごくわずかに動くので3pxまでは許す
   const ok = r.items > 0 && r.scrolled > 100 && r.heightDiff <= 2 && r.jump <= 3 && r.still <= 3;
-  if (!ok) failed++;
-  console.log(ok ? "ok  " : "FAIL", tab, JSON.stringify(r));
-  await ctx.close();
+  if (!ok) throw new Error(JSON.stringify(r));
 };
-await Promise.all(["図鑑", "今日", "分析", "アルバム"].map((t) => run(new RegExp(t)).catch((e) => { failed++; console.log("FAIL", t, e.message.split("\n")[0]); })));
-await browser.close(); await new Promise((r) => server.httpServer.close(r));
-process.exit(failed ? 1 : 0);
+await runAll(["図鑑", "今日", "分析", "アルバム"].map((t) => [`${t}タブ: スクロールしても画面がガタつかない`, () => run(t)]));

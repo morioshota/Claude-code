@@ -107,7 +107,7 @@ export function DailyView({ stocks, onSelect, onQuotes }) {
       </SectionFx>
 
       {/* 銘柄ごと */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 8 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 8, flexWrap: "wrap" }}>
         <span style={{ display: "flex", gap: 4, alignItems: "center" }}>
           <span style={{ fontSize: 10.5, color: "#6b7394" }}>棒</span>
           {[["pct", "％"], ["amt", "金額"]].map(([k, l]) => (
@@ -124,7 +124,7 @@ export function DailyView({ stocks, onSelect, onQuotes }) {
       {groups.map((g) => {
         const maxAbs = Math.max(barBy === "pct" ? 0.01 : 1, ...g.rows.map((r) => (r.d ? Math.abs(metric(r.d)) : 0)));
         return (
-          <div key={g.c} style={{ display: "grid", gap: 8, marginBottom: 12 }}>
+          <div key={g.c} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 8, marginBottom: 12 }}>
             {groups.length > 1 && <div style={{ fontSize: 11, color: "#8b93b8" }}>{g.c === "JPY" ? "日本株（円）" : "米国株（ドル）"}</div>}
             {g.rows.map(({ s, d }) => {
               const w = d ? (Math.abs(metric(d)) / maxAbs) * 50 : 0;

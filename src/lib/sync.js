@@ -76,7 +76,10 @@ const logKey = (x) => `${x && x.date}\u0001${x && x.text}`;
 // 配列をキーごとに3者マージ: 片方で消したもの(baseにあって相手に無い)は消す、片方で足したものは足す
 function mergeList(b = [], l = [], r = [], keyOf) {
   const bk = new Set(b.map(keyOf)), lk = new Set(l.map(keyOf)), rk = new Set(r.map(keyOf));
-  const out = l.filter((x) => rk.has(keyOf(x)) || !bk.has(keyOf(x)));
+  const bm = new Map(b.map((x) => [keyOf(x), x])), rm = new Map(r.map((x) => [keyOf(x), x]));
+  // 同じ1件を相手だけが直していたら、相手の内容を使う(両方で直していたらこの端末を優先)
+  const out = l.filter((x) => rk.has(keyOf(x)) || !bk.has(keyOf(x)))
+    .map((x) => { const k = keyOf(x); return bm.has(k) && rm.has(k) && eq(x, bm.get(k)) ? rm.get(k) : x; });
   r.forEach((x) => { const k = keyOf(x); if (!lk.has(k) && !bk.has(k)) out.push(x); });
   return out;
 }
@@ -96,6 +99,10 @@ function mergeStock(b, l, r) {
       const lInit = (l.trades || []).find((x) => x.initial);
       const inits = m.filter((x) => x.initial);
       v = inits.length > 1 ? m.filter((x) => !x.initial || x === (lInit || inits[0])) : m;
+      if (!v.length) v = undefined;
+    }
+    else if (k === "dividends") { // 受け取った配当も1件ずつ
+      v = byDate(mergeList(b.dividends || [], l.dividends || [], r.dividends || [], (x) => x && x.id));
       if (!v.length) v = undefined;
     }
     else if (k === "earnings") {

@@ -61,6 +61,7 @@ export function graduatesOf(stocks) {
       const base = { ...s };
       SALE_FIELDS.forEach((k) => delete base[k]);
       delete base.graduations;
+      delete base.dividends; // 配当は元の銘柄に1本だけ(二重に数えない)
       out.push({ ...base, ...g, id: `${s.id}#${g.id}`, status: "sold", gradOf: s.id, gradId: g.id, gradNo: i + 1, gradCount: count, ownerStatus: s.status });
     });
     if (s.status === "sold") out.push(past.length ? { ...s, gradNo: count, gradCount: count } : s);

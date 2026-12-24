@@ -1,8 +1,10 @@
 /* 💰 通算損益(分析タブの一番上・2026-11・オーナー要望)
-   始めてから合計いくら増えた・減ったか = いま持っている株の含み損益 ＋ これまでに確定した損益。
+   始めてから合計いくら増えた・減ったか = いま持っている株の含み損益 ＋ これまでに確定した損益 ＋ 受け取った配当(2026-12・税引き後)。
    ％は平均取得額比(始めてから今日まで、平均していくら株に入れていたかに対する割合)。通貨ごと・為替換算なし。
    方針(CLAUDE.md): 事実の集計のみ。良し悪しの判定・売買の推奨はしない。＋/−は空色/薄紫(赤緑にしない) */
+import { useState } from "react";
 import { totalsOf } from "../lib/portfolio.js";
+import { dividendsByYear } from "../lib/dividends.js";
 import { today } from "../lib/util.js";
 import { useUsdJpy, sumJpy } from "../lib/fx.js";
 import { fmtMoney, fmtPct } from "../lib/holdings.js";
@@ -15,20 +17,22 @@ const fmtSince = (d) => { const [y, m, dd] = String(d).split("-"); return `${y}/
 const fmtSpan = (days) => { const m = Math.round(days / 30.44); return m >= 12 ? `${Math.floor(m / 12)}年${m % 12 ? `${m % 12}か月` : ""}` : m >= 1 ? `${m}か月` : `${days}日`; };
 
 export function TotalPnl({ stocks, quotes, loading }) {
+  const [divOpen, setDivOpen] = useState(false);
+  const years = dividendsByYear(stocks);
   const { list, missingQuote, missingSale, noDate } = totalsOf(stocks, quotes || {}, today());
   const both = list.some((t) => t.currency === "USD") && list.some((t) => t.currency === "JPY");
   const fx = useUsdJpy(both);
   const comb = both && fx ? (() => {
     const pick = (k) => Object.fromEntries(list.map((t) => [t.currency, t[k] || 0]));
     const pnl = sumJpy(pick("pnl"), fx.rate), avgCost = sumJpy(pick("avgCost"), fx.rate);
-    return { pnl, unreal: sumJpy(pick("unreal"), fx.rate), realized: sumJpy(pick("realized"), fx.rate), avgCost, pct: avgCost > 0 ? (pnl / avgCost) * 100 : null };
+    return { pnl, unreal: sumJpy(pick("unreal"), fx.rate), realized: sumJpy(pick("realized"), fx.rate), dividend: sumJpy(pick("dividend"), fx.rate), avgCost, pct: avgCost > 0 ? (pnl / avgCost) * 100 : null };
   })() : null;
   if (!list.length) return null;
   const sign = (v) => (v >= 0 ? PLUS : MINUS);
   return (
     <SectionFx rank={PAGE_FX_RANK} color="#ffd166" className="kzGlassPanel" style={{ borderRadius: 14, padding: "12px 14px", marginBottom: 12 }}>
       <div style={{ fontSize: 12, color: "#c7cdec", fontWeight: 700, marginBottom: 6 }}>
-        💰 通算損益<span style={{ fontWeight: 400, fontSize: 10.5, color: "#6b7394" }}>　始めてからの合計（含み損益＋確定した損益）</span>
+        💰 通算損益<span style={{ fontWeight: 400, fontSize: 10.5, color: "#6b7394" }}>　始めてからの合計（含み損益＋確定した損益＋配当）</span>
       </div>
       <div style={{ display: "grid", gap: 12 }}>
         {list.map((t) => (
@@ -41,6 +45,7 @@ export function TotalPnl({ stocks, quotes, loading }) {
             <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "2px 12px", fontSize: 11.5, color: "#8b93b8", marginTop: 4, fontVariantNumeric: "tabular-nums" }}>
               <span>含み損益（いま持っている{t.holdN}銘柄）</span><span style={{ textAlign: "right", color: "#dfe4ff" }}>{fmtMoney(t.unreal, t.currency, true)}</span>
               <span>＋ 確定した損益（売却{t.soldN ? `・卒業${t.soldN}回` : ""}）</span><span style={{ textAlign: "right", color: "#dfe4ff" }}>{fmtMoney(t.realized, t.currency, true)}</span>
+              <span>＋ 受け取った配当（税引き後）</span><span data-total-dividend={t.currency} style={{ textAlign: "right", color: "#dfe4ff" }}>{fmtMoney(t.dividend, t.currency, true)}</span>
               {t.avgCost !== null && <><span>平均取得額（{fmtSince(t.since)}から{fmtSpan(t.days)}の平均）</span><span style={{ textAlign: "right", color: "#dfe4ff" }}>{fmtMoney(t.avgCost, t.currency)}</span></>}
             </div>
           </div>
@@ -54,15 +59,25 @@ export function TotalPnl({ stocks, quotes, loading }) {
             {comb.pct !== null && <span style={{ fontSize: 12.5, color: sign(comb.pnl) }}>平均取得額比 {fmtPct(comb.pct)}</span>}
           </div>
           <div style={{ fontSize: 11, color: "#8b93b8", fontVariantNumeric: "tabular-nums" }}>
-            含み損益 {fmtMoney(comb.unreal, "JPY", true)}・確定した損益 {fmtMoney(comb.realized, "JPY", true)}・平均取得額 {fmtMoney(comb.avgCost, "JPY")}
+            含み損益 {fmtMoney(comb.unreal, "JPY", true)}・確定した損益 {fmtMoney(comb.realized, "JPY", true)}・配当 {fmtMoney(comb.dividend, "JPY", true)}・平均取得額 {fmtMoney(comb.avgCost, "JPY")}
           </div>
-          <div style={{ fontSize: 9.5, color: "#5b6284" }}>1ドル＝{fx.rate.toFixed(2)}円（{fx.date} {fx.time}・遅延）で換算。確定した損益・取得額も今のレートで換算した目安で、売買したときのレートとは違います</div>
+          <div style={{ fontSize: 9.5, color: "#5b6284" }}>1ドル＝{fx.rate.toFixed(2)}円（{fx.date} {fx.time}・遅延）で換算。確定した損益・配当・取得額も今のレートで換算した目安で、売買したときのレートとは違います</div>
+        </div>
+      )}
+      {Object.keys(years).length > 0 && (
+        <div style={{ marginTop: 8, fontSize: 11.5 }}>
+          <button onClick={() => setDivOpen((v) => !v)} style={{ all: "unset", cursor: "pointer", color: "#ffd166", padding: "4px 0" }}>{divOpen ? "▲ 年ごとの配当をたたむ" : "▼ 年ごとの配当を見る"}</button>
+          {divOpen && list.filter((t) => years[t.currency]).map((t) => years[t.currency].map((y) => (
+            <div key={t.currency + y.year} style={{ display: "flex", justifyContent: "space-between", color: "#8b93b8", padding: "2px 0", fontVariantNumeric: "tabular-nums" }}>
+              <span>{y.year}年{list.length > 1 ? (t.currency === "JPY" ? "・円" : "・ドル") : ""}（{y.n}回）</span><span style={{ color: "#dfe4ff" }}>{fmtMoney(y.amount, t.currency)}</span>
+            </div>
+          )))}
         </div>
       )}
       <div style={{ fontSize: 10, color: "#5b6284", marginTop: 8, lineHeight: 1.6 }}>
         平均取得額＝始めてから今日まで、毎日「その日に持っていた株の取得額」を平均したもの（売って買い直しても積み上がりません。何も持っていない日は0円）。％は始めてからの合計で、1年あたりではありません。
         {noDate.length > 0 && <> 購入日が未入力の銘柄（{noDate.join("・")}）は平均取得額に入っていません。</>}
-        <br />含み損益は参考株価（遅延）で計算しています{loading ? "（株価を取得中…）" : ""}。配当は含みません。
+        <br />含み損益は参考株価（遅延）で計算しています{loading ? "（株価を取得中…）" : ""}。含み損益と確定した損益は税金を引く前、配当は税引き後の額です。配当は、銘柄の「💴 配当の記録」に入れたぶんだけが入ります。
         {!loading && missingQuote.length > 0 && <> 株価を取得できなかった銘柄（{missingQuote.join("・")}）の含み損益は入っていません。</>}
         {missingSale.length > 0 && <> 売却単価か平均取得単価が未入力の卒業生（{missingSale.join("・")}）は入っていません（🎓アルバムの売買の記録から入れられます）。</>}
         {" "}事実の集計で、良し悪しの判定や売買の推奨ではありません。

@@ -3,6 +3,8 @@
 import { useState, useEffect, useRef } from "react";
 import { TradeSummary } from "./Album.jsx";
 import { TradeLog } from "./TradeLog.jsx";
+import { DividendLog } from "./DividendLog.jsx";
+import { normText, hasTerm } from "../lib/find.js";
 import { graduatesOf } from "../lib/graduation.js";
 import { EarningsLog } from "./EarningsLog.jsx";
 import { RebornSection, RebornChoice } from "./Reborn.jsx";
@@ -160,7 +162,7 @@ function CardBack({ stock, notes, t, stage, lv, fresh }) {
   );
 }
 
-function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, onLog, onOpenNoteEditor, onOpenAi, onDeleteNote, onSaveFundamentals, onSaveTrades, onPatch }) {
+function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, onLog, onOpenNoteEditor, onOpenAi, onDeleteNote, onSaveFundamentals, onSaveTrades, onPatch, focus }) {
   const t = TYPES[stock.type] || TYPES.metal;
   const rank = rarityOf(stock);
   const r = RARITIES.find((x) => x.key === rank) || RARITIES[0];
@@ -200,6 +202,30 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [back, setBack] = useState(false); // 📇 カードのうら面(研究の歩み)を見ているか
   const [tab, setTab] = useState("research"); // 'research'|'analysis'
+
+  // 📚 横断検索から来たとき: 当たった所まで動かして、しばらく印を付ける(focus = {kind, noteId, terms})
+  const bodyRef = useRef(null);
+  useEffect(() => {
+    if (!focus || notesLoading || (focus.kind === "note" && !notes.length) || !bodyRef.current) return undefined;
+    const sel = focus.kind === "note" ? `[data-find="note:${CSS.escape(String(focus.noteId))}"]` : `[data-find="${focus.kind}"]`;
+    const roots = [...bodyRef.current.querySelectorAll(sel)];
+    const has = (el) => { const n = normText(el.textContent); return focus.terms.some((x) => hasTerm(n, x)); };
+    let el = null;
+    for (const r of roots) { // 言葉を含むいちばん内側の要素(太字などの行の中の飾りは飛ばす)
+      const inner = [...r.querySelectorAll("div, td")].filter(has);
+      el = inner.find((x) => !inner.some((y) => y !== x && x.contains(y))) || (has(r) ? r : null);
+      if (el) break;
+    }
+    el = el || roots[0];
+    const box = el && el.closest("[data-overlay]");
+    if (!box) return undefined;
+    const go = () => { const b = box.getBoundingClientRect(), r = el.getBoundingClientRect(); box.scrollTop += r.top - b.top - b.height * 0.35; };
+    go();
+    el.classList.add("kzFindHit");
+    const t2 = setTimeout(() => el.classList.remove("kzFindHit"), 4000);
+    return () => { clearTimeout(t2); el.classList.remove("kzFindHit"); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus, notesLoading, notes.length > 0]);
 
   const addLog = () => {
     if (!logText.trim()) return;
@@ -281,7 +307,7 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
           )}
         </div>
 
-        <div style={{ padding: 16 }}>
+        <div ref={bodyRef} style={{ padding: 16 }}>
           {/* タブ: 研究(記録・仮説) と 分析(指標・チャート) */}
           <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
             {[["research", "🔬 研究"], ["analysis", "📊 分析"]].map(([k, label]) => (
@@ -327,20 +353,20 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
               : notes.length === 0
                 ? <div style={{ fontSize: 12, color: "#5b6284", lineHeight: 1.7 }}>まだ調査記録がありません。チャットで作った投資メモを貼り付けて、この銘柄の「生態」を記録しよう。</div>
                 : [...notes].reverse().map((n, i) => (
-                  <NoteItem key={n.id} note={n} index={i} total={notes.length} onDelete={onDeleteNote} />
+                  <NoteItem key={n.id} note={n} index={i} total={notes.length} onDelete={onDeleteNote} defaultOpen={!!focus && focus.kind === "note" && focus.noteId === n.id} />
                 ))}
           </SectionFx>
 
           {/* リリース済みなら卒業の売買の記録(事実)も記録に並べる */}
           {stock.status === "sold" && (
-            <div style={{ marginBottom: 12 }}>
+            <div data-find="lesson" style={{ marginBottom: 12 }}>
               <TradeSummary stock={stock} />
               <div style={{ fontSize: 10, color: "#5b6284", marginTop: 4 }}>編集は「✏️ カードを編集」か🎓アルバムから</div>
             </div>
           )}
           {/* 前回までの卒業(もう一度ウォッチ・保有している銘柄)。記録は🎓アルバムにも残る(lib/graduation.js) */}
           {(stock.graduations || []).length > 0 && (
-            <div style={{ marginBottom: 12 }}>
+            <div data-find="lesson" style={{ marginBottom: 12 }}>
               <div style={{ fontSize: 11.5, color: GROUP_COL.record, margin: "0 0 6px 2px" }}>🎓 前回までの卒業（{stock.graduations.length}回）</div>
               {graduatesOf([stock]).filter((g) => g.gradOf).map((g) => (
                 <div key={g.id} style={{ marginBottom: 8 }}><TradeSummary stock={g} /></div>
@@ -354,7 +380,14 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
               <TradeLog stock={stock} onSave={(trades) => onSaveTrades(stock.id, trades)} />
             </SectionFx>
           )}
+          {/* 受け取った配当(💰通算損益に足す)。売ったあとに届く配当もあるので、卒業生でも記録できる */}
+          {onPatch && (
+            <SectionFx rank={rank} color={GROUP_COL.record} style={wrapFx}>
+              <DividendLog stock={stock} onSave={(dividends) => onPatch(stock.id, { dividends })} />
+            </SectionFx>
+          )}
           <GroupHead color={GROUP_COL.thesis}>③ 投資の根拠</GroupHead>
+          <div data-find="base">
           {/* マクロ仮説 */}
           <SectionFx rank={rank} color={GROUP_COL.thesis} style={section}>
             <div style={h}>マクロ仮説<span style={sub}>とくせい</span></div>
@@ -393,6 +426,8 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
                 <div key={i} style={{ fontSize: 13, color: "#fcd34d", padding: "4px 0" }}>🚪 {b}</div>
               ))}
           </SectionFx>
+
+          </div>
 
           <GroupHead color={GROUP_COL.other}>④ その他</GroupHead>
           {/* ステータス */}
@@ -440,7 +475,7 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
             </SectionFx>
           )}
           {/* クイックメモ */}
-          <SectionFx rank={rank} color={GROUP_COL.other} style={section}>
+          <SectionFx data-find="log" rank={rank} color={GROUP_COL.other} style={section}>
             <div style={h}>クイックメモ<span style={sub}>ひとこと記録・＋1Lv</span></div>
             <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
               <input

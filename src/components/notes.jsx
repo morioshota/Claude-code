@@ -63,8 +63,8 @@ function NoteEditor({ stock, hasPrev, onSave, onCancel }) {
   );
 }
 
-function NoteItem({ note, index, total, onDelete }) {
-  const [open, setOpen] = useState(false);
+function NoteItem({ note, index, total, onDelete, defaultOpen = false }) {
+  const [open, setOpen] = useState(defaultOpen); // 📚検索から来たときは開いた状態で出す
   const [confirm, setConfirm] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -76,7 +76,7 @@ function NoteItem({ note, index, total, onDelete }) {
   };
 
   return (
-    <div style={{ border: "1px solid #262d4d", borderRadius: 10, marginBottom: 8, overflow: "hidden", background: "#10142a" }}>
+    <div data-find={`note:${note.id}`} style={{ border: "1px solid #262d4d", borderRadius: 10, marginBottom: 8, overflow: "hidden", background: "#10142a" }}>
       <button onClick={() => setOpen(!open)} style={{ all: "unset", cursor: "pointer", display: "flex", width: "100%", boxSizing: "border-box", justifyContent: "space-between", alignItems: "center", padding: "9px 12px" }}>
         <span style={{ fontSize: 12.5, color: "#dfe4ff", fontWeight: 700, display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
           <span style={{ fontFamily: "'DotGothic16', monospace", color: "#6b7394", flexShrink: 0 }}>📖 調査{total - index}</span>

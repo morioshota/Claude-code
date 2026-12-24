@@ -8,12 +8,13 @@
      - 調査記録: kabu-notes:{銘柄id} (銘柄ごとに独立保存)
    ============================================================ */
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { storage } from "./lib/storage.js";
 import { AiAssistant } from "./components/AiAssistant.jsx";
 import { GraduationModal, AlbumView } from "./components/Album.jsx";
 import { AnalysisView } from "./components/Analysis.jsx";
 import { DetailModal } from "./components/DetailModal.jsx";
+import { FindModal } from "./components/FindModal.jsx";
 import { DexCard } from "./components/DexCard.jsx";
 import { Heatmap } from "./components/Heatmap.jsx";
 import { RanchView } from "./components/Ranch.jsx";
@@ -85,6 +86,9 @@ export default function KabuDex() {
   const [filterType, setFilterType] = useState("all");
   const [filterStatus, setFilterStatus] = useState("all");
   const [search, setSearch] = useState("");
+  const [finding, setFinding] = useState(false); // 📚 調査記録の横断検索を開いているか
+  const [findFocus, setFindFocus] = useState(null); // 検索結果から開いた詳細で、移動する先
+  const findMemo = useRef({}); // 詳細から戻ったときに復元する、探した言葉と位置
   const [sortKey, setSortKey] = useState(() => { try { return localStorage.getItem("kabu-dex-sort") || "no"; } catch (e) { return "no"; } });
   const changeSort = (k) => { setSortKey(k); try { localStorage.setItem("kabu-dex-sort", k); } catch (e) { /* 表示だけ */ } };
   const [saveState, setSaveState] = useState("");
@@ -265,7 +269,7 @@ export default function KabuDex() {
   };
 
   const updateStock = (updated, openEdit) => {
-    if (openEdit) { setFormMode("edit"); return; }
+    if (openEdit) { setFindFocus(null); setFormMode("edit"); return; }
     // リリース(→sold)は即保存せず卒業式モーダルへ(「学んだこと」を書いてから確定)
     const before = stocks.find((s) => s.id === updated.id);
     if (updated.status === "sold" && before && before.status !== "sold") {
@@ -532,7 +536,20 @@ export default function KabuDex() {
     return { stockCount: added.length, noteCount: countNotes(addedNotes), skipped };
   };
 
-  const openDetail = (id) => { sfx("tap"); setSelectedId(id); loadNotes(id); };
+  const openDetail = (id, focus = null) => { sfx("tap"); setFindFocus(focus); setSelectedId(id); loadNotes(id); };
+
+  /* 📚 横断検索用: 全銘柄の調査記録を読む(表示中のものは notesCache を優先) */
+  const loadAllNotes = async () => {
+    const all = await Promise.all(stocks.map(async (s) => {
+      if (notesCache[s.id]) return [s.id, notesCache[s.id]];
+      try {
+        const res = await storage.get(noteKey(s.id));
+        const arr = res && res.value ? JSON.parse(res.value) : [];
+        return [s.id, Array.isArray(arr) ? arr : []];
+      } catch (e) { return [s.id, []]; } // 記録が無い・壊れている銘柄は飛ばす
+    }));
+    return Object.fromEntries(all);
+  };
 
   if (stocks === null) {
     return (
@@ -773,6 +790,8 @@ export default function KabuDex() {
         .kzOff .kzCard3d { will-change: auto; transform: none; transform-style: flat; transition: none; }
         .kzOff .kzCardFg, .kzOff .kzCardHero { transform: none; }
         .kzLocked .kzCardRoot, .kzLocked .kzCardRoot * { animation-play-state: paused !important; }
+        .kzFindHit { animation: kzFindHit 4s ease-out; border-radius: 6px; }
+        @keyframes kzFindHit { 0%,55%{ background: #ffd16633; box-shadow: 0 0 0 4px #ffd16633, inset 3px 0 0 #ffd166 } 100%{ background: transparent; box-shadow: 0 0 0 4px transparent } }
         .kzTopBtn { -webkit-tap-highlight-color: transparent; font-family: inherit; }
         .kzTopBtn:active { transform: scale(.94); }
         /* ---- ガラス調のパネル(数値のまとめ等)。HD-2D試作と同じ質感 ---- */
@@ -1049,11 +1068,15 @@ export default function KabuDex() {
           </PressButton>
           <PressButton color="#4ade80" onClick={() => setPanel("data")}>💾 バックアップ</PressButton>
         </div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 8, marginBottom: 12 }}>
         <input
           value={search} onChange={(e) => setSearch(e.target.value)}
           placeholder="🔍 名前・コードで検索"
-          style={{ width: "100%", boxSizing: "border-box", marginBottom: 12, background: "#12152a", border: "1px solid #2a3050", borderRadius: 11, color: "#eef1ff", padding: "10px 12px", fontSize: 13, outline: "none", boxShadow: "inset 0 2px 6px rgba(0,0,0,.45)" }}
+          style={{ width: "100%", boxSizing: "border-box", background: "#12152a", border: "1px solid #2a3050", borderRadius: 11, color: "#eef1ff", padding: "10px 12px", fontSize: 13, outline: "none", boxShadow: "inset 0 2px 6px rgba(0,0,0,.45)" }}
         />
+        {/* 📚 メモ本文などを全銘柄から探す(lib/find.js)。左の欄に打った言葉があれば、それで探し始める */}
+        <PressButton color="#4ade80" onClick={() => { findMemo.current = { q: search.trim() }; setFinding(true); }} style={{ padding: "8px 12px", fontSize: 12, whiteSpace: "nowrap" }}>📚 記録をさがす</PressButton>
+        </div>
 
         {/* フィルタ */}
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 6 }}>
@@ -1112,14 +1135,16 @@ export default function KabuDex() {
           onUpdate={updateStock}
           onDelete={deleteStock}
           onLog={addLogEntry}
-          onOpenNoteEditor={() => setPanel("noteEditor")}
-          onOpenAi={() => setPanel("ai")}
+          onOpenNoteEditor={() => { setFindFocus(null); setPanel("noteEditor"); }}
+          onOpenAi={() => { setFindFocus(null); setPanel("ai"); }}
           onDeleteNote={deleteNote}
           onSaveFundamentals={saveFundamentals}
           onSaveTrades={saveTrades}
           onPatch={patchStock}
+          focus={findFocus}
         />
       )}
+      {finding && !selected && <FindModal stocks={stocks} loadAll={loadAllNotes} memo={findMemo} onOpen={openDetail} onClose={() => setFinding(false)} />}
       {formMode === "add" && <StockForm onSave={addStock} onCancel={() => setFormMode(null)} />}
       {formMode === "edit" && selected && <StockForm initial={selected} onSave={saveEdit} onCancel={() => setFormMode(null)} />}
       {panel === "noteEditor" && selected && (
