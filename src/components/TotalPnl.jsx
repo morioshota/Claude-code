@@ -8,6 +8,7 @@ import { dividendsByYear } from "../lib/dividends.js";
 import { today } from "../lib/util.js";
 import { useUsdJpy, sumJpy } from "../lib/fx.js";
 import { fmtMoney, fmtPct } from "../lib/holdings.js";
+import { Help } from "./ui.jsx";
 import { FoldRows } from "./PortfolioSummary.jsx";
 import { SectionFx, PAGE_FX_RANK } from "./SectionFx.jsx";
 
@@ -91,9 +92,9 @@ export function TotalPnl({ stocks, quotes, loading }) {
         </div>
       )}
       <div style={{ fontSize: 10, color: "#5b6284", marginTop: 8, lineHeight: 1.6 }}>
-        平均取得額＝始めてから今日まで、毎日「その日に持っていた株の取得額」を平均したもの（売って買い直しても積み上がりません。何も持っていない日は0円）。％は始めてからの合計で、1年あたりではありません。
+        <Help label="計算のしかた">平均取得額＝始めてから今日まで、毎日「その日に持っていた株の取得額」を平均したもの（売って買い直しても積み上がりません。何も持っていない日は0円）。％は始めてからの合計で、1年あたりではありません。含み損益と確定した損益は税金を引く前、配当は税引き後の額です。配当は、銘柄の「💴 配当の記録」に入れたぶんだけが入ります。</Help>
         {noDate.length > 0 && <> 購入日が未入力の銘柄（{noDate.join("・")}）は平均取得額に入っていません。</>}
-        <br />含み損益は参考株価（遅延）で計算しています{loading ? "（株価を取得中…）" : ""}。含み損益と確定した損益は税金を引く前、配当は税引き後の額です。配当は、銘柄の「💴 配当の記録」に入れたぶんだけが入ります。
+        含み損益は参考株価（遅延）で計算しています{loading ? "（株価を取得中…）" : ""}。
         {!loading && missingQuote.length > 0 && <> 株価を取得できなかった銘柄（{missingQuote.join("・")}）の含み損益は入っていません。</>}
         {missingSale.length > 0 && <> 売却単価か平均取得単価が未入力の卒業生（{missingSale.join("・")}）は入っていません（🎓アルバムの売買の記録から入れられます）。</>}
         {" "}事実の集計で、良し悪しの判定や売買の推奨ではありません。

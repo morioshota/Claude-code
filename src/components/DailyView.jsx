@@ -3,7 +3,7 @@
    開いたとき・🔄・表示中は3分ごとに取り直す(株価は遅延データ)。
    方針(CLAUDE.md): 事実の表示のみ。＋と−は赤/緑にせず空色/薄紫(資産の推移と同じ)。矢印・評価の言葉は使わない */
 import { useState, useEffect, useRef } from "react";
-import { Creature } from "./ui.jsx";
+import { Creature, Help } from "./ui.jsx";
 import { SectionFx, PAGE_FX_RANK } from "./SectionFx.jsx";
 import { TYPES } from "../data/constants.js";
 import { rarityOf } from "../lib/stock.js";
@@ -165,10 +165,10 @@ export function DailyView({ stocks, onSelect, onQuotes }) {
         );
       })}
       <div style={{ fontSize: 10, color: "#5b6284", lineHeight: 1.7 }}>
-        今日の損益＝（最新値 − 前の取引日の終値）× 株数。その日に買い増し・一部売却した株は約定単価から数えます（📒売買の記録）。
-        株価はYahoo Financeの遅延データです{at ? `（最終取得 ${at.getHours()}:${String(at.getMinutes()).padStart(2, "0")}・表示中は3分ごとに更新）` : ""}。為替換算はしていません。
+        株価はYahoo Financeの遅延データです{at ? `（最終取得 ${at.getHours()}:${String(at.getMinutes()).padStart(2, "0")}・表示中は3分ごとに更新）` : ""}。
         事実の表示で、良し悪しの判定や売買の推奨ではありません。
       </div>
+      <Help label="計算のしかた">今日の損益＝（最新値 − 前の取引日の終値）× 株数。その日に買い増し・一部売却した株は約定単価から数えます（📒売買の記録）。為替換算はしていません。</Help>
     </div>
   );
 }

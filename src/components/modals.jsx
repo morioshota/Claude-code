@@ -1,5 +1,7 @@
 /* パーティ分析・実績バッジ・バックアップの各モーダル */
 
+import { pnlOf, fmtMoney } from "../lib/holdings.js";
+import { useUsdJpy } from "../lib/fx.js";
 import { useState, useRef } from "react";
 import { Gauge, btnStyle, Overlay } from "./ui.jsx";
 import { SyncPanel } from "./SyncPanel.jsx";
@@ -8,52 +10,58 @@ import { evalAchievements, titleOf } from "../lib/stock.js";
 import { TITLES } from "../data/constants.js";
 import { today } from "../lib/util.js";
 
-function PartyModal({ stocks, onClose }) {
+/* 📊 パーティ分析: 保有銘柄のタイプの割合。2026-12に銘柄の数→時価(金額)で見るように直した。
+   以前は数だけで「✓ 偏りは大きくありません」と出し、1銘柄が時価の6割でも気づけなかった。良し悪しの判定は出さない */
+function PartyModal({ stocks, quotes, onClose }) {
   const holds = stocks.filter((s) => s.status === "hold");
-  const byType = {};
-  holds.forEach((s) => { byType[s.type] = (byType[s.type] || 0) + 1; });
-  const rows = Object.entries(byType).sort((a, b) => b[1] - a[1]);
-  const maxPct = holds.length > 0 ? Math.round((rows[0]?.[1] || 0) / holds.length * 100) : 0;
-
+  const pn = holds.map((s) => ({ s, p: pnlOf(s, (quotes || {})[s.id]) }));
+  const curs = [...new Set(pn.filter((x) => x.p).map((x) => x.p.currency))];
+  const fx = useUsdJpy(curs.length > 1);
+  const rate = (c) => (c === "USD" && curs.length > 1 ? (fx ? fx.rate : null) : 1);
+  const priced = pn.filter((x) => x.p && rate(x.p.currency)).map((x) => ({ s: x.s, v: x.p.value * rate(x.p.currency) }));
+  const cur = curs.length > 1 ? "JPY" : curs[0] || "JPY";
+  const total = priced.reduce((a, x) => a + x.v, 0);
+  const by = {};
+  priced.forEach((x) => { const r = (by[x.s.type] ||= { key: x.s.type, v: 0, names: [] }); r.v += x.v; r.names.push(x); });
+  const rows = Object.values(by).sort((a, b) => b.v - a.v);
+  const missing = holds.filter((s) => !priced.some((x) => x.s.id === s.id)).map((s) => s.name);
   return (
     <Overlay onClose={onClose} z={60}>
       <div style={{ background: "#0e1122", border: "2px solid #3b4470", borderRadius: 18, padding: 18 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <div style={{ fontFamily: "'DotGothic16', monospace", fontSize: 15, color: "#60a5fa" }}>📊 パーティ編成分析</div>
-          <button onClick={onClose} style={{ all: "unset", cursor: "pointer", color: "#8b93b8", fontSize: 18, padding: 4 }}>✕</button>
+          <button onClick={onClose} aria-label="閉じる" style={{ all: "unset", cursor: "pointer", color: "#8b93b8", fontSize: 18, padding: 4 }}>✕</button>
         </div>
         <div style={{ fontSize: 11.5, color: "#8b93b8", marginTop: 2, marginBottom: 14 }}>
-          ホカク済み（保有）{holds.length}銘柄のタイプ構成。実質はセクター集中の可視化です
+          ホカク済み（保有）{holds.length}銘柄の時価を、タイプごとに分けた割合{total > 0 && <>（合計 {fmtMoney(total, cur)}{curs.length > 1 ? "・円換算" : ""}）</>}
         </div>
         {holds.length === 0 ? (
           <div style={{ fontSize: 12.5, color: "#5b6284", textAlign: "center", padding: "20px 0" }}>保有銘柄がまだいません</div>
+        ) : rows.length === 0 ? (
+          <div style={{ fontSize: 12.5, color: "#5b6284", textAlign: "center", padding: "20px 0", lineHeight: 1.8 }}>時価を出せる銘柄がありません。<br />株数と平均取得単価を入れるか、株価の取得をお待ちください</div>
         ) : (
           <>
-            {rows.map(([k, count]) => {
-              const t = TYPES[k] || TYPES.metal;
-              const pct = Math.round((count / holds.length) * 100);
+            {rows.map((r) => {
+              const t = TYPES[r.key] || TYPES.metal;
+              const pct = (r.v / total) * 100;
               return (
-                <div key={k} style={{ marginBottom: 10 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 3 }}>
+                <div key={r.key} data-party={r.key} style={{ marginBottom: 12 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, fontSize: 12, marginBottom: 3 }}>
                     <span style={{ color: t.color, fontWeight: 700 }}>{t.icon} {t.label}<span style={{ color: "#5b6284", fontWeight: 400, fontSize: 10 }}>（{t.sub}）</span></span>
-                    <span style={{ fontFamily: "'DotGothic16', monospace", color: "#dfe4ff" }}>{count}銘柄 / {pct}%</span>
+                    <span style={{ fontFamily: "'DotGothic16', monospace", color: "#f2f4ff", fontSize: 15 }}>{pct.toFixed(1)}%</span>
                   </div>
-                  <Gauge value={count} max={holds.length} color={t.color} />
+                  <Gauge value={pct} max={100} color={t.color} />
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 10.5, color: "#8b93b8", marginTop: 3 }}>
+                    <span style={{ minWidth: 0 }}>{[...r.names].sort((a, b) => b.v - a.v).map((x) => `${x.s.name} ${((x.v / total) * 100).toFixed(1)}%`).join("・")}</span>
+                    <span style={{ whiteSpace: "nowrap" }}>{fmtMoney(r.v, cur)}</span>
+                  </div>
                 </div>
               );
             })}
-            <div style={{
-              marginTop: 14, borderRadius: 10, padding: "10px 12px", fontSize: 12, lineHeight: 1.7,
-              background: maxPct >= 40 ? "#2e230e" : "#0e2418",
-              border: `1px solid ${maxPct >= 40 ? "#fbbf2466" : "#4ade8044"}`,
-              color: maxPct >= 40 ? "#fcd34d" : "#86efac",
-            }}>
-              {maxPct >= 40
-                ? `⚠ ${TYPES[rows[0][0]].label}タイプに銘柄数の${maxPct}%が集中しています。同じセクター要因で同時に動きやすい編成です`
-                : "✓ タイプの偏りは大きくありません（銘柄数ベース）"}
-            </div>
+            {missing.length > 0 && <div style={{ fontSize: 10.5, color: "#8b93b8", lineHeight: 1.6 }}>株価などが無く、入っていない銘柄：{missing.join("・")}</div>}
             <div style={{ fontSize: 10, color: "#5b6284", marginTop: 8, lineHeight: 1.6 }}>
-              ※ 銘柄数ベースの構成比です。金額ベースの偏りとは異なる場合があります（このアプリは株価・評価額を扱いません）。
+              参考株価（遅延）で計算した時価の割合という事実です。良し悪しの判定や売買の推奨ではありません。
+              {curs.length > 1 && fx && <> 1ドル＝{fx.rate.toFixed(2)}円（{fx.date}・遅延）で換算しています。</>}
             </div>
           </>
         )}

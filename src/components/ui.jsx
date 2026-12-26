@@ -1,6 +1,6 @@
 /* 共通UI部品: マークダウン表示/クリーチャー表示/バッジ/ゲージ/モーダル枠 */
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { TYPES, RARITIES, STATUSES } from "../data/constants.js";
 import { evoFxOf } from "../data/evolution.js";
 import { buildPixels } from "../lib/sprites.js";
@@ -349,13 +349,27 @@ function FilterChip({ active, onClick, color, children }) {
    max = ふだんの大きさ(px)。文字の幅を多めに見積もり、枠の幅(cqw)から大きさを決める。
    ⚠ 株数・株価の桁はオーナーごとに違う。枠の中の金額には、決め打ちの fontSize ではなくこれを使うこと */
 // 等幅の文字(ドット文字と、読み込み前の代わりの文字)は「,」も数字と同じ幅
-const emOf = (t, mono) => [...String(t)].reduce((a, c) => a + (!mono && /[,.:]/.test(c) ? 0.32 : /[\x20-\x7e]/.test(c) ? 0.635 : 1.02), 0);
+const emOf = (t, mono) => [...String(t)].reduce((a, c) => a + (!mono && /[,.:]/.test(c) ? 0.32 : /[\x20-\x7e]/.test(c) ? 0.635 : /\p{Extended_Pictographic}/u.test(c) ? 1.45 : 1.02), 0);
 function Fit({ children, max = 15, style }) {
   const t = Array.isArray(children) ? children.join("") : String(children ?? "");
   return (
     <span data-fit style={{ display: "block", containerType: "inline-size", minWidth: 0 }}>
       <span style={{ ...style, display: "inline-block", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", fontSize: `min(${max}px, calc(100cqw / ${Math.max(1, emOf(t, /mono/.test((style && style.fontFamily) || ""))).toFixed(2)}))` }}>{t}</span>
     </span>
+  );
+}
+
+/* 「？」を押すと開く説明(2026-12): 計算のしかた・見方はここにしまう。
+   ⚠ 「売買の推奨ではない」「株価は遅延」などの断り書きはしまわず、外に出しておくこと(オーナーと確認済み) */
+function Help({ label = "見方", children, style }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div style={{ fontSize: 10, color: "#8b93b8", lineHeight: 1.7, ...style }}>
+      <button onClick={(e) => { e.stopPropagation(); setOpen(!open); }} aria-expanded={open} style={{ all: "unset", cursor: "pointer", color: "#8b93b8", fontSize: 10.5, padding: "3px 0" }}>
+        <span style={{ display: "inline-block", width: 14, height: 14, lineHeight: "14px", textAlign: "center", borderRadius: "50%", border: "1px solid #4a5480", fontSize: 9.5, marginRight: 5 }}>？</span>{label}{open ? " ▲" : ""}
+      </button>
+      {open && <div style={{ background: "#0b0e1d", borderRadius: 8, padding: "7px 10px", marginTop: 2 }}>{children}</div>}
+    </div>
   );
 }
 
@@ -367,4 +381,4 @@ const pageStyle = {
   fontFamily: "'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Yu Gothic', sans-serif",
 };
 
-export { inlineBold, MdView, gridImage, Creature, RarityBadge, TypeChip, StatusBadge, Gauge, btnStyle, PressButton, Overlay, FilterChip, Fit, pageStyle };
+export { inlineBold, MdView, gridImage, Creature, RarityBadge, TypeChip, StatusBadge, Gauge, btnStyle, PressButton, Overlay, FilterChip, Fit, Help, pageStyle };

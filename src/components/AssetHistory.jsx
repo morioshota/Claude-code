@@ -12,8 +12,9 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import { TYPES } from "../data/constants.js";
 import { CHART_RANGES } from "../lib/fundamentals.js";
 import { fmtMoney, fmtPct } from "../lib/holdings.js";
-import { positionsOf, fetchCharts, buildHistory, flowBetween, firstHoldDate, rangeForSince } from "../lib/portfolio.js";
+import { positionsOf, fetchCharts, buildHistory, flowBetween, stockFlows, firstHoldDate, rangeForSince } from "../lib/portfolio.js";
 import { niceTicks } from "./Analysis.jsx";
+import { Help } from "./ui.jsx";
 import { SectionFx, PAGE_FX_RANK } from "./SectionFx.jsx";
 
 const PLUS = "#7dd3fc";   // 含み益の側
@@ -25,8 +26,9 @@ const mono = "'DotGothic16', ui-monospace, monospace";
 
 const MODES = [
   { key: "value", label: "時価と取得額" },
+  { key: "total", label: "この期間の損益" }, // 含み損益＋確定した損益。買い足し・売却で段差が出ない(2026-12)
   { key: "pnl", label: "含み損益" },
-  { key: "stack", label: "銘柄の積み上げ" },
+  { key: "stack", label: "積み上げ" },
 ];
 
 // 目盛り用の短い書式(円は万・億、ドルはk)
@@ -60,7 +62,11 @@ const fullDate = (d) => { const [y, m, dd] = String(d).split("-"); return `${y}/
 
 export function AssetHistory({ stocks, onSelect }) {
   const [range, setRange] = useState(() => { try { return localStorage.getItem("kabu-asset-range") || "1y"; } catch (e) { return "1y"; } });
-  const [mode, setMode] = useState("value");
+  const [mode, setMode0] = useState(() => { try { const m = localStorage.getItem("kabu-asset-mode"); return MODES.some((x) => x.key === m) ? m : "value"; } catch (e) { return "value"; } });
+  const setMode = (m) => { setMode0(m); try { localStorage.setItem("kabu-asset-mode", m); } catch (e) { /* 表示だけ */ } };
+  // 銘柄の一覧で見るもの: "move"=この期間の損益 / "pnl"=含み損益 / "comp"=構成比
+  const [listBy, setListBy0] = useState(() => { try { return localStorage.getItem("kabu-asset-list") || "move"; } catch (e) { return "move"; } });
+  const setListBy = (k) => { setListBy0(k); try { localStorage.setItem("kabu-asset-list", k); } catch (e) { /* 表示だけ */ } };
   const [compBy, setCompBy] = useState(() => { try { return localStorage.getItem("kabu-asset-comp") || "stock"; } catch (e) { return "stock"; } });
   const [charts, setCharts] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -199,9 +205,14 @@ export function AssetHistory({ stocks, onSelect }) {
   const P0 = pts[0];
   const fromZero = !P0.items.length;
 
+  // この期間の損益: 期間のはじめを0とした「含み損益＋確定した損益」の増減
+  const T0 = P0.pnl + P0.realized;
+  const totalOf = (p) => p.pnl + p.realized - T0;
+
   // 見方ごとの縦軸
   let lo, hi;
   if (mode === "value") { lo = Math.min(...pts.map((p) => Math.min(p.value, p.cost))); hi = Math.max(...pts.map((p) => Math.max(p.value, p.cost))); lo = Math.max(0, lo - (hi - lo) * 0.15); }
+  else if (mode === "total") { lo = Math.min(0, ...pts.map(totalOf)); hi = Math.max(0, ...pts.map(totalOf)); }
   else if (mode === "pnl") { lo = Math.min(0, ...pts.map((p) => p.loss)); hi = Math.max(0, ...pts.map((p) => p.gain)); }
   else { lo = 0; hi = Math.max(...pts.map((p) => p.value)); }
   const tk = niceTicks(lo, hi, 4);
@@ -327,115 +338,104 @@ export function AssetHistory({ stocks, onSelect }) {
       {flowRow("＋ 確定した損益", flow.dRealized, EXIT, flow.dRealized ? "売って確定（実現損益）" : "この間の売却なし", flow.dRealized ? pctOf(flow.dRealized, P.cost, "取得額比 ") : null)}
       <div style={{ borderTop: "1px dashed #2a3050" }} />
       {flowRow("＝ 損益の合計", flow.dMove, sign(flow.dMove), null, pctOf(flow.dMove, P.cost, "取得額比 "))}
-      <div style={{ fontSize: 10, color: "#5b6284", lineHeight: 1.6 }}>
+      <Help label="時価と損益のちがい・％の見方">
         売った株の損益は、売った時点で「確定した損益」になって手元のお金に移るので、時価（持っている株の評価額）には入りません。
         そのため時価の変化には含み損益の増減だけが入り、損益の合計には確定したぶんも足しています。
         <br />％の見方：「取得額比」＝その日の取得額（{fmtMoney(P.cost, H.currency)}・持っている株を買った金額）に対する割合（含み損益と同じ物差し）。「はじめの時価比」＝期間のはじめの時価{fromZero ? "（0円なので出しません）" : `（${fmtMoney(P0.value, H.currency)}）`}から何％増えた・減ったか。物差しが違うので、時価のブロックの％どうしは足し算になりません。
-      </div>
+      </Help>
     </div>
   );
 
-  /* ---- 銘柄ごとの内訳(その日の含み損益。中央の線から右が＋、左が−) ---- */
-  const metric = (it) => (barBy === "pct" ? it.pct : it.pnl);
-  const items = [...P.items].sort((a, b) => metric(b) - metric(a));
-  // 物差しは「表示期間の全部の日・全部の銘柄でいちばん大きい値」に固定する(％でも金額でも同じ)。
-  // ⚠ その日の最大に合わせると、いちばん大きい銘柄がどの日も右端に張り付き、日をまたいだ増減が見えなかった(オーナー指摘)
-  // ⚠ 既定は％: 金額だと保有数の多い銘柄ほど長くなり、棒が「持っている量の差」を表してしまう(オーナーと相談して決定)
-  let maxAbs = barBy === "pct" ? 0.01 : 1;
-  pts.forEach((pt) => pt.items.forEach((it) => { const a = Math.abs(metric(it)); if (a > maxAbs) maxAbs = a; }));
-  const shown = items.length > 12 ? [...items.slice(0, 6), null, ...items.slice(-5)] : items;
-  const barChip = (k, label) => (
-    <button key={k} onClick={() => { setBarBy(k); try { localStorage.setItem("kabu-asset-bar", k); } catch (e) { /* 表示だけ */ } }}
-      style={{ ...chip(barBy === k, "#dfe4ff"), padding: "2px 9px", fontSize: 10.5 }}>{label}</button>
-  );
+  /* ---- 銘柄の一覧(2026-12: 「含み損益」と「構成比」の2つの一覧を1つにまとめ、「この期間の損益」を足した) ----
+     1銘柄1段に 時価・構成比・含み損益 をいつも出し、上の切り替えで 大きい数字・棒・並び を変える。
+     棒の物差しは「表示期間の全部の日・全部の銘柄でいちばん大きい値」に固定する(％でも金額でも同じ)。
+     ⚠ その日の最大に合わせると、いちばん大きい銘柄がどの日も右端に張り付き、日をまたいだ増減が見えなかった(オーナー指摘)
+     ⚠ 含み損益の既定は％: 金額だと保有数の多い銘柄ほど長くなる(オーナーと相談して決定) */
+  const moves = stockFlows(H, P0, P);
+  const moveOf = Object.fromEntries(moves.map((m) => [m.id, m.move]));
+  const itemOf = Object.fromEntries(P.items.map((it) => [it.id, it]));
+  const comp = (it) => (P.value > 0 ? (it.value / P.value) * 100 : 0);
+  const byType = listBy === "comp" && compBy === "type";
+  let maxAbs = 1;
+  if (listBy === "move") pts.forEach((pt) => stockFlows(H, P0, pt).forEach((m) => { maxAbs = Math.max(maxAbs, Math.abs(m.move)); }));
+  else if (listBy === "pnl") { maxAbs = barBy === "pct" ? 0.01 : 1; pts.forEach((pt) => pt.items.forEach((it) => { maxAbs = Math.max(maxAbs, Math.abs(barBy === "pct" ? it.pct : it.pnl)); })); }
+  else maxAbs = 100;
+  let listRows;
+  if (byType) {
+    const m = {};
+    P.items.forEach((it) => {
+      const s = H.stocks[it.id] || {}, t = TYPES[s.type] || {};
+      const o = (m[s.type] ||= { key: `t-${s.type}`, label: `${t.icon || ""} ${t.label || "その他"}`, color: t.color || "#8b93b8", value: 0, pnl: 0, cost: 0, n: 0 });
+      o.value += it.value; o.pnl += it.pnl; o.cost += it.cost; o.n++;
+    });
+    listRows = Object.values(m).map((o) => ({ ...o, w: comp(o), main: `${comp(o).toFixed(1)}%`, sub: `${o.n}銘柄・時価 ${fmtMoney(o.value, cc)}・含み損益 ${fmtMoney(o.pnl, cc, true)}（${o.cost ? fmtPct((o.pnl / o.cost) * 100) : "—"}）` }));
+  } else {
+    const ids = listBy === "move" ? moves.map((m) => m.id) : P.items.map((it) => it.id);
+    listRows = ids.map((id) => {
+      const s = H.stocks[id] || {}, it = itemOf[id], mv = moveOf[id] || 0;
+      const w = listBy === "move" ? mv : listBy === "pnl" ? (barBy === "pct" ? it.pct : it.pnl) : comp(it);
+      const pnlTxt = it && `含み損益 ${fmtMoney(it.pnl, cc, true)}（${fmtPct(it.pct)}）`;
+      return { key: id, id, label: s.name, color: (TYPES[s.type] || {}).color || "#8b93b8", w,
+        main: listBy === "move" ? fmtMoney(mv, cc, true) : listBy === "pnl" ? (barBy === "pct" ? fmtPct(it.pct) : fmtMoney(it.pnl, cc, true)) : `${comp(it).toFixed(1)}%`,
+        // 大きい数字に出したものは、下の行からは省く
+        sub: !it ? "この期間に売却（確定した損益をふくむ）"
+          : listBy === "pnl" ? `${barBy === "pct" ? fmtMoney(it.pnl, cc, true) : fmtPct(it.pct)}・時価 ${fmtMoney(it.value, cc)}（全体の${comp(it).toFixed(1)}%）`
+          : listBy === "comp" ? `時価 ${fmtMoney(it.value, cc)}・${pnlTxt}`
+          : `時価 ${fmtMoney(it.value, cc)}（${comp(it).toFixed(1)}%）・${pnlTxt}` };
+    });
+  }
+  listRows.sort((a, b) => b.w - a.w);
+  const miniChip = (on, label, onClick) => <button key={label} onClick={onClick} style={{ ...chip(on, "#dfe4ff"), padding: "2px 9px", fontSize: 10.5 }}>{label}</button>;
+  const setBar = (k) => { setBarBy(k); try { localStorage.setItem("kabu-asset-bar", k); } catch (e) { /* 表示だけ */ } };
+  const setComp = (k) => { setCompBy(k); try { localStorage.setItem("kabu-asset-comp", k); } catch (e) { /* 表示だけ */ } };
+  const centered = listBy !== "comp";
   const breakdown = (
-    <div style={{ marginTop: 10 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 6 }}>
-        <span style={{ fontSize: 11, color: "#8b93b8" }}>📋 {fullDate(P.date)} の銘柄ごとの含み損益（タップで詳細）</span>
-        <span style={{ display: "flex", gap: 4, flexShrink: 0, alignItems: "center" }}>
-          <span style={{ fontSize: 10, color: "#6b7394" }}>棒</span>{barChip("pct", "％")}{barChip("amt", "金額")}
+    <div style={{ marginTop: 14 }}>
+      <div style={{ fontSize: 11.5, color: "#c7cdec", fontWeight: 700, marginBottom: 6 }}>📋 銘柄ごと<span style={{ fontWeight: 400, fontSize: 10.5, color: "#6b7394" }}>　{listBy === "move" ? `${fromZero ? "持ち始め" : fullDate(P0.date)} → ${fullDate(P.date)}` : `${fullDate(P.date)} 時点`}</span></div>
+      <div style={{ display: "flex", gap: 4, flexWrap: "wrap", marginBottom: 6 }}>
+        {[["move", "この期間の損益"], ["pnl", "含み損益"], ["comp", "構成比"]].map(([k, l]) => <button key={k} onClick={() => setListBy(k)} style={chip(listBy === k, GOLD)}>{l}</button>)}
+      </div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, minHeight: 24, marginBottom: 6 }}>
+        <span style={{ fontSize: 10.5, color: "#8b93b8" }}>
+          {listBy === "move" ? <>合計 <b style={{ color: "#f2f4ff" }}>{fmtMoney(flow.dMove, cc, true)}</b>（上の「損益の合計」と同じ）</> : listBy === "pnl" ? <>合計 <b style={{ color: "#f2f4ff" }}>{fmtMoney(P.pnl, cc, true)}</b></> : <>時価 <b style={{ color: "#f2f4ff" }}>{fmtMoney(P.value, cc)}</b> のうち</>}
+        </span>
+        <span style={{ display: "flex", gap: 4, flexShrink: 0 }}>
+          {listBy === "pnl" && <>{miniChip(barBy === "pct", "％", () => setBar("pct"))}{miniChip(barBy === "amt", "金額", () => setBar("amt"))}</>}
+          {listBy === "comp" && <>{miniChip(compBy === "stock", "銘柄別", () => setComp("stock"))}{miniChip(compBy === "type", "タイプ別", () => setComp("type"))}</>}
         </span>
       </div>
-      <div style={{ fontSize: 10, color: "#5b6284", marginTop: -3, marginBottom: 6 }}>
-        棒の端＝この期間でいちばん大きかった{barBy === "pct" ? `含み損益率（${fmtPct(maxAbs)}）` : `含み損益（${fmtMoney(maxAbs, cc)}）`}。日を動かすと棒が伸び縮みします
-        {barBy === "pct" ? "（％は保有数に左右されません。資産への効き方は金額で）" : ""}
-      </div>
-      <div style={{ display: "grid", gap: 5 }}>
-        {shown.map((it, k) => {
-          if (!it) return <div key={"gap" + k} style={{ fontSize: 10.5, color: "#5b6284", textAlign: "center" }}>… ほか{items.length - 11}銘柄 …</div>;
-          const s = H.stocks[it.id];
-          const w = Math.min(50, (Math.abs(metric(it)) / maxAbs) * 50);
+      {listBy === "comp" && ( // 1本の帯で全体の割合を見せる
+        <div style={{ display: "flex", height: 12, borderRadius: 6, overflow: "hidden", background: "#1b2140", marginBottom: 8 }}>
+          {listRows.map((o, i) => <div key={o.key} title={`${o.label} ${o.main}`} style={{ width: `${o.w}%`, background: o.color, opacity: byType ? 0.9 : i % 2 ? 0.82 : 1, borderRight: "1px solid #0e1122" }} />)}
+        </div>
+      )}
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)" }}>
+        {listRows.map((o) => {
+          const len = Math.min(1, Math.abs(o.w) / maxAbs);
           return (
-            <div key={it.id} onClick={() => onSelect && onSelect(it.id)}
-              style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(60px,1fr) 104px", alignItems: "center", gap: 8, cursor: "pointer", fontSize: 11.5 }}>
-              <span style={{ display: "flex", alignItems: "center", gap: 5, minWidth: 0 }}>
-                <span style={{ width: 7, height: 7, borderRadius: 2, flexShrink: 0, background: (TYPES[s.type] || {}).color || "#8b93b8" }} />
-                <span style={{ color: "#dfe4ff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.name}</span>
-              </span>
-              <div style={{ position: "relative", height: 10 }}>
-                <div style={{ position: "absolute", left: "50%", top: -2, bottom: -2, width: 1, background: "#3b4470" }} />
-                <div style={{ position: "absolute", top: 0, bottom: 0, borderRadius: 3, background: it.pnl >= 0 ? PLUS : MINUS, opacity: 0.9,
-                  left: it.pnl >= 0 ? "50%" : `${50 - w}%`, width: `${Math.max(w, 0.8)}%` }} />
+            <div key={o.key} data-asset-row={o.id || o.key} onClick={() => o.id && onSelect && onSelect(o.id)} style={{ cursor: o.id ? "pointer" : "default", padding: "6px 0", borderTop: "1px solid #1a2038" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1.15fr) minmax(50px,1fr) minmax(84px,auto)", alignItems: "center", gap: 8, fontSize: 12.5 }}>
+                <span style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+                  <span style={{ width: 7, height: 7, borderRadius: 2, flexShrink: 0, background: o.color }} />
+                  <span style={{ color: "#f2f4ff", fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{o.label}</span>
+                </span>
+                <div style={{ position: "relative", height: 9, borderRadius: 4, background: centered ? "transparent" : "#1b2140" }}>
+                  {centered && <div style={{ position: "absolute", left: "50%", top: -2, bottom: -2, width: 1, background: "#3b4470" }} />}
+                  <div style={{ position: "absolute", top: 0, bottom: 0, borderRadius: 3, opacity: 0.9, background: centered ? (o.w >= 0 ? PLUS : MINUS) : o.color,
+                    left: !centered ? 0 : o.w >= 0 ? "50%" : `${50 - len * 50}%`, width: `${Math.max(len * (centered ? 50 : 100), 0.8)}%` }} />
+                </div>
+                <b style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", color: "#f2f4ff", whiteSpace: "nowrap" }}>{o.main}</b>
               </div>
-              <span style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", color: "#dfe4ff", whiteSpace: "nowrap", lineHeight: 1.15 }}>
-                {/* 棒と同じものを上(大きく)に、もう片方を下(小さく)に */}
-                {barBy === "pct"
-                  ? <>{fmtPct(it.pct)}<br /><span style={{ color: "#6b7394", fontSize: 10 }}>{fmtMoney(it.pnl, cc, true)}</span></>
-                  : <>{fmtMoney(it.pnl, cc, true)}<br /><span style={{ color: "#6b7394", fontSize: 10 }}>{fmtPct(it.pct)}</span></>}
-              </span>
+              <div style={{ fontSize: 10.5, color: "#8b93b8", marginTop: 1, paddingLeft: 13, fontVariantNumeric: "tabular-nums" }}>{o.sub}</div>
             </div>
           );
         })}
       </div>
-    </div>
-  );
-
-  /* ---- 構成比(2026-11・オーナー要望): その日の時価のうち、銘柄・タイプごとに何％か。偏りの事実を見るため(判定はしない) ---- */
-  const compRows = (() => {
-    const total = P.items.reduce((a, it) => a + Math.max(0, it.value), 0);
-    if (!(total > 0)) return [];
-    const m = {};
-    P.items.forEach((it) => {
-      const s = H.stocks[it.id] || {};
-      const key = compBy === "type" ? (s.type || "?") : it.id;
-      const t = TYPES[s.type] || {};
-      const r = (m[key] ||= { key, label: compBy === "type" ? `${t.icon || ""} ${t.label || "その他"}` : s.name, color: t.color || "#8b93b8", value: 0, n: 0, id: it.id });
-      r.value += Math.max(0, it.value); r.n++;
-    });
-    return Object.values(m).map((r) => ({ ...r, pct: (r.value / total) * 100 })).sort((a, b) => b.value - a.value);
-  })();
-  const compChip = (k, label) => (
-    <button key={k} onClick={() => { setCompBy(k); try { localStorage.setItem("kabu-asset-comp", k); } catch (e) { /* 表示だけ */ } }}
-      style={{ ...chip(compBy === k, "#dfe4ff"), padding: "2px 9px", fontSize: 10.5 }}>{label}</button>
-  );
-  const composition = compRows.length > 0 && (
-    <div style={{ marginTop: 14 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 6 }}>
-        <span style={{ fontSize: 11, color: "#8b93b8" }}>🥧 {fullDate(P.date)} の構成比（時価 {fmtMoney(P.value, cc)} のうち）</span>
-        <span style={{ display: "flex", gap: 4, flexShrink: 0 }}>{compChip("stock", "銘柄別")}{compChip("type", "タイプ別")}</span>
-      </div>
-      {/* 1本の帯で全体の割合を見せる */}
-      <div style={{ display: "flex", height: 12, borderRadius: 6, overflow: "hidden", background: "#1b2140", marginBottom: 8 }}>
-        {compRows.map((r, i) => <div key={r.key} title={`${r.label} ${r.pct.toFixed(1)}%`} style={{ width: `${r.pct}%`, background: r.color, opacity: compBy === "stock" ? 0.55 + 0.45 * ((i % 2) ? 0.6 : 1) : 0.9, borderRight: "1px solid #0e1122" }} />)}
-      </div>
-      <div style={{ display: "grid", gap: 4 }}>
-        {compRows.map((r) => (
-          <div key={r.key} onClick={() => compBy === "stock" && onSelect && onSelect(r.id)}
-            style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(60px,1.2fr) 112px", alignItems: "center", gap: 8, fontSize: 11.5, cursor: compBy === "stock" ? "pointer" : "default" }}>
-            <span style={{ display: "flex", alignItems: "center", gap: 5, minWidth: 0 }}>
-              <span style={{ width: 7, height: 7, borderRadius: 2, flexShrink: 0, background: r.color }} />
-              <span style={{ color: "#dfe4ff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.label}{compBy === "type" ? `（${r.n}）` : ""}</span>
-            </span>
-            <div style={{ height: 8, borderRadius: 4, background: "#1b2140", overflow: "hidden" }}>
-              <div style={{ width: `${r.pct}%`, height: "100%", background: r.color, opacity: 0.85 }} />
-            </div>
-            <span style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", color: "#dfe4ff", whiteSpace: "nowrap", lineHeight: 1.15 }}>
-              {r.pct.toFixed(1)}%<br /><span style={{ color: "#6b7394", fontSize: 10 }}>{fmtMoney(r.value, cc)}</span>
-            </span>
-          </div>
-        ))}
-      </div>
-      <div style={{ fontSize: 10, color: "#5b6284", marginTop: 5 }}>時価に占める割合の事実です。偏りの良し悪しの判定はしていません。</div>
+      <Help label="一覧の見方" style={{ marginTop: 4 }}>
+        この期間の損益＝含み損益の増減＋その間に確定した損益。上から、増えた金額の大きい順です（おすすめ順ではありません）。
+        棒の長さは、この期間でいちばん大きかった値をいっぱいとして、どの日を選んでも同じ物差しで比べられます。
+        含み損益の％は保有数に左右されません（資産への効き方は「金額」で）。構成比は時価に占める割合の事実で、偏りの良し悪しの判定はしていません。タップで銘柄の詳細へ。
+      </Help>
     </div>
   );
 
@@ -461,7 +461,7 @@ export function AssetHistory({ stocks, onSelect }) {
           </defs>
           {tk.ticks.map((v) => (
             <g key={v}>
-              <line x1={PADL} x2={plotR} y1={y(v)} y2={y(v)} stroke="#fff" strokeOpacity={v === 0 && mode === "pnl" ? 0.3 : 0.07} />
+              <line x1={PADL} x2={plotR} y1={y(v)} y2={y(v)} stroke="#fff" strokeOpacity={v === 0 && (mode === "pnl" || mode === "total") ? 0.3 : 0.07} />
               <text x={plotR + 6} y={y(v) + 4} fontSize="10.5" fill="#7c84a8">{fmtAxis(v, cc)}</text>
             </g>
           ))}
@@ -476,6 +476,13 @@ export function AssetHistory({ stocks, onSelect }) {
               <path d={band((p) => p.value, (p) => p.cost)} fill={MINUS} fillOpacity="0.32" clipPath={`url(#${gid}-below)`} />
               <path d={path((p) => p.cost)} fill="none" stroke={COST} strokeWidth="1.4" strokeDasharray="5 4" />
               <path d={path((p) => p.value)} fill="none" stroke={GOLD} strokeWidth="2.2" strokeLinejoin="round" />
+            </g>
+          )}
+          {mode === "total" && (
+            <g>
+              <path d={band((p) => Math.max(0, totalOf(p)), () => 0)} fill={PLUS} fillOpacity="0.28" />
+              <path d={band(() => 0, (p) => Math.min(0, totalOf(p)))} fill={MINUS} fillOpacity="0.32" />
+              <path d={path(totalOf)} fill="none" stroke="#f2f4ff" strokeWidth="2.2" strokeLinejoin="round" />
             </g>
           )}
           {mode === "pnl" && (
@@ -504,6 +511,7 @@ export function AssetHistory({ stocks, onSelect }) {
           <line x1={x(i0)} x2={x(i0)} y1={PADT - 4} y2={PLOTB} stroke="#dfe4ff" strokeOpacity={idx === null ? 0.18 : 0.55} strokeDasharray="3 3" />
           {mode === "value" && <><circle cx={x(i0)} cy={y(P.cost)} r="3.5" fill={COST} /><circle cx={x(i0)} cy={y(P.value)} r="5" fill="#fff" stroke={GOLD} strokeWidth="2" /></>}
           {mode === "pnl" && <><circle cx={x(i0)} cy={y(P.gain)} r="3.5" fill={PLUS} /><circle cx={x(i0)} cy={y(P.loss)} r="3.5" fill={MINUS} /><circle cx={x(i0)} cy={y(P.pnl)} r="5" fill="#fff" stroke="#0e1122" strokeWidth="2" /></>}
+          {mode === "total" && <circle cx={x(i0)} cy={y(totalOf(P))} r="5" fill="#fff" stroke="#0e1122" strokeWidth="2" />}
           {mode === "stack" && <circle cx={x(i0)} cy={y(P.value)} r="5" fill="#fff" stroke={GOLD} strokeWidth="2" />}
         </svg>
       </div>
@@ -511,20 +519,23 @@ export function AssetHistory({ stocks, onSelect }) {
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", fontSize: 10.5, color: "#8b93b8", marginTop: 6 }}>
         {mode === "value" && <><span><b style={{ color: GOLD }}>━</b> 時価</span><span><b style={{ color: COST }}>┅</b> 取得額</span><span><b style={{ color: PLUS }}>■</b> 取得額より上（含み益）</span><span><b style={{ color: MINUS }}>■</b> 取得額より下（含み損）</span></>}
         {mode === "pnl" && <><span><b style={{ color: PLUS }}>■</b> 含み益の合計</span><span><b style={{ color: MINUS }}>■</b> 含み損の合計</span><span><b style={{ color: "#f2f4ff" }}>━</b> 差し引き</span></>}
+        {mode === "total" && <span><b style={{ color: "#f2f4ff" }}>━</b> この期間の損益（含み損益の増減＋確定した損益）。期間のはじめ＝0</span>}
         {mode === "stack" && <span>色＝銘柄のタイプ。積み上げた高さが時価の合計</span>}
         {H.events.length > 0 && <span>買／売＝あなたが記録した購入・買い増し・売却（タップでその日へ）</span>}
       </div>
 
       {flowCard}
       {breakdown}
-      {composition}
 
-      <div style={{ fontSize: 10, color: "#5b6284", marginTop: 10, lineHeight: 1.7 }}>
-        記録した保有情報（株数・平均取得単価・購入日・売却日・売買の記録）と過去の終値（遅延データ）からさかのぼって計算した<b>試算</b>です。買い増し・一部売却は、銘柄の「📒 売買の記録」に入れたぶんが反映されます（平均取得単価は移動平均）。
+      <div style={{ fontSize: 10, color: "#5b6284", marginTop: 8, lineHeight: 1.7 }}>
+        過去の終値（遅延データ）からさかのぼって計算した<b>試算</b>で、良し悪しの判定や売買の推奨ではありません。
         {H.assumed.length > 0 && <> 購入日が未入力の銘柄（{H.assumed.join("・")}）は、表示期間のはじめから保有していたものとして計算しています。</>}
         {H.skipped.length > 0 && <> 株価を取得できなかった銘柄（{H.skipped.join("・")}）は含まれていません。</>}
-        {" "}配当は入っていません（配当は上の💰通算損益に入ります）。為替換算はしていません。グラフは事実の推移で、良し悪しの判定や売買の推奨ではありません。
       </div>
+      <Help label="計算のしかた">
+        記録した株数・平均取得単価・購入日・売却日・「📒 売買の記録」を、その日の終値に掛けて再現しています（平均取得単価は移動平均）。
+        配当は入っていません（上の💰通算損益に入ります）。為替換算はしていません。
+      </Help>
     </SectionFx>
   );
 }

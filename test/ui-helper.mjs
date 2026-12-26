@@ -24,6 +24,11 @@ export async function openApp({ stocks, notes = {}, width = 393, font = true }) 
   if (!font) await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
   await page.route("**/api/**", (r) => {
     const u = decodeURIComponent(r.request().url());
+    if (u.includes("/api/chart") && !u.includes("around")) { // 1年で1000→1050へ動く終値(銘柄ごとに少しずらす)
+      const seed = /symbol=([^&]+)/.exec(u)[1].split("").reduce((a, c) => a + c.charCodeAt(0), 0);
+      const points = Array.from({ length: 120 }, (_, i) => [new Date(Date.parse("2026-12-24") - (119 - i) * 3 * 864e5).toISOString().slice(0, 10), Math.round((1050 - (119 - i) * 0.42 + 60 * Math.sin(i / 9 + seed) * ((119 - i) / 119)) * 100) / 100]);
+      return r.fulfill({ json: { symbol: "X", currency: /symbol=([0-9][0-9A-Z]{3}\.T|\^N225)/.test(u) ? "JPY" : "USD", range: "1y", points, source: "テスト" } });
+    }
     if (!u.includes("/api/quote")) return r.fulfill({ status: 404, json: {} });
     const fx = u.includes("JPY=X"), jp = /symbol=[0-9][0-9A-Z]{3}\.T/.test(u);
     return r.fulfill({ json: { symbol: "X", close: fx ? 150 : 1050, prevClose: 1030, date: "2026-12-24", time: "15:00", currency: jp || fx ? "JPY" : "USD", source: "テスト" } });
@@ -54,11 +59,13 @@ export const overflowX = (page) => page.evaluate(() => {
   return el.scrollWidth - el.clientWidth;
 });
 
-/* cases = [[題名, async 関数]]。同時に動かす */
+/* cases = [[題名, async 関数]]。4つずつ同時に動かす(一度に全部だと、画面が重くて操作が間に合わないことがある) */
 export async function runAll(cases) {
-  await Promise.all(cases.map(async ([title, fn]) => {
+  const queue = [...cases];
+  const worker = async () => { while (queue.length) { const [title, fn] = queue.shift();
     try { await fn(); console.log("ok  ", title); } catch (e) { failed++; console.log("FAIL", title, "\n     ", String(e.message).split("\n").slice(0, 14).join("\n      ")); }
-  }));
+  } };
+  await Promise.all(Array.from({ length: 4 }, worker));
   await browser.close();
   await new Promise((r) => server.httpServer.close(r));
   process.exit(failed ? 1 : 0);

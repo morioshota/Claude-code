@@ -1148,7 +1148,7 @@ export default function KabuDex() {
       {panel === "ai" && selected && (
         <AiAssistant stock={selected} onSaveAsNote={saveAiDraft} onClose={() => setPanel(null)} />
       )}
-      {panel === "party" && <PartyModal stocks={stocks} onClose={() => setPanel(null)} />}
+      {panel === "party" && <PartyModal stocks={stocks} quotes={quotes} onClose={() => setPanel(null)} />}
       {panel === "species" && <SpeciesDexModal stocks={stocks} onSelect={openDetail} onClose={() => setPanel(null)} />}
       {panel === "badges" && <BadgeModal stocks={stocks} onClose={() => setPanel(null)} />}
       {panel === "data" && <DataPortModal stocks={stocks} onExport={exportAll} onImport={importAll} onBackupDone={markBackupDone} specials={getSpecials()} specialsVer={specialsVer} onSpecialPack={importSpecialPack} onClearSpecials={removeSpecialPack} onClose={() => setPanel(null)} />}

@@ -95,13 +95,13 @@ export function buildHistory(positions, charts, currency, since, until) {
   //  一部売却: (売値 − その時点の平均)×株数 / 卒業(全部売却): (売却単価 − 平均)×株数。売却単価が未入力なら売却日の前の終値で見積もる
   const realizedEvents = [];
   series.forEach((p) => {
-    if (p.timeline) p.timeline.forEach((st) => { if (st.trade.kind === "sell" && st.realized != null) realizedEvents.push({ date: st.trade.date || "", amt: st.realized }); });
+    if (p.timeline) p.timeline.forEach((st) => { if (st.trade.kind === "sell" && st.realized != null) realizedEvents.push({ id: p.stock.id, date: st.trade.date || "", amt: st.realized }); });
     if (p.to) {
       let sh = p.shares, av = p.avg;
       if (p.timeline) { let st = null; for (const t of p.timeline) { if (!t.date || t.date < p.to) st = t; else break; } if (!st || st.shares <= 0) return; sh = st.shares; av = st.avg; }
       let price = p.sellPrice;
       if (!price) { const before = p.pts.filter(([d]) => d < p.to); price = before.length ? before[before.length - 1][1] : null; }
-      if (price) realizedEvents.push({ date: p.to, amt: (price - av) * sh });
+      if (price) realizedEvents.push({ id: p.stock.id, date: p.to, amt: (price - av) * sh });
     }
   });
   realizedEvents.sort((a, b) => a.date.localeCompare(b.date));
@@ -153,7 +153,7 @@ export function buildHistory(positions, charts, currency, since, until) {
 
   const assumed = series.filter((p) => !p.from).map((p) => p.stock.name); // 購入日が未入力=期間のはじめから保有扱い
   const skipped = positions.filter((p) => !charts[p.stock.id]).map((p) => p.stock.name); // 株価が取れなかった
-  return { currency, dates, points, events, assumed, skipped, stocks: Object.fromEntries(series.map((p) => [p.stock.id, p.stock])) };
+  return { currency, dates, points, events, realizedEvents, assumed, skipped, stocks: Object.fromEntries(series.map((p) => [p.stock.id, p.stock])) };
 }
 
 /* 期間はじめ→ある日までの「時価の変化」を3つに分ける(必ず 時価の変化 = dCost + dMove + dExit になる):
@@ -166,6 +166,37 @@ export function flowBetween(a, b) {
   return { dValue: b.value - a.value, dCost: b.cost - a.cost, dPnl, dRealized, dMove: dPnl + dRealized, dExit: -dRealized || 0 };
 }
 
+
+/* 銘柄ごとの「この期間の損益」(2026-12): 含み損益の増減 ＋ その間に確定した損益。
+   全部足すと flowBetween の dMove(損益の合計)とぴったり同じになる。期間中に売り切った銘柄も1行として出る(sold) */
+export function stockFlows(H, a, b) {
+  const m = new Map();
+  const add = (id, v) => m.set(id, (m.get(id) || 0) + v);
+  b.items.forEach((it) => add(it.id, it.pnl));
+  a.items.forEach((it) => add(it.id, -it.pnl));
+  H.realizedEvents.forEach((e) => { if (e.date > a.date && e.date <= b.date) add(e.id, e.amt); });
+  const held = new Set(b.items.map((it) => it.id));
+  return [...m].map(([id, move]) => ({ id, move, sold: !held.has(id) }));
+}
+
+/* 指数との比較(2026-12): 「同じ日に同じ金額を指数に入れていたら」この期間の損益はいくらだったか。
+   期間のはじめの時価ぶんを指数で持ち、買った日は その取得額を足し、売った日は 売却代金を引き出したとして計算する。
+   (出し入れ = 取得額の増減 − 確定した損益。売却は 取得額＋利益 が手元に戻るため)
+   指数の値は「その日までの最後の終値」。配当・手数料・税金は含めない。返り値は points と同じ並びの損益(計算できなければ null) */
+export function benchmarkMoves(points, benchPts) {
+  if (!benchPts || benchPts.length < 2) return null;
+  let k = -1;
+  const price = points.map((p) => { while (k + 1 < benchPts.length && benchPts[k + 1][0] <= p.date) k++; return k >= 0 ? benchPts[k][1] : benchPts[0][1]; });
+  let units = points[0].value / price[0], paid = points[0].value;
+  return points.map((p, i) => {
+    if (i > 0) {
+      const f = flowBetween(points[i - 1], p);
+      const cash = Math.max(f.dCost - f.dRealized, -units * price[i]); // 持っているぶんより多くは引き出せない
+      units += cash / price[i]; paid += cash;
+    }
+    return units * price[i] - paid;
+  });
+}
 
 /* ---- 平均取得額(2026-11・オーナー選択「A」) ----
    始めて(いちばん早い購入日)から今日までの毎日について「その日に持っていた株の取得額」を足し、日数で割る。
