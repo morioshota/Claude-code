@@ -27,7 +27,7 @@ import { dueForCheck } from "./TriggerCheck.jsx";
 import { renderBuilding, renderTree, renderFence } from "./buildArt.js";
 import { createCinema, drawCallouts, cinemaSaved, saveCinema } from "./ranchCinema.js";
 import { aimStateOf, aimTextOf } from "../lib/aim.js";
-import { startAmbience, stopAmbience } from "../lib/sound.js";
+import { cry, startAmbience, stopAmbience } from "../lib/sound.js";
 
 /* ---- 実時間の演出パラメータ ---- */
 
@@ -505,7 +505,7 @@ function drawFire(ctx, cx, baseY, w, z, now, seed) {
 
 /* クリーチャーのドット絵(1セル=1px)。牧場では整数倍で拡大 */
 function creatureArt(stock, sleeping) {
-  const { grid, w, h, hd } = buildPixels(stock, sleeping);
+  const { grid, w, h, special } = buildPixels(stock, sleeping);
   const cv = document.createElement("canvas");
   cv.width = w; cv.height = h;
   const ctx = cv.getContext("2d");
@@ -514,8 +514,7 @@ function creatureArt(stock, sleeping) {
   }));
   // 特別キャラ(とくべつパック)には100ドット級の大きな絵もある。牧場では1セル=1pxで描くので、
   // 通常のクリーチャー(24ドット前後)と同じくらいの大きさに縮める
-  // 通常のクリーチャーは4倍密度の絵(幅50ドット前後)。半分の大きさで描く=寄ったときも細かく見える
-  if (hd) { cv.k = 0.5; return cv; }
+  if (!special) return cv; // 羽などで幅が広がった子も、体の大きさはそのまま
   const MAXW = 32;
   if (w > MAXW) {
     const k = MAXW / w, small = document.createElement("canvas");
@@ -892,6 +891,7 @@ function RanchKairo({ stocks, quotes, onSelect }) {
 
     /* ---- 演出キュー ---- */
     const bubbles = [];
+    let poke = null; // 直前にタップした子 {id, at}。はねて鳴いて、ひとこと喋る。続けてもう一度タップで詳細
     const emotes = [];
     let nextBubbleAt = performance.now() + 3000;
     const lastGreet = new Map();
@@ -1143,15 +1143,20 @@ function RanchKairo({ stocks, quotes, onSelect }) {
           const hopAmp = tier === 0 ? 6 : tier === 1 ? 3 : 0;
           const bob = !reduced && walking && hopAmp ? Math.abs(Math.sin(now / 130 + c.bob)) * hopAmp * z : 0;
           const workBob = !reduced && c.state === "work" ? Math.abs(Math.sin(now / 200 + c.bob)) * 3 * z : 0;
-          const squish = mood && mood.key === "tired" ? 0.94 : 1;
-          const ak = art.k || 1, w = art.width * z * CS * ak, h = art.height * z * CS * squish * ak;
+          const pokeT = poke && poke.id === id ? now - poke.at : 9999;
+          const pokeHop = pokeT < 720 ? Math.abs(Math.sin((pokeT / 360) * Math.PI)) * (pokeT < 360 ? 15 : 8) * z * (reduced ? 0 : 1) : 0;
+          const squish = (mood && mood.key === "tired" ? 0.94 : 1) * (pokeT < 720 && !reduced ? 1 + 0.1 * Math.sin((pokeT / 180) * Math.PI) : 1);
+          const w = art.width * z * CS, h = art.height * z * CS * squish;
           ctx.fillStyle = "rgba(0,0,0,.25)";
           ctx.beginPath();
           ctx.ellipse(scr.x, scr.y, w * 0.32, 3.2 * z, 0, 0, 6.29);
           ctx.fill();
-          const sm = ctx.imageSmoothingEnabled; if (ak < 1) { ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high"; }
-          ctx.drawImage(art, Math.round(scr.x - w / 2), Math.round(scr.y - h + 3 - bob - workBob), Math.round(w), Math.round(h));
-          ctx.imageSmoothingEnabled = sm;
+          ctx.drawImage(art, Math.round(scr.x - w / 2), Math.round(scr.y - h + 3 - bob - workBob - pokeHop), Math.round(w), Math.round(h));
+          if (pokeT < 1100) { // うれしいしるし。おひるね中の子は起こさない(ねごと)
+            ctx.globalAlpha = 1 - pokeT / 1100; ctx.font = `${Math.round(13 * Math.max(1, z))}px sans-serif`; ctx.textAlign = "center";
+            [-1, 0, 1].forEach((k) => ctx.fillText(sleeping ? "💤" : k ? "♪" : "💛", scr.x + k * (10 + pokeT / 60) * z, scr.y - h - 6 - (pokeT / 34) * (k ? 0.8 : 1)));
+            ctx.globalAlpha = 1; ctx.textAlign = "start";
+          }
           if (sleeping) {
             ctx.font = `${Math.round(11 * z)}px sans-serif`;
             ctx.fillText("💤", scr.x + w * 0.3, scr.y - h);
@@ -1162,7 +1167,7 @@ function RanchKairo({ stocks, quotes, onSelect }) {
           const tw2 = ctx.measureText(nm).width + 8;
           nameTags.push({ id, nm, x: scr.x, y: scr.y, top: scr.y - h, tw2 });
           hitRects.push({ x: scr.x - Math.max(w, tw2) / 2, y: scr.y - h - 4, w: Math.max(w, tw2), h: h + 22, id });
-          c.scr = { x: scr.x, y: scr.y - h - bob - workBob };
+          c.scr = { x: scr.x, y: scr.y - h - bob - workBob - pokeHop };
         } else {
           const scr = toScreen(ox + isoX(sp.wi, sp.wj), oy + isoY(sp.wi, sp.wj));
           const dw = sp.cv.width * z, dh = sp.cv.height * z;
@@ -1367,7 +1372,16 @@ function RanchKairo({ stocks, quotes, onSelect }) {
       const hits = (canvas._hitRects || []).filter((h) => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h);
       if (hits.length > 0) {
         const top = hits.find((h) => !h.low) || hits[hits.length - 1];
-        onSelectRef.current(top.id);
+        const now = performance.now(), s = stocksRef.current.find((q) => q.id === top.id);
+        // クリーチャーは1回目でふれあい、3.5秒以内にもう一度で詳細。研究所・森の札などは従来どおり1回で詳細
+        if (!top.low && s && !(poke && poke.id === top.id && now - poke.at < 3500)) {
+          poke = { id: top.id, at: now };
+          canvas.dataset.poke = top.id;
+          cry(hashStr(String(s.code || s.name)));
+          const pool = moveTierOf(s) === 3 ? ["むにゃ…", "ひさしぶり…zzz"] : bubblePool(s, moodOf(pnlOf(s, quotesRef.current[s.id])), dayPhase(), eventsMap.get(top.id));
+          for (let k = bubbles.length - 1; k >= 0; k--) if (bubbles[k].id === top.id) bubbles.splice(k, 1);
+          bubbles.push({ id: top.id, text: pool[Math.floor(Math.random() * pool.length)], until: now + 3400 });
+        } else { poke = null; onSelectRef.current(top.id); }
       }
     };
     const onWheel = (e) => {
@@ -1572,7 +1586,7 @@ function RanchView({ stocks, activity, onSelect, quotes: quotesProp }) {
         研究所は研究ステージで形が変わり（テント→小屋→ラボ→塔つき御殿）、含み損益の事実で敷地ごと大きさが変わります
         （含み益=大きく・含み損=小さめ）。<b style={{ color: "#fca5a5" }}>-3%を超える含み損はボロ家になり、
         あなたが決めた「にげるライン」を超えると家が燃えます</b>。はたけの作物は調査記録の件数で育ち、メモの日付（決算日など）が近づくと🗓が浮かびます。
-        <b style={{ color: "#8b93b8" }}>ドラッグで移動、＋−/ホイールでズーム、タップで詳細</b>。
+        <b style={{ color: "#8b93b8" }}>ドラッグで移動、＋−/ホイールでズーム、なかまをタップでふれあい・もう一度タップで詳細、研究所はタップで詳細</b>。
         大きさ・ようす・数値はすべて事実の参考表示で、売買推奨ではありません。
       </div>
     </div>

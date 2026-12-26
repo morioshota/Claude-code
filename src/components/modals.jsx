@@ -6,7 +6,7 @@ import { useState, useRef } from "react";
 import { Gauge, btnStyle, Overlay } from "./ui.jsx";
 import { SyncPanel } from "./SyncPanel.jsx";
 import { TYPES, ACHIEVEMENTS } from "../data/constants.js";
-import { evalAchievements, titleOf } from "../lib/stock.js";
+import { achProgress, evalAchievements, titleOf } from "../lib/stock.js";
 import { TITLES } from "../data/constants.js";
 import { today } from "../lib/util.js";
 
@@ -70,8 +70,22 @@ function PartyModal({ stocks, quotes, onClose }) {
   );
 }
 
-function BadgeModal({ stocks, onClose }) {
+function BadgeModal({ stocks, stamps = 0, onClose }) {
   const unlocked = evalAchievements(stocks);
+  const prog = achProgress(stocks, stamps);
+  // 進み具合: つぎの目標までの棒と「7/10件」。目標を全部こえたら、いまの数だけ
+  const Prog = ({ id }) => {
+    const p = prog[id];
+    if (!p) return null;
+    const next = p.goals.find((g) => p.now < g), medals = p.goals.length > 1 ? p.goals.filter((g) => p.now >= g).length : 0;
+    return (
+      <div data-prog={id} style={{ marginTop: 7 }}>
+        {p.goals.length > 1 && <div style={{ fontSize: 13, letterSpacing: 2, lineHeight: 1.2 }}>{["🥉", "🥈", "🥇"].map((m, i) => <span key={m} style={{ opacity: i < medals ? 1 : 0.2, filter: i < medals ? "none" : "grayscale(1)" }}>{m}</span>)}</div>}
+        {next && <div style={{ height: 5, borderRadius: 3, background: "#252b48", overflow: "hidden", marginTop: 4 }}><div style={{ width: `${Math.min(100, (p.now / next) * 100)}%`, height: "100%", background: "#ffd166" }} /></div>}
+        <div style={{ fontSize: 10.5, color: "#c7cdec", marginTop: 3, fontVariantNumeric: "tabular-nums" }}>{next ? `${p.now}/${next}${p.unit}（あと${next - p.now}）` : p.goals.length > 1 ? `${p.now}${p.unit}` : "達成"}</div>
+      </div>
+    );
+  };
   return (
     <Overlay onClose={onClose} z={60}>
       <div style={{ background: "#0e1122", border: "2px solid #3b4470", borderRadius: 18, padding: 18 }}>
@@ -94,6 +108,10 @@ function BadgeModal({ stocks, onClose }) {
             </div>
           );
         })()}
+        {/* スタンプはバッジの数に入れない(称号・牧場の飾りの条件を変えないため) */}
+        <div style={{ marginTop: 10, border: "1.5px solid #252b48", borderRadius: 12, padding: "10px 12px", background: "#10142a", textAlign: "center" }}>
+          <div style={{ fontSize: 12, fontWeight: 800, color: "#c7cdec" }}>💮 今日のおねがい スタンプ</div><Prog id="stamps" />
+        </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 10, marginTop: 14 }}>
           {ACHIEVEMENTS.map((a) => {
             const got = unlocked.has(a.id);
@@ -101,11 +119,11 @@ function BadgeModal({ stocks, onClose }) {
               <div key={a.id} style={{
                 border: `1.5px solid ${got ? "#ffd16688" : "#252b48"}`, borderRadius: 12, padding: "12px 10px",
                 textAlign: "center", background: got ? "#1c160a" : "#10142a",
-                filter: got ? "none" : "grayscale(1)", opacity: got ? 1 : 0.45,
               }}>
-                <div style={{ fontSize: 26 }}>{a.icon}</div>
+                <div style={{ fontSize: 26, filter: got ? "none" : "grayscale(1)", opacity: got ? 1 : 0.45 }}>{a.icon}</div>
                 <div style={{ fontSize: 12, fontWeight: 800, color: got ? "#ffd166" : "#8b93b8", marginTop: 4 }}>{a.name}</div>
                 <div style={{ fontSize: 10, color: "#8b93b8", marginTop: 3, lineHeight: 1.5 }}>{a.desc}</div>
+                <Prog id={a.id} />
               </div>
             );
           })}

@@ -96,6 +96,28 @@ const evalAchievements = (stocks) => {
   return unlocked;
 };
 
+/* 実績の進み具合とメダル(2026-12)。goals の1つ目がバッジ、2つ目・3つ目は 銀・金のメダル。
+   ⚠ バッジの数(称号・牧場の飾りの条件)は変えない。銘柄を増やすほど良い、と見えないよう、登録数・種族・タイプにはメダルを付けない */
+const achProgress = (stocks, stamps = 0) => {
+  const n = (f) => stocks.filter(f).length, holds = stocks.filter((s) => s.status === "hold");
+  const notes = stocks.reduce((a, s) => a + (s.noteCount || 0), 0), memos = stocks.reduce((a, s) => a + (s.logs || []).length, 0), sp = discoveredSpecies(stocks).size;
+  const st = (no) => n((s) => stageOf(calcLevel(s)).no >= no);
+  const lessons = stocks.reduce((a, s) => a + (s.status === "sold" && (s.lesson || "").trim() ? 1 : 0) + (s.graduations || []).filter((g) => (g.lesson || "").trim()).length, 0);
+  const P = (now, goals, unit) => ({ now, goals, unit });
+  return {
+    first: P(stocks.length, [1], "銘柄"), col10: P(stocks.length, [10], "銘柄"),
+    type5: P(new Set(stocks.map((s) => s.type)).size, [5], "タイプ"), typeAll: P(new Set(stocks.map((s) => s.type)).size, [10], "タイプ"),
+    note1: P(notes, [1], "件"), note10: P(notes, [10, 50, 150], "件"),
+    stage4: P(st(4), [1, 5, 10], "匹"), stage5: P(st(5), [1, 5, 10], "匹"),
+    risk: P(holds.filter((s) => (s.triggers || []).length > 0).length, [Math.max(1, holds.length)], "銘柄"),
+    fresh: P(holds.filter((s) => { const d = daysSince(s.lastResearch); return d !== null && d <= 45; }).length, [Math.max(1, holds.length)], "銘柄"),
+    shiny1: P(n((s) => s.shiny), [1], "匹"), ultraEvo: P(n((s) => s.evoFxBest === "ultra"), [1], "匹"),
+    check1: P(n((s) => s.lastTriggerCheck), [1, 5, 10], "銘柄"), species10: P(sp, [10], "種族"), species30: P(sp, [30], "種族"),
+    memo30: P(memos, [30, 100, 300], "件"), lesson1: P(lessons, [1, 5, 10], "件"), plan1: P(n((s) => s.plan), [1, 5, 10], "銘柄"),
+    stamps: P(stamps, [10, 50, 100], "個"),
+  };
+};
+
 const moveTierOf = (stock) => {
   const f = freshInfo(stock);
   if (!f || f.days === null) return 2;
@@ -107,4 +129,4 @@ const moveTierOf = (stock) => {
 
 // 実時間→時間帯(端末の時計を使用)
 
-export { starsOf, starsOfLevel, nextStarIn, STAR_STEP, calcLevel, calcCP, stageOf, rarityOf, urFxOf, UR_FX, freshInfo, evalAchievements, moveTierOf, speciesIndexOf, speciesKey, discoveredSpecies, SPECIES_TOTAL, titleOf };
+export { starsOf, starsOfLevel, nextStarIn, STAR_STEP, calcLevel, calcCP, stageOf, rarityOf, urFxOf, UR_FX, freshInfo, evalAchievements, achProgress, moveTierOf, speciesIndexOf, speciesKey, discoveredSpecies, SPECIES_TOTAL, titleOf };

@@ -56,6 +56,16 @@ const SFX = {
   dexFound: [[784, 0, .06, "triangle"], [988, .07, .06, "triangle"], [1319, .14, .16, "triangle"]], // 新しい種族と出会った
 };
 
+/* 牧場でタップしたときの鳴き声。声の高さと節回しは子ごとに決まっている(seed=証券コードのハッシュ) */
+export const cry = (seed = 0) => {
+  if (!soundEnabled()) return;
+  try {
+    const c = ac(); if (!c) return;
+    const f = 420 + (seed % 9) * 70, k = [[1, 1.5], [1, 1.25, 1.6], [1.5, 1], [1, 1, 1.4]][(seed >> 4) % 4];
+    k.forEach((m, i) => tone(c, f * m, i * 0.075, 0.07, seed % 2 ? "triangle" : "square", 0.07));
+  } catch (e) { /* 音が出なくてもアプリは止めない */ }
+};
+
 export const sfx = (name) => {
   if (!soundEnabled()) return;
   const seq = SFX[name];

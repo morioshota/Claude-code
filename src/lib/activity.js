@@ -1,5 +1,5 @@
 /* 研究活動の記録(草カレンダー用)
-   storage key: kabu-activity-v1 = { days: {"YYYY-MM-DD": 回数}, seeded: true }
+   storage key: kabu-activity-v1 = { days: {"YYYY-MM-DD": 回数}, stamps: {"YYYY-MM-DD": 1}(🎯おねがい), seeded: true }
    「回数」は調査記録・クイックメモ・銘柄登録・トリガー点検などの研究行動の数。
    株価や市場とは無関係——研究の習慣そのものを可視化する。 */
 
@@ -26,6 +26,15 @@ export const recordActivity = async (n = 1) => {
   const data = await loadActivity();
   const d = today();
   data.days[d] = (data.days[d] || 0) + n;
+  await save(data);
+  return data;
+};
+
+/* 🎯今日のおねがいのスタンプ(1日1つ)。もうあれば何もしない(null) */
+export const recordStamp = async (d = today()) => {
+  const data = await loadActivity();
+  if (data.stamps && data.stamps[d]) return null;
+  data.stamps = { ...(data.stamps || {}), [d]: 1 };
   await save(data);
   return data;
 };

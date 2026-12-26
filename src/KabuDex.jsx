@@ -28,7 +28,9 @@ import { STORAGE_KEY, noteKey, TYPES, STATUSES, ACHIEVEMENTS, SEED, BACKUP_FORMA
 import { evoPoolFor, rollEvoFx, applyEvoFxRoll } from "./data/evolution.js";
 import { SPECIAL_RATE } from "./data/species.js";
 import { getSpecials, loadSpecialPack, mergeSpecialPack, clearSpecialPack, parseSpecialPack } from "./lib/specials.js";
-import { streaks, loadActivity, recordActivity, seedActivity, ACTIVITY_KEY } from "./lib/activity.js";
+import { wishOfToday, wishDone, anniversaries } from "./lib/wish.js";
+import { WishCard } from "./components/WishCard.jsx";
+import { recordStamp, streaks, loadActivity, recordActivity, seedActivity, ACTIVITY_KEY } from "./lib/activity.js";
 import { sfx, soundEnabled, setSoundEnabled } from "./lib/sound.js";
 import { initSync, getSyncState, onSyncState } from "./lib/sync.js";
 import { enableTilt, disableTilt, restoreTilt, tiltOn, tiltSupported, onTiltChange } from "./lib/cardfx.js";
@@ -108,6 +110,7 @@ export default function KabuDex() {
   };
   const removeSpecialPack = async () => { await clearSpecialPack(); setSpecialsVer((v) => v + 1); };
   const [topOpen, setTopOpen] = useState(null); // 図鑑の上: null|"notice"(お知らせ)|"heat"(あしあと)
+  const [wish, setWish] = useState(null); // 🎯今日のおねがい {date, kind, id}
   const [alertOpen, setAlertOpen] = useState(null); // 🚨👀を開いているタブ(図鑑以外)
   const [filterOpen, setFilterOpen] = useState(false); // しぼりこみを開いているか
   const [view, setView] = useState("dex"); // 'dex'|'ranch'|'analysis'|'album'
@@ -315,6 +318,16 @@ export default function KabuDex() {
     persist(stocks.map((s) => (s.id === id ? applyTrades(s, trades) : s)));
   };
 
+  // 🎯 今日のおねがい: 読み込めたら決め、かなったらスタンプ(1日1つ)
+  useEffect(() => {
+    if (!activity || !stocks.length) return;
+    const w = wishOfToday(stocks);
+    setWish((p) => (p && w && p.date === w.date && p.id === w.id && p.kind === w.kind ? p : w));
+    if (w && !(activity.stamps || {})[w.date] && wishDone(w, stocks.find((s) => s.id === w.id))) {
+      recordStamp().then((d) => { if (d) { setActivity(d); sfx("sparkle"); } });
+    }
+  }, [stocks, activity]);
+
   /* 銘柄の項目をそのまま書き換える(鮮度は更新しない=不変条件3)。
      クイックメモの編集・削除と、決算日の欄(自動取り込みを含む)で使う */
   const patchStock = (id, patch, replace = false) => {
@@ -475,7 +488,7 @@ export default function KabuDex() {
     if (mode !== "replace") {
       for (const [d, n] of Object.entries(src.days)) days[d] = Math.max(days[d] || 0, n);
     }
-    const merged = { days, seeded: true };
+    const merged = { days, stamps: { ...(mode === "replace" ? {} : cur.stamps || {}), ...(data.activity.stamps || {}) }, seeded: true };
     try { await storage.set(ACTIVITY_KEY, JSON.stringify(merged)); } catch (e) { /* 草は派生データなので失敗しても本体に影響なし */ }
     setActivity(merged);
   };
@@ -603,6 +616,10 @@ export default function KabuDex() {
   const actDays = (activity && activity.days) || {};
   const todayCount = actDays[today()] || 0;
   const streakNow = streaks(actDays).current;
+  const stamps = Object.keys((activity && activity.stamps) || {}).sort();
+  const wishStock = wish ? stocks.find((s) => s.id === wish.id) || null : null;
+  const wishOk = stamps.includes(today()) || wishDone(wish, wishStock);
+  const births = anniversaries(stocks);
 
   return (
     <div style={pageStyle}>
@@ -992,13 +1009,14 @@ export default function KabuDex() {
         {view === "dex" && (
           <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 8, marginBottom: 8 }}>
             {[["notice", noticeN ? `🔔 お知らせ ${noticeN}件` : "🔔 お知らせなし", noticeN ? "#fcd34d" : "#6b7394"],
-              ["heat", `🌱 今日の研究 ${todayCount}回${streakNow > 1 ? `・🔥${streakNow}日` : ""}`, todayCount ? "#4ade80" : "#8b93b8"]].map(([k, label, c]) => (
+              ["heat", `${births.length ? "🎂" : wishOk ? "💮" : "🎯"} 今日の研究 ${todayCount}回${streakNow > 1 ? `・🔥${streakNow}日` : ""}`, todayCount ? "#4ade80" : "#8b93b8"]].map(([k, label, c]) => (
               <button key={k} aria-expanded={topOpen === k} onClick={() => setTopOpen(topOpen === k ? null : k)} style={{ all: "unset", cursor: "pointer", boxSizing: "border-box", display: "flex", justifyContent: "space-between", gap: 4, border: `1.5px solid ${topOpen === k ? c : "#252b48"}`, background: "#0e1122", borderRadius: 11, padding: "8px 11px", fontSize: 11.5, color: c, fontWeight: 700, whiteSpace: "nowrap" }}>
                 <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{label}</span><span style={{ color: "#5b6284" }}>{topOpen === k ? "▲" : "▼"}</span>
               </button>
             ))}
           </div>
         )}
+        {view === "dex" && topOpen === "heat" && <WishCard wish={wish} stock={wishStock} done={wishOk} stamps={stamps} births={births} onOpen={openDetail} onCheck={() => setPanel("check")} />}
         {view === "dex" && topOpen === "heat" && activity && <Heatmap activity={activity} />}
         {view === "dex" && topOpen === "notice" && (<>
           {staleCount > 0 && <div style={{ background: "#0e1122", border: "1.5px solid #252b48", borderRadius: 12, padding: "9px 14px", marginBottom: 12, fontSize: 12, color: "#fca5a5" }}>🥀 90日以上調査していない銘柄が{staleCount}件あります（記録が風化中）</div>}
@@ -1169,7 +1187,7 @@ export default function KabuDex() {
       )}
       {panel === "party" && <PartyModal stocks={stocks} quotes={quotes} onClose={() => setPanel(null)} />}
       {panel === "species" && <SpeciesDexModal stocks={stocks} onSelect={openDetail} onClose={() => setPanel(null)} />}
-      {panel === "badges" && <BadgeModal stocks={stocks} onClose={() => setPanel(null)} />}
+      {panel === "badges" && <BadgeModal stocks={stocks} stamps={stamps.length} onClose={() => setPanel(null)} />}
       {panel === "data" && <DataPortModal stocks={stocks} onExport={exportAll} onImport={importAll} onBackupDone={markBackupDone} specials={getSpecials()} specialsVer={specialsVer} onSpecialPack={importSpecialPack} onClearSpecials={removeSpecialPack} onClose={() => setPanel(null)} />}
       {panel === "check" && <TriggerCheckModal due={due} onAnswer={answerTriggerCheck} onClose={() => setPanel(null)} />}
       {graduating && <GraduationModal stock={graduating} quote={quotes[graduating.id]} onConfirm={confirmGraduation} onCancel={() => setGraduating(null)} />}

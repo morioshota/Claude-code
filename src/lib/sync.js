@@ -147,7 +147,9 @@ function mergeActivity(B, L, R) {
     const base = b[d] || 0;
     days[d] = base + Math.max(0, (l[d] || 0) - base) + Math.max(0, (r[d] || 0) - base);
   });
-  return { days, seeded: true };
+  // 🎯おねがいのスタンプは日付ごとに1つ。どちらかにあれば残す
+  const stamps = { ...((B && B.stamps) || {}), ...((R && R.stamps) || {}), ...((L && L.stamps) || {}) };
+  return Object.keys(stamps).length ? { days, stamps, seeded: true } : { days, seeded: true };
 }
 
 const noteIdOf = (n) => (n && n.id) || `${n && n.date}\u0001${n && n.title}`;
@@ -239,7 +241,7 @@ async function syncOnce(mode) {
   merged = merged.map((s) => (counts[s.id] !== undefined && s.noteCount !== counts[s.id] ? { ...s, noteCount: counts[s.id] } : s));
   if (mode === "upload" && remote) Object.keys(remoteNoteH).forEach((id) => { if (!merged.some((s) => s.id === id)) notesOut[id] = null; });
 
-  const docChanged = !remote || !eq(merged, remote.stocks) || !eq(activity.days, (remote.activity || {}).days || {});
+  const docChanged = !remote || !eq(merged, remote.stocks) || !eq(activity.days, (remote.activity || {}).days || {}) || !eq(activity.stamps || {}, (remote.activity || {}).stamps || {});
   let version = pulled.version;
   let noteHashes = remoteNoteH;
   if (docChanged || Object.keys(notesOut).length) {
@@ -250,7 +252,7 @@ async function syncOnce(mode) {
 
   // この端末へ書き戻す。同期の最中に操作があったら書かずにやり直す(操作を上書きしないため)
   if (seq !== startSeq || lsGet(STORAGE_KEY) !== localRaw) throw Object.assign(new Error("retry"), { status: 409 });
-  const localChanged = !eq(merged, L) || Object.keys(writeNotes).length > 0 || !eq(activity.days, LA.days || {});
+  const localChanged = !eq(merged, L) || Object.keys(writeNotes).length > 0 || !eq(activity.days, LA.days || {}) || !eq(activity.stamps || {}, LA.stamps || {});
   if (localChanged) {
     Object.entries(writeNotes).forEach(([id, raw]) => { if (raw === "[]") lsDel(noteKey(id)); else lsSet(noteKey(id), raw); });
     L.forEach((s) => { if (!merged.some((m) => m.id === s.id)) lsDel(noteKey(s.id)); });
