@@ -59,6 +59,12 @@ await t("数字: 円とドル・レートなし・株価の未取得・前の取
   assert.equal(widgetData([st("a")], { a: q(900, 950) }, null, D).rows[0].main, "-¥5,000");
   assert.equal(widgetData([st("w", { status: "watch" })], {}, null, D).value, "保有の記録なし");
 });
+await t("積立があれば総資産。基準価額が株の取引日に追いつくまでは、今日のぶんに入れない", async () => {
+  const fund = (date) => ({ items: [{}], value: 500000, cost: 400000, pnl: 100000, dayPnl: 5000, date, noPrice: [] }), Q = { a: q(1100, 1050) };
+  let d = widgetData([st("a")], Q, null, D, fund(D)); assert.equal(d.title, "総資産"); assert.equal(d.value, "¥610,000"); assert.deepEqual(d.rows.map((r) => r.main), ["+¥10,000", "+¥110,000"]);
+  d = widgetData([st("a")], Q, null, D, fund("2026-12-23")); assert.equal(d.rows[0].main, "+¥5,000");
+  assert.equal(widgetData([], {}, null, D, fund(D)).value, "¥500,000");
+});
 await t("お知らせ: 事実だけ・大事な順に2つまで・売買を勧める言葉なし", async () => {
   const S = [st("a"), st("c", { status: "watch", plan: { entries: [{ label: "打診", price: 1000 }] } }), st("e", { earnings: [{ date: "2026-12-27" }] })];
   const N = (s, Q) => noticesOf(s, Q, D).map((x) => x.text);

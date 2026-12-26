@@ -2,6 +2,7 @@
    株価などのAPIは決まった値を返す偽物に差し替える(外へは通信しない)。データはブラウザの中だけの見本。
    Playwright の場所は環境変数 PLAYWRIGHT で変えられる */
 import { preview } from "vite";
+import { findFund, searchFunds } from "../api/fund.js";
 const { chromium } = await import(process.env.PLAYWRIGHT || "/opt/node22/lib/node_modules/playwright/index.mjs");
 
 export const makeStock = (i, extra = {}) => ({
@@ -28,6 +29,10 @@ export async function openApp({ stocks, notes = {}, width = 393, font = true }) 
       const seed = /symbol=([^&]+)/.exec(u)[1].split("").reduce((a, c) => a + c.charCodeAt(0), 0);
       const points = Array.from({ length: 120 }, (_, i) => [new Date(Date.parse("2026-12-24") - (119 - i) * 3 * 864e5).toISOString().slice(0, 10), Math.round((1050 - (119 - i) * 0.42 + 60 * Math.sin(i / 9 + seed) * ((119 - i) / 119)) * 100) / 100]);
       return r.fulfill({ json: { symbol: "X", currency: /symbol=([0-9][0-9A-Z]{3}\.T|\^N225)/.test(u) ? "JPY" : "USD", range: "1y", points, source: "テスト" } });
+    }
+    if (u.includes("/api/fund")) { // 🌳積立: 基準価額は毎日少しずつ上がる見本。名前は本物の対応表で調べる
+      if (r.request().method() === "POST") { const b = r.request().postDataJSON(); return r.fulfill({ json: b.names ? { found: Object.fromEntries(b.names.map((n) => [n, findFund(n)]).filter((x) => x[1])) } : { list: searchFunds(b.q) } }); }
+      return r.fulfill({ json: { points: Array.from({ length: 1100 }, (_, i) => [new Date(Date.parse("2023-12-22") + i * 864e5).toISOString().slice(0, 10), 20000 + i * 10]) } });
     }
     if (!u.includes("/api/quote")) return r.fulfill({ status: 404, json: {} });
     const fx = u.includes("JPY=X"), jp = /symbol=[0-9][0-9A-Z]{3}\.T/.test(u);

@@ -11,6 +11,8 @@ import { quoteOf } from "./quote.js";
 import { symbolFor } from "../src/lib/quotes.js";
 import { widgetTargets, widgetData, mascotOf } from "../src/lib/widgetData.js";
 import { widgetArt } from "../src/lib/widgetArt.js";
+import { fundPrices } from "./fund.js";
+import { fundSummary, normFunds, hasFunds } from "../src/lib/funds.js";
 import { phaseOfHour } from "../src/lib/scenery.js";
 
 const send = (res, status, body) => {
@@ -34,13 +36,16 @@ export default async function handler(req, res) {
     const date = jst.toISOString().slice(0, 10), hour = jst.getUTCHours() + jst.getUTCMinutes() / 60;
     const targets = widgetTargets(doc.stocks), symbols = targets.map(symbolFor);
     const list = [...new Set(symbols.filter(Boolean))];
-    const [fx, ...got] = await Promise.all(["JPY=X", ...list].map(closeOf));
+    // 🌳積立の基準価額も同時に取る(取れなければ、自分の取引の値段での目安)
+    const F = hasFunds(doc.funds) ? normFunds(doc.funds) : null, px = {};
+    const ids = F ? [...new Set([...F.tx.map((t) => t.fund), ...F.plans.map((p) => p.fund)])].filter((f) => /^[mr]\d+$/.test(f)) : [];
+    const [[fx, ...got]] = await Promise.all([Promise.all(["JPY=X", ...list].map(closeOf)), ...ids.map((id) => fundPrices(id).then((p) => { if (p) px[id] = p; }).catch(() => {}))]);
     const bySymbol = Object.fromEntries(list.map((s, i) => [s, got[i]]));
     const quotes = {};
     targets.forEach((s, i) => { if (bySymbol[symbols[i]]) quotes[s.id] = bySymbol[symbols[i]]; });
     const rate = fx && fx.close > 50 && fx.close < 500 ? fx.close : null;
 
-    return send(res, 200, { ...widgetData(doc.stocks, quotes, rate, date), bg: widgetArt(mascotOf(doc.stocks, date), phaseOfHour(hour)).toString("base64") });
+    return send(res, 200, { ...widgetData(doc.stocks, quotes, rate, date, F ? fundSummary(F, px, date) : null), bg: widgetArt(mascotOf(doc.stocks, date), phaseOfHour(hour)).toString("base64") });
   } catch (e) {
     return send(res, 500, { error: "ウィジェットのデータを作れませんでした" });
   }

@@ -7,6 +7,7 @@ import { hasAim, aimStateOf } from "./aim.js";
 import { nextEarningsOf } from "./earnings.js";
 import { calcLevel, stageOf } from "./stock.js";
 import { hashStr } from "./util.js";
+import { totalAssets } from "./assets.js";
 
 export const EARN_DAYS = 7; // 決算は7日前から知らせる(図鑑の📌と同じ)
 const HOLD = "#ff9d8a", NEAR = "#fcd34d", AIM = "#5eead4", EARN = "#ffd166", PLUS = "#7dd3fc", MINUS = "#c4b5fd", ZERO = "#c9d0ee";
@@ -53,7 +54,7 @@ export function noticesOf(stocks, quotes, date) {
 const clip = (s) => { const c = [...String(s || "")]; return c.length > 8 ? `${c.slice(0, 7).join("")}…` : c.join(""); };
 
 /* 表示する数字。円とドルの両方があるときは参考レートで円に直して足す(レートが無ければ円のぶんだけと明記) */
-export function widgetData(stocks, quotes, rate, date) {
+export function widgetData(stocks, quotes, rate, date, fund = null) {
   const { list, missing, held } = summarize(stocks, quotes);
   const days = daySummary(stocks, quotes);
   const usd = list.some((c) => c.currency === "USD"), jpy = list.some((c) => c.currency === "JPY");
@@ -65,6 +66,12 @@ export function widgetData(stocks, quotes, rate, date) {
   const title = `保有資産${notes.length ? `（${notes.join("・")}）` : ""}`;
   const m = mascotOf(stocks, date);
   const base = { title, notices: noticesOf(stocks, quotes, date), mascot: m ? { name: m.name, stage: stageOf(calcLevel(m)).name } : null };
+  if (fund && fund.items.length) { // 🌳積立があれば、個別株＋積立の総資産(2026-12末・オーナー指定)
+    const a = totalAssets({ stocks, quotes, fund, rate }), why = [a.noRate && "ドル株を除く", missing && `${missing}銘柄 未取得`, fund.noPrice.length && "積立は目安"].filter(Boolean);
+    return { ...base, title: `総資産${why.length ? `（${why.join("・")}）` : ""}`, value: yen(a.value, "JPY"),
+      rows: [{ label: a.date && a.date !== date ? md(a.date) : "今日", main: yen(a.day, "JPY", true), pct: fmtDayPct(a.dayPct), color: signColor(a.day) }, { label: "含み損益", main: yen(a.pnl, "JPY", true), pct: fmtPct(a.pct), color: signColor(a.pnl) }],
+      time: a.time ? `${a.date === date ? "" : `${md(a.date)} `}${a.time}` : a.date ? md(a.date) : "" };
+  }
   if (!held || !list.length) return { ...base, value: held ? "取得できません" : "保有の記録なし", rows: [], time: "" };
   const cost = sum(list, "cost"), pnl = sum(list, "pnl"), dPnl = sum(days, "pnl"), dBase = sum(days, "base");
   const last = days.reduce((a, d) => (d.date > a.date || (d.date === a.date && d.time > a.time) ? d : a), { date: "", time: "" });

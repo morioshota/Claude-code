@@ -654,10 +654,10 @@ export function renderBuilding({ stage, accentHex, phase, season, f = 1, conditi
    見た目の揺らぎは variant(整数)で決まる=何度描いても同じ */
 const treeCache = new Map();
 export function renderTree(season, kind, variant, big = false) {
-  const key = `${season.key}:${kind}:${variant}:${big ? 1 : 0}`;
+  const key = `${season.key}:${kind}:${variant}:${typeof big === "number" ? big : big ? 1 : 0}`;
   if (treeCache.has(key)) return treeCache.get(key);
   const rng = mulberry32(hashStr(key));
-  const S = big ? 1.35 : 1;
+  const S = typeof big === "number" ? big : big ? 1.35 : 1; // 数字=大きさを直接(🌳積立の大樹)
   const P = [];
   const leaf = hex(kind === "pine" ? (season.key === "autumn" ? "#3f6b3a" : season.key === "spring" ? "#3f7a45" : season.leaf) : season.leaf);
   const env = {

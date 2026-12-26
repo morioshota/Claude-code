@@ -42,6 +42,10 @@ import { DailyView } from "./components/DailyView.jsx";
 import { applyTrades } from "./lib/lots.js";
 import { starsOf, calcLevel, stageOf, freshInfo, evalAchievements, discoveredSpecies, speciesKey, titleOf } from "./lib/stock.js";
 import { CollectionDexModal } from "./components/CollectionDex.jsx";
+import { AssetTabs, TotalView, FundsView } from "./components/AssetViews.jsx";
+import { useFunds, loadFunds } from "./lib/useFunds.js";
+import { hasFunds } from "./lib/funds.js";
+import { mergeFunds } from "./lib/sync.js";
 import { collectionOf } from "./lib/collection.js";
 import { withRebornInit } from "./lib/reborn.js";
 import { withGraduations, archiveGraduation, isGraduateId, ownerIdOf, updateGraduate } from "./lib/graduation.js";
@@ -114,6 +118,11 @@ export default function KabuDex() {
   const [alertOpen, setAlertOpen] = useState(null); // 🚨👀を開いているタブ(図鑑以外)
   const [filterOpen, setFilterOpen] = useState(false); // しぼりこみを開いているか
   const [view, setView] = useState("dex"); // 'dex'|'ranch'|'analysis'|'album'
+  const fund = useFunds(); // 🌳積立
+  const [segPick, setSegPick] = useState(() => { try { return localStorage.getItem("kabu-asset-seg") || ""; } catch (e) { return ""; } }); // 分析タブ: all|stock|fund
+  const pickSeg = (k) => { setSegPick(k); try { localStorage.setItem("kabu-asset-seg", k); } catch (e) { /* 表示だけ */ } };
+  const seg = segPick || (hasFunds(fund.funds) ? "all" : "stock");
+  const goSeg = (k) => { pickSeg(k); setView("analysis"); window.scrollTo({ top: 0 }); };
   const [graduating, setGraduating] = useState(null); // 卒業式モーダル対象のstock
   const [activity, setActivity] = useState(null); // 草カレンダー用 {days, seeded}
   const [soundOn, setSoundOn] = useState(soundEnabled());
@@ -193,6 +202,7 @@ export default function KabuDex() {
         return n;
       });
       setActivity(await loadActivity());
+      fund.setFunds(await loadFunds());
     });
     return off;
   }, [loaded]);
@@ -472,7 +482,7 @@ export default function KabuDex() {
     }
     const act = await loadActivity(); // 草カレンダーの活動履歴も含める(format 2)
     const sp = getSpecials();
-    return { app: "kabu-dex", format: BACKUP_FORMAT, exportedAt: new Date().toISOString(), stocks, notes, activity: act,
+    return { app: "kabu-dex", format: BACKUP_FORMAT, exportedAt: new Date().toISOString(), stocks, notes, activity: act, ...(hasFunds(fund.funds) ? { funds: fund.funds } : {}),
       ...(sp.length ? { specialPack: { format: "kabu-special-pack", version: 1, specials: sp } } : {}) };
   };
 
@@ -499,6 +509,8 @@ export default function KabuDex() {
   };
 
   const importAll = async (data, mode) => {
+    // 🌳積立: 置き換え=控えの内容に / 追加=今の記録に無いものだけ足す
+    if (data.funds && hasFunds(data.funds)) await fund.save(mode === "replace" ? data.funds : mergeFunds(null, fund.funds, data.funds));
     // バックアップに入っているとくべつパックも戻す(同じキーは上書き)
     const sp = data.specialPack ? parseSpecialPack(data.specialPack) : null;
     if (sp && sp.length) { await mergeSpecialPack(sp); setSpecialsVer((v) => v + 1); }
@@ -953,7 +965,7 @@ export default function KabuDex() {
             {saveState && <span style={{ fontSize: 11, color: "#8b93b8" }}>{saveState}</span>}
           </div>
         </div>
-        {view === "dex" && <PortfolioSummary stocks={stocks} quotes={quotes} onOpen={() => { setView("analysis"); window.scrollTo({ top: 0 }); }} onOpenToday={() => { setView("today"); window.scrollTo({ top: 0 }); }} />}
+        {view === "dex" && <PortfolioSummary stocks={stocks} quotes={quotes} fund={fund.sum} onOpenTotal={() => goSeg("all")} onOpen={() => goSeg("stock")} onOpenToday={() => { setView("today"); window.scrollTo({ top: 0 }); }} />}
 
         {/* 図鑑以外のタブでは1行に縮める(2026-12・オーナー承認)。押すと、図鑑と同じ表示が開く。タブを替えるとまた1行に */}
         {view !== "dex" && (overList.length > 0 || nearList.length > 0 || aimList.length > 0) && (
@@ -1084,11 +1096,14 @@ export default function KabuDex() {
         )}
         </>)}
 
-        {view === "ranch" && <RanchView stocks={stocks} activity={activity} quotes={quotes} onSelect={openDetail} />}
+        {view === "ranch" && <RanchView stocks={stocks} activity={activity} quotes={quotes} onSelect={openDetail} fundMonths={fund.sum ? fund.sum.months : 0} onTree={() => goSeg("fund")} />}
         {view === "today" && <DailyView stocks={stocks} onSelect={openDetail} onQuotes={(m) => setQuotes((q) => ({ ...q, ...m }))} />}
         {/* 分析タブにも、図鑑と同じ折りたたみの保有資産を出す(オーナー要望)。ここでは数字を押すと開くだけ */}
-        {view === "analysis" && <PortfolioSummary stocks={stocks} quotes={quotes} onOpenToday={() => { setView("today"); window.scrollTo({ top: 0 }); }} />}
-        {view === "analysis" && <AnalysisView stocks={stocks} onSelect={(id) => openDetail(ownerIdOf(id))} />}
+        {view === "analysis" && <AssetTabs value={seg} onChange={pickSeg} />}
+        {view === "analysis" && seg === "all" && <TotalView stocks={stocks} quotes={quotes} fund={fund} onFund={() => goSeg("fund")} />}
+        {view === "analysis" && seg === "fund" && <FundsView fund={fund} />}
+        {view === "analysis" && seg === "stock" && <PortfolioSummary stocks={stocks} quotes={quotes} onOpenToday={() => { setView("today"); window.scrollTo({ top: 0 }); }} />}
+        {view === "analysis" && seg === "stock" && <AnalysisView stocks={stocks} onSelect={(id) => openDetail(ownerIdOf(id))} />}
         {view === "album" && <AlbumView stocks={stocks} onSelect={(id) => openDetail(ownerIdOf(id))} onSaveLesson={saveLesson} onSaveTrade={saveTrade} />}
 
         {view === "dex" && (<>

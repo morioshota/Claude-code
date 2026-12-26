@@ -7,7 +7,7 @@
  * セッション: HttpOnly の署名つきCookie(90日)。毎回のログインは不要。署名の鍵はRedisに1回だけ作る。
  * 保存先: Upstash Redis(REST)。Vercelの Storage → Upstash を入れると KV_REST_API_URL/TOKEN が自動で入る。
  *   kd:ver            … データの版番号(書き込みのたびに+1)
- *   kd:doc            … {stocks, activity, noteHashes, updatedAt}
+ *   kd:doc            … {stocks, activity, funds(🌳積立), noteHashes, updatedAt}
  *   kd:notes:{id}     … 銘柄ごとの生態調査記録(大きいので分けて置き、変わったものだけやり取りする)
  *   kd:creds          … 登録したパスキーの一覧
  *   kd:chal:{nonce}   … 登録/ログインのチャレンジ(5分で消える)
@@ -247,7 +247,7 @@ export default async function handler(req, res) {
       // 図鑑から消えた銘柄の記録も片付ける
       const ids = new Set(docIn.stocks.map((s) => s.id));
       Object.keys(noteHashes).forEach((id) => { if (!ids.has(id)) { delete noteHashes[id]; pairs.push([`kd:notes:${id}`, DEL]); } });
-      const doc = { stocks: docIn.stocks, activity: docIn.activity || null, noteHashes, updatedAt: new Date().toISOString() };
+      const doc = { stocks: docIn.stocks, activity: docIn.activity || null, funds: docIn.funds || (cur && cur.funds) || null, noteHashes, updatedAt: new Date().toISOString() };
       pairs.unshift(["kd:doc", JSON.stringify(doc)]);
       const out = await r.cas(baseVersion, pairs);
       if (!out.ok) return send(res, 409, { error: "ほかの端末で先に更新されました", version: out.version });

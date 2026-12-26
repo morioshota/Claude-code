@@ -1,0 +1,40 @@
+/* 画面のテスト: 🌳積立(CSV・毎月の設定・金額の変更・リバランス)と総資産 */
+import assert from "node:assert/strict";
+import { openApp, runAll, makeStock, openTab, overflowX } from "./ui-helper.mjs";
+const HEAD = `"約定日","受渡日","ファンド名","分配金","口座","取引","買付方法","数量［口］","単価","経費","為替レート","受付金額[現地通貨]","受渡金額/(ポイント利用)[円]","決済通貨"`;
+const row = (d, n, k, h, u, p, a) => `"${d}","${d}","${n}","再投資型","NISA","${k}","${h}","${u}","${p}","0","-","-","${a}","円"`;
+const SP = "ｅＭＡＸＩＳ　Ｓｌｉｍ　米国株式（Ｓ＆Ｐ５００）", VTI = "楽天・全米株式インデックス・ファンド(楽天・VTI)", rows = [HEAD];
+for (let i = 0; i < 24; i++) { const y = 2024 + Math.floor((i + 11) / 12) - 0, d = new Date(Date.UTC(2025, i, 8)).toISOString().slice(0, 10).replace(/-/g, "/"); if (i < 12) rows.push(row(d, VTI, "買付", "積立", "10,000", "20,000", "20,000")); else rows.push(row(d, SP, "買付", "積立", "10,000", "30,000", "30,000")); void y; }
+rows.push(row("2026/06/10", VTI, "解約", "-", "50,000", "28,000", "140,000"), row("2026/06/10", SP, "買付", "スポット", "50,000", "28,000", "140,000"));
+const stored = (p) => p.evaluate(() => JSON.parse(localStorage.getItem("kabu-funds-v1")));
+const shot = async (page, n) => { assert.ok(await overflowX(page) <= 0, n); if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/${n}.png`, fullPage: true }); };
+
+await runAll([
+  ["CSVを読みこむ→確かめて取りこむ。リバランスでは入れたお金が増えない。金額の変更もできる", async () => {
+    const page = await openApp({ stocks: [makeStock(0, { name: "個別の会社" })], width: process.env.SHOT ? 393 : 320 });
+    await openTab(page, "分析"); await page.locator('[data-asset-tab="fund"]').click();
+    await page.getByLabel("取引履歴のCSV").setInputFiles({ name: "t.csv", mimeType: "text/csv", buffer: Buffer.from(rows.join("\r\n")) });
+    const pv = page.locator("[data-csv-preview]"); await pv.getByText("26件（新しく足すのは26件）").waitFor(); assert.match(await pv.innerText(), /毎月30,000円の設定を作ります/); await shot(page, "f1");
+    await pv.getByRole("button", { name: "取りこむ" }).click(); await page.getByText("26件を取りこみました").waitFor();
+    const inv = page.locator('[data-row="入れたお金"]'); assert.equal((await inv.innerText()).trim(), "600,000円"); await shot(page, "f2");
+    // リバランス
+    await page.getByRole("button", { name: "🔁 リバランス" }).click(); const sel = page.getByLabel("持っているファンドから");
+    await sel.first().selectOption("r100033"); await sel.first().selectOption("m253266"); await page.getByLabel("リバランスの金額").fill("50,000"); await page.getByRole("button", { name: "記録する", exact: true }).click(); await page.getByText("リバランスを記録しました").waitFor();
+    assert.equal((await inv.innerText()).trim(), "600,000円"); assert.equal((await stored(page)).tx.filter((t) => t.how === "rebalance").length, 2);
+    // 積立額の変更
+    await page.getByRole("button", { name: "金額を変える" }).click(); await page.getByLabel("新しい金額").fill("45000"); await page.getByRole("button", { name: "変える", exact: true }).click(); await page.getByText("積立額を変えました").waitFor();
+    assert.deepEqual((await stored(page)).plans.map((p) => [p.amount, !!p.to]).sort(), [[30000, true], [45000, false]]);
+    // 全体と図鑑の上
+    await page.locator('[data-asset-tab="all"]').click(); await page.locator("[data-total-view]").getByText("■ 積立").waitFor(); await page.locator("[data-chart-read]").waitFor(); await page.getByText("米国株", { exact: true }).waitFor(); await shot(page, "f3");
+    await openTab(page, "図鑑"); assert.match(await page.locator("[data-total-line]").innerText(), /総資産[\s\S]*円/); await page.reload(); await page.locator("[data-total-line]").waitFor();
+    assert.deepEqual(page.errors, []);
+  }],
+  ["CSVが無くても、今の口数から始められる。違うCSVは断る", async () => {
+    const page = await openApp({ stocks: [makeStock(0)], width: 320 });
+    await openTab(page, "分析"); await page.locator('[data-asset-tab="fund"]').click();
+    await page.getByLabel("取引履歴のCSV").setInputFiles({ name: "x.csv", mimeType: "text/csv", buffer: Buffer.from("a,b\n1,2") }); await page.getByText(/見出しが見つかりません/).waitFor();
+    await page.getByRole("button", { name: "今の口数から始める" }).click(); await page.getByLabel("ファンドを探す").fill("オルカン"); await page.getByRole("button", { name: "探す", exact: true }).click(); await page.getByRole("button", { name: "eMAXIS Slim 全世界株式(オール・カントリー)", exact: true }).click();
+    await page.getByLabel("いまの口数", { exact: true }).fill("168,100"); await page.getByLabel("平均取得価額", { exact: true }).fill("28556"); await page.getByRole("button", { name: "記録する", exact: true }).click(); await page.getByText("記録しました").waitFor();
+    assert.equal((await page.locator('[data-row="入れたお金"]').innerText()).trim(), "480,026円"); assert.ok(await overflowX(page) <= 0); assert.deepEqual(page.errors, []);
+  }],
+]);

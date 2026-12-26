@@ -7,14 +7,16 @@ import { fmtMoney, fmtPct } from "../lib/holdings.js";
 import { summarize } from "../lib/portfolio.js";
 import { daySummary, fmtDayPct } from "../lib/daily.js";
 import { useUsdJpy, sumJpy } from "../lib/fx.js";
+import { totalAssets } from "../lib/assets.js";
 
 const PLUS = "#7dd3fc", MINUS = "#c4b5fd";
 const mono = "'DotGothic16', ui-monospace, monospace";
 
 /* 折りたたんだときの表(💼保有資産・💰通算損益で共用)。1列目は大きく、2・3列目は色つき＋小さい％。▼か、行き先の無い数字を押すと開く */
-export function FoldRows({ heads, rows, onOpen, label, empty, note }) {
+export function FoldRows({ top, heads, rows, onOpen, label, empty, note }) {
   return (
     <div data-fold style={{ borderRadius: 12, padding: "8px 12px 7px", marginBottom: 8, background: "#0e1122", border: "1.5px solid #252b48" }}>
+      {top}
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1.2fr) minmax(0,1.15fr) minmax(0,1fr) 18px", gap: "3px 10px", alignItems: "start" }}>
         {heads.map((h) => <Fit key={h} max={10} style={{ color: "#8b93b8" }}>{h}</Fit>)}
         <button onClick={onOpen} aria-label={label} style={{ all: "unset", cursor: "pointer", color: "#ffd166", fontSize: 12, textAlign: "right", padding: "2px 0 8px", margin: "-2px 0 -8px" }}>▼</button>
@@ -31,22 +33,30 @@ export function FoldRows({ heads, rows, onOpen, label, empty, note }) {
   );
 }
 
-export function PortfolioSummary({ stocks, quotes, onOpen, onOpenToday }) {
+export function PortfolioSummary({ stocks, quotes, onOpen, onOpenToday, fund, onOpenTotal }) {
   const [open, setOpen] = useState(false); // くわしい内わけを開いているか
   const { list, missing, held } = summarize(stocks, quotes);
   const days = Object.fromEntries(daySummary(stocks, quotes).map((d) => [d.currency, d]));
   // 円とドルの両方があるときだけ、参考レートで円にそろえた合計を出す(lib/fx.js)
   const both = list.some((c) => c.currency === "USD") && list.some((c) => c.currency === "JPY");
-  const fx = useUsdJpy(both);
+  const fx = useUsdJpy(both || (!!fund && list.some((c) => c.currency === "USD")));
   const comb = both && fx ? (() => {
     const pick = (k) => Object.fromEntries(list.map((c) => [c.currency, c[k]]));
     const value = sumJpy(pick("value"), fx.rate), cost = sumJpy(pick("cost"), fx.rate), pnl = sumJpy(pick("pnl"), fx.rate);
     return { value, cost, pnl, pct: cost ? (pnl / cost) * 100 : 0 };
   })() : null;
-  if (held === 0) return null;
+  // 🌳積立を登録していれば、いちばん上に総資産(個別株＋積立)を1行
+  const all = fund && fund.items.length ? totalAssets({ stocks, quotes, fund, rate: fx ? fx.rate : null }) : null;
+  const top = all && (
+    <div data-total-line role="button" onClick={(e) => { e.stopPropagation(); onOpenTotal(); }} style={{ cursor: "pointer", display: "grid", gridTemplateColumns: "auto minmax(0,1fr) auto", gap: 10, alignItems: "baseline", paddingBottom: 6, marginBottom: 6, borderBottom: "1px solid #252b48" }}>
+      <span style={{ fontSize: 10.5, color: "#5eead4", fontWeight: 700 }}>🌳 総資産</span><Fit max={18} style={{ fontFamily: mono, color: "#f2f4ff" }}>{fmtMoney(all.value, "JPY")}</Fit>
+      <span style={{ fontSize: 10.5, color: "#8b93b8" }}>{all.noRate ? "ドル株を除く ›" : "個別株＋積立 ›"}</span>
+    </div>
+  );
+  if (held === 0) return top ? <div style={{ borderRadius: 12, padding: "8px 12px 2px", marginBottom: 8, background: "#0e1122", border: "1.5px solid #252b48" }}>{top}</div> : null;
   // ふだんは通貨ごとに1行(時価・含み損益・今日)。▼で従来のくわしい表示
   if (!open) return (
-    <FoldRows onOpen={() => setOpen(true)} label="保有資産をくわしく" heads={["💼 時価（参考）", "含み損益・取得額比", "📅 今日"]}
+    <FoldRows top={top} onOpen={() => setOpen(true)} label="保有資産をくわしく" heads={[top ? "💼 個別株の時価" : "💼 時価（参考）", "含み損益・取得額比", "📅 今日"]}
       empty={list.length ? "" : "参考株価を取得中…"}
       rows={list.map((c) => { const d = days[c.currency]; return { key: c.currency, cells: [
         { main: fmtMoney(c.value, c.currency), onClick: onOpen },
@@ -57,8 +67,9 @@ export function PortfolioSummary({ stocks, quotes, onOpen, onOpenToday }) {
   return (
     <div onClick={onOpen} role="button" title="分析タブで資産の推移を見る"
       style={{ marginBottom: 8, cursor: onOpen ? "pointer" : "default", borderRadius: 12, padding: "10px 12px", background: "#0e1122", border: "1.5px solid #252b48" }}>
+      {top}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11, color: "#8b93b8" }}>
-        <span style={{ fontFamily: mono, letterSpacing: 1 }}>💼 保有資産</span>
+        <span style={{ fontFamily: mono, letterSpacing: 1 }}>💼 保有資産{all ? "（個別株）" : ""}</span>
         <span style={{ fontSize: 10.5 }}>{onOpen && "推移を見る ›"}<button onClick={(e) => { e.stopPropagation(); setOpen(false); }} style={{ all: "unset", cursor: "pointer", color: "#ffd166", marginLeft: 12, padding: "2px 4px" }}>▲ たたむ</button></span>
       </div>
       {list.length === 0 && <div style={{ fontSize: 11.5, color: "#5b6284", marginTop: 4 }}>参考株価を取得中…</div>}

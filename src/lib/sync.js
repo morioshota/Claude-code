@@ -16,6 +16,7 @@
 import { STORAGE_KEY, noteKey, SEED } from "../data/constants.js";
 import { ACTIVITY_KEY } from "./activity.js";
 import { onStorageWrite } from "./storage.js";
+import { FUNDS_KEY, normFunds, hasFunds } from "./funds.js";
 import { startRegistration, startAuthentication } from "@simplewebauthn/browser";
 import { applyTrades } from "./lots.js";
 
@@ -152,6 +153,12 @@ function mergeActivity(B, L, R) {
   return Object.keys(stamps).length ? { days, stamps, seeded: true } : { days, seeded: true };
 }
 
+/* 🌳積立: 取引・毎月の設定を1件ずつ合わせる。名前は両方のぶん、CSVの最後の日は新しいほう */
+export function mergeFunds(B, L, R) {
+  const b = normFunds(B), l = normFunds(L), r = normFunds(R), id = (x) => x.id;
+  return normFunds({ tx: mergeList(b.tx, l.tx, r.tx, id), plans: mergeList(b.plans, l.plans, r.plans, id), names: { ...r.names, ...l.names }, csvUntil: maxStr(l.csvUntil, r.csvUntil) });
+}
+
 const noteIdOf = (n) => (n && n.id) || `${n && n.date}\u0001${n && n.title}`;
 // 初めて開いたときの見本データ(SEED)のまま=何も書いていない端末か
 const DEF = { triggers: [], logs: [], bullets: [], risks: [] };
@@ -171,6 +178,7 @@ async function syncOnce(mode) {
   const localRaw = lsGet(STORAGE_KEY);
   const L = (parse(localRaw, {}).stocks) || [];
   const LA = parse(lsGet(ACTIVITY_KEY), { days: {} });
+  const LF = normFunds(parse(lsGet(FUNDS_KEY), null));
   let base = parse(lsGet(BASE_KEY), null);
 
   const have = {};
@@ -186,6 +194,9 @@ async function syncOnce(mode) {
     else if (mode !== "upload") return { needChoice: { local: L.length, cloud: remote.stocks.length } };
   }
 
+  // 🌳積立。古い版のアプリが送ったデータには funds が無いので、無いときは「変更なし」とみなす
+  const RF = remote && remote.funds ? normFunds(remote.funds) : null;
+  const funds = !RF || mode === "upload" ? LF : adopt ? RF : mergeFunds(base.funds || null, LF, RF);
   const remoteNoteH = (remote && remote.noteHashes) || {};
   let merged, activity, keepL = new Set(), keepR = new Set();
   const B = base ? base.stocks : [];
@@ -241,25 +252,27 @@ async function syncOnce(mode) {
   merged = merged.map((s) => (counts[s.id] !== undefined && s.noteCount !== counts[s.id] ? { ...s, noteCount: counts[s.id] } : s));
   if (mode === "upload" && remote) Object.keys(remoteNoteH).forEach((id) => { if (!merged.some((s) => s.id === id)) notesOut[id] = null; });
 
-  const docChanged = !remote || !eq(merged, remote.stocks) || !eq(activity.days, (remote.activity || {}).days || {}) || !eq(activity.stamps || {}, (remote.activity || {}).stamps || {});
+  const docChanged = !remote || !eq(merged, remote.stocks) || !eq(activity.days, (remote.activity || {}).days || {}) || !eq(activity.stamps || {}, (remote.activity || {}).stamps || {})
+    || !eq(funds, RF || normFunds(null));
   let version = pulled.version;
   let noteHashes = remoteNoteH;
   if (docChanged || Object.keys(notesOut).length) {
-    const pushed = await api("push", { baseVersion: pulled.version, doc: { stocks: merged, activity }, notes: notesOut });
+    const pushed = await api("push", { baseVersion: pulled.version, doc: { stocks: merged, activity, funds }, notes: notesOut });
     version = pushed.version; noteHashes = pushed.noteHashes || {};
   }
   Object.keys(baseNotes).forEach((id) => { baseNotes[id].r = noteHashes[id] || null; });
 
   // この端末へ書き戻す。同期の最中に操作があったら書かずにやり直す(操作を上書きしないため)
-  if (seq !== startSeq || lsGet(STORAGE_KEY) !== localRaw) throw Object.assign(new Error("retry"), { status: 409 });
-  const localChanged = !eq(merged, L) || Object.keys(writeNotes).length > 0 || !eq(activity.days, LA.days || {}) || !eq(activity.stamps || {}, LA.stamps || {});
+  if (seq !== startSeq || lsGet(STORAGE_KEY) !== localRaw || !eq(normFunds(parse(lsGet(FUNDS_KEY), null)), LF)) throw Object.assign(new Error("retry"), { status: 409 });
+  const localChanged = !eq(merged, L) || Object.keys(writeNotes).length > 0 || !eq(activity.days, LA.days || {}) || !eq(activity.stamps || {}, LA.stamps || {}) || !eq(funds, LF);
   if (localChanged) {
     Object.entries(writeNotes).forEach(([id, raw]) => { if (raw === "[]") lsDel(noteKey(id)); else lsSet(noteKey(id), raw); });
     L.forEach((s) => { if (!merged.some((m) => m.id === s.id)) lsDel(noteKey(s.id)); });
     lsSet(STORAGE_KEY, JSON.stringify({ ...parse(localRaw, {}), stocks: merged }));
     lsSet(ACTIVITY_KEY, JSON.stringify(activity));
+    if (hasFunds(funds) || lsGet(FUNDS_KEY)) lsSet(FUNDS_KEY, JSON.stringify(funds));
   }
-  lsSet(BASE_KEY, JSON.stringify({ version, stocks: merged, activity, notes: baseNotes }));
+  lsSet(BASE_KEY, JSON.stringify({ version, stocks: merged, activity, funds, notes: baseNotes }));
   return { applied: localChanged };
 }
 
@@ -309,7 +322,7 @@ export function initSync(applied) {
   if (started) return;
   started = true;
   onStorageWrite((key) => {
-    if (key === STORAGE_KEY || key === ACTIVITY_KEY || key.startsWith("kabu-notes:")) { seq++; schedule(); }
+    if (key === STORAGE_KEY || key === ACTIVITY_KEY || key === FUNDS_KEY || key.startsWith("kabu-notes:")) { seq++; schedule(); }
   });
   if (typeof document !== "undefined") {
     document.addEventListener("visibilitychange", () => {

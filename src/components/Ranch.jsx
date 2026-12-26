@@ -26,6 +26,7 @@ import { streaks } from "../lib/activity.js";
 import { dueForCheck } from "./TriggerCheck.jsx";
 import { renderBuilding, renderTree, renderFence } from "./buildArt.js";
 import { createCinema, drawCallouts, cinemaSaved, saveCinema } from "./ranchCinema.js";
+import { treeOf } from "../lib/funds.js";
 import { aimStateOf, aimTextOf } from "../lib/aim.js";
 import { cry, startAmbience, stopAmbience } from "../lib/sound.js";
 
@@ -556,7 +557,10 @@ function bubblePool(stock, mood, phase, events) {
 
 /* ================= メインの牧場キャンバス ================= */
 
-function RanchKairo({ stocks, quotes, onSelect }) {
+function RanchKairo({ stocks, quotes, onSelect, fundMonths = 0, onTree }) {
+  const bigTree = treeOf(fundMonths); // 🌳積立の大樹(続けた月数だけで育つ。損益は関係しない)
+  const onTreeRef = useRef(onTree); onTreeRef.current = onTree;
+  const monthsRef = useRef(fundMonths); monthsRef.current = fundMonths;
   const wrapRef = useRef(null);
   const canvasRef = useRef(null);
   const stocksRef = useRef(stocks); stocksRef.current = stocks;
@@ -578,7 +582,7 @@ function RanchKairo({ stocks, quotes, onSelect }) {
   const actives = stocks.filter((s) => s.status !== "sold");
   const sceneKey = actives
     .map((s) => `${s.id}:${s.status}:${stageOf(calcLevel(s)).no}:${moveTierOf(s)}:${s.shiny ? "S" : ""}:${s.evoPattern || ""}:${boostOf(pnlOf(s, quotes[s.id]))}:${Math.min(6, s.noteCount || 0)}:${conditionOf(s, quotes[s.id])}`)
-    .join("|") + `|s:${seasonOf(new Date().getMonth() + 1).key}|r:${isRainyToday() ? 1 : 0}|a:${evalAchievements(stocks).size}`;
+    .join("|") + `|s:${seasonOf(new Date().getMonth() + 1).key}|r:${isRainyToday() ? 1 : 0}|a:${evalAchievements(stocks).size}|t:${bigTree ? bigTree.size : 0}`;
 
   useEffect(() => {
     const wrap = wrapRef.current, canvas = canvasRef.current;
@@ -663,6 +667,7 @@ function RanchKairo({ stocks, quotes, onSelect }) {
       for (let di = 0; di < p.footTiles; di++) for (let dj = 0; dj < p.footTiles; dj++) blocked.add(bkey(p.i0 + di, p.j0 + dj));
     });
     pond.forEach(([i, j]) => blocked.add(bkey(i, j)));
+    if (bigTree) for (const di of [6, 7]) blocked.add(bkey(N - di, N - 4)); // 大樹の足もと
     trees.forEach((tr) => blocked.add(bkey(tr.i, tr.j)));
     const walkable = (i, j) => i >= 1 && j >= 1 && i <= N - 2 && j <= N - 2 && !blocked.has(bkey(Math.round(i), Math.round(j)));
     const pathClear = (a, b) => {
@@ -808,6 +813,8 @@ function RanchKairo({ stocks, quotes, onSelect }) {
       const kind = r < 0.36 ? "pine" : r < 0.5 && !tr.big ? "bush" : "round";
       return { ...renderTree(season, kind, (hsh >> 8) % 6, tr.big), i: tr.i, j: tr.j };
     });
+    const TREE_AT = { i: N - 6, j: N - 4 }; // 手前の真ん中(研究所にも森にも重ならない)
+    const fundTree = bigTree ? { ...renderTree(season, "round", 1, bigTree.size), ...TREE_AT } : null;
     let signSprite = null;
     if (unlocked >= 6) {
       const cv = document.createElement("canvas");
@@ -1116,6 +1123,7 @@ function RanchKairo({ stocks, quotes, onSelect }) {
         });
       });
       treeSprites.forEach((tr) => sprites.push({ depth: tr.i + tr.j, cv: tr.cv, ax: tr.anchorX, ay: tr.anchorY, wi: tr.i, wj: tr.j, kind: "tree" }));
+      if (fundTree) sprites.push({ depth: fundTree.i + fundTree.j, cv: fundTree.cv, ax: fundTree.anchorX, ay: fundTree.anchorY, wi: fundTree.i, wj: fundTree.j, kind: "fundtree" });
       snowmen.forEach((m) => sprites.push({ depth: m.i + m.j, cv: m.cv, ax: m.anchorX, ay: m.anchorY, wi: m.i, wj: m.j, kind: "snowman" }));
       if (signSprite) sprites.push({ depth: signSprite.i + signSprite.j, cv: signSprite.cv, ax: signSprite.anchorX, ay: signSprite.anchorY, wi: signSprite.i, wj: signSprite.j, kind: "sign" });
       if (statueSprite) sprites.push({ depth: statueSprite.i + statueSprite.j, cv: statueSprite.cv, ax: statueSprite.anchorX, ay: statueSprite.anchorY, wi: statueSprite.i, wj: statueSprite.j, kind: "statue" });
@@ -1172,6 +1180,10 @@ function RanchKairo({ stocks, quotes, onSelect }) {
           const scr = toScreen(ox + isoX(sp.wi, sp.wj), oy + isoY(sp.wi, sp.wj));
           const dw = sp.cv.width * z, dh = sp.cv.height * z;
           ctx.drawImage(sp.cv, Math.round(scr.x - sp.ax * z), Math.round(scr.y - sp.ay * z), dw, dh);
+          if (sp.kind === "fundtree") {
+            hitRects.unshift({ x: scr.x - sp.ax * z, y: scr.y - sp.ay * z, w: dw, h: dh, id: "__fundtree", low: true });
+            callouts.push({ x: scr.x, y: scr.y - sp.ay * z * 0.8, title: `積立の${bigTree.name}`, sub: `${monthsRef.current}か月`, accent: "#5eead4" });
+          }
           if (sp.kind === "bld") {
             hitRects.push({ x: scr.x - sp.ax * z, y: scr.y - sp.ay * z, w: dw, h: dh, id: sp.id, low: true });
             {
@@ -1372,6 +1384,7 @@ function RanchKairo({ stocks, quotes, onSelect }) {
       const hits = (canvas._hitRects || []).filter((h) => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h);
       if (hits.length > 0) {
         const top = hits.find((h) => !h.low) || hits[hits.length - 1];
+        if (top.id === "__fundtree") { if (onTreeRef.current) onTreeRef.current(); return; }
         const now = performance.now(), s = stocksRef.current.find((q) => q.id === top.id);
         // クリーチャーは1回目でふれあい、3.5秒以内にもう一度で詳細。研究所・森の札などは従来どおり1回で詳細
         if (!top.low && s && !(poke && poke.id === top.id && now - poke.at < 3500)) {
@@ -1469,7 +1482,7 @@ function DigestTicker({ items }) {
 
 /* ---- 牧場ビュー ---- */
 
-function RanchView({ stocks, activity, onSelect, quotes: quotesProp }) {
+function RanchView({ stocks, activity, onSelect, quotes: quotesProp, fundMonths = 0, onTree }) {
   const [fetched, setFetched] = useState({});
   const quotes = quotesProp || fetched;
   const phase = PHASE_INFO[dayPhase()];
@@ -1567,7 +1580,7 @@ function RanchView({ stocks, activity, onSelect, quotes: quotesProp }) {
           まだなかまがいません。図鑑で銘柄をゲットすると牧場に研究所が建ちます
         </div>
       ) : (
-        <RanchKairo stocks={stocks} quotes={quotes} onSelect={onSelect} />
+        <RanchKairo stocks={stocks} quotes={quotes} onSelect={onSelect} fundMonths={fundMonths} onTree={onTree} />
       )}
 
       {Object.keys(totals).length > 0 && (
