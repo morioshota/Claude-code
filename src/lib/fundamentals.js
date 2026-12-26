@@ -98,8 +98,8 @@ export const fmtMetric = (metric, v, currency) => {
   const sign = metric.signed && v > 0 ? "+" : "";
   switch (metric.fmt) {
     case "cap": return fmtCap(v, currency);
-    case "x": return `${v.toFixed(2)}x`;
-    case "pct": return `${sign}${(v * 100).toFixed(2)}%`;
+    case "x": return `${v.toFixed(metric.key === "per" ? 1 : 2)}倍`;
+    case "pct": return `${sign}${(v * 100).toFixed(metric.key === "dividendYield" ? 2 : 1)}%`;
     case "pctRaw": return `${sign}${v.toFixed(1)}%`;
     case "money": return currency === "JPY"
       ? `${v.toLocaleString("ja-JP", { maximumFractionDigits: 2 })}円`

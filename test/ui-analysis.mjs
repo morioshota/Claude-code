@@ -63,6 +63,37 @@ await runAll([
     await page.getByText("指値 本命 300円 は、この期間の値動きから離れている").waitFor();
     assert.deepEqual(page.errors, []);
   }],
+  ["見比べ表は3つに切り替え、幅320でも収まる。目標株価は並べ替えない", async () => {
+    const page = await openApp({ width: 320, stocks: [makeStock(0, { name: "とても長い名前の会社ホールディングス", fundamentals: { per: 12.34, pbr: 1.234, roe: 0.1024 } }), makeStock(1, { name: "ふたつめ", fundamentals: { per: 30 } })] });
+    await openTab(page, "分析");
+    const t = page.locator("[data-compare]"); await t.waitFor();
+    const first = () => t.locator("tbody tr").first().innerText();
+    assert.match(await first(), /12\.3倍[\s\S]*1\.23倍/);
+    await t.getByText("PER").click(); assert.match(await first(), /ふたつめ/);
+    for (const [g, head] of [["収益性・財務", "ROE"], ["目標株価", "差"], ["株価の指標", "PBR"]]) {
+      await page.getByRole("button", { name: g }).click();
+      await t.locator("th", { hasText: head }).waitFor();
+      assert.match(await first(), /とても長い/); // 切り替えたら図鑑No.順に戻る
+      assert.ok(await overflowX(page) <= 0);
+      assert.ok(await t.evaluate((e) => e.scrollWidth <= e.parentElement.clientWidth + 1));
+      if (g === "目標株価") { await t.locator("th", { hasText: head }).click(); assert.match(await first(), /とても長い/); await page.getByText("この図鑑からの売買推奨ではありません").first().waitFor(); }
+    }
+    assert.deepEqual(page.errors, []);
+  }],
+  ["詳細の分析タブではヘッダーが小さく、名前がボタンに被らない", async () => {
+    const page = await openApp({ width: 320, stocks: [makeStock(0, { name: "とても長い名前の会社ホールディングス" })] });
+    await openCard(page, "とても長い");
+    const ov = page.locator("[data-overlay]"), tabY = async () => (await ov.getByText("📊 分析", { exact: true }).boundingBox()).y;
+    const y0 = await tabY();
+    await ov.getByText("📊 分析", { exact: true }).click();
+    await ov.locator('[data-hero="small"]').waitFor();
+    assert.ok(await tabY() < y0 - 150, `${y0} → ${await tabY()}`);
+    const n = await ov.locator('[data-hero="small"]').getByText("とても長い").boundingBox(), b = await page.getByTitle("カードを裏返す").boundingBox();
+    assert.ok(n.x + n.width <= b.x, "名前がボタンに被っている");
+    await ov.getByText("🔬 研究", { exact: true }).click();
+    assert.equal(await ov.locator('[data-hero="small"]').count(), 0);
+    assert.deepEqual(page.errors, []);
+  }],
   ["説明は「？」で開く。推奨ではない旨は開かなくても見える", async () => {
     const page = await open();
     await page.getByText("良し悪しの判定や売買の推奨ではありません").first().waitFor();

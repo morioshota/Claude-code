@@ -107,6 +107,7 @@ export default function KabuDex() {
   };
   const removeSpecialPack = async () => { await clearSpecialPack(); setSpecialsVer((v) => v + 1); };
   const [topOpen, setTopOpen] = useState(null); // 図鑑の上: null|"notice"(お知らせ)|"heat"(あしあと)
+  const [alertOpen, setAlertOpen] = useState(null); // 🚨👀を開いているタブ(図鑑以外)
   const [filterOpen, setFilterOpen] = useState(false); // しぼりこみを開いているか
   const [view, setView] = useState("dex"); // 'dex'|'ranch'|'analysis'|'album'
   const [graduating, setGraduating] = useState(null); // 卒業式モーダル対象のstock
@@ -917,6 +918,16 @@ export default function KabuDex() {
         </div>
         {view === "dex" && <PortfolioSummary stocks={stocks} quotes={quotes} onOpen={() => { setView("analysis"); window.scrollTo({ top: 0 }); }} onOpenToday={() => { setView("today"); window.scrollTo({ top: 0 }); }} />}
 
+        {/* 図鑑以外のタブでは1行に縮める(2026-12・オーナー承認)。押すと、図鑑と同じ表示が開く。タブを替えるとまた1行に */}
+        {view !== "dex" && (overList.length > 0 || nearList.length > 0 || aimList.length > 0) && (
+          <button data-alert-line aria-expanded={alertOpen === view} onClick={() => setAlertOpen(alertOpen === view ? null : view)}
+            style={{ all: "unset", cursor: "pointer", boxSizing: "border-box", width: "100%", display: "flex", alignItems: "center", gap: 12, whiteSpace: "nowrap", marginBottom: 10, padding: "7px 12px", borderRadius: 10, fontSize: 12, fontWeight: 700, background: overList.length ? "#2a1414" : nearList.length ? "#2e230e" : "#0d2522", border: `1.5px solid ${overList.length ? "#f87171" : nearList.length ? "#fbbf2466" : `${AIM_COLOR}66`}` }}>
+            {overList.length > 0 ? <span style={{ color: "#fecaca" }}>🚨 ライン超過 {overList.length}件</span> : nearList.length > 0 && <span style={{ color: "#fcd34d" }}>⚠️ ラインが近い {nearList.length}件</span>}
+            {aimList.length > 0 && <span style={{ color: AIM_COLOR }}>👀 ねらいめ {aimList.length}件</span>}
+            <span style={{ marginLeft: "auto", color: "#8b93b8" }}>{alertOpen === view ? "▲" : "▼"}</span>
+          </button>
+        )}
+        {(view === "dex" || alertOpen === view) && (<>
         {/* にげるライン超過の警告(常時表示。自分で決めたラインへの到達を知らせる) */}
         {overList.length > 0 && (
           <div style={{
@@ -968,6 +979,8 @@ export default function KabuDex() {
             </div>
           </div>
         )}
+
+        </>)}
 
         {/* お知らせ と あしあと: ふだんは1行。押すと下に開く。🚨にげるラインと👀ねらいめラインは、上にいつも出す(オーナー指定) */}
         {view === "dex" && (
@@ -1053,7 +1066,7 @@ export default function KabuDex() {
         <PressButton color="#ffd166" filled onClick={() => { setSelectedId(null); setFormMode("add"); }} style={{ padding: "0 14px", fontSize: 13, fontWeight: 800 }}>＋ ゲット</PressButton>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0,1fr))", gap: 6, marginBottom: 10 }}>
-          {[["#60a5fa", "party", "📊 パーティ"], ["#ffd166", "badges", `🎖 ${unlockedCount}/${ACHIEVEMENTS.length}`], ["#fbbf24", "check", `🔔 点検${due.length ? ` ${due.length}` : ""}`], ["#4ade80", "data", "💾 保存"]].map(([c, k, l]) => (
+          {[["#60a5fa", "party", "📊 パーティ"], ["#ffd166", "badges", `🎖 ${unlockedCount}/${ACHIEVEMENTS.length}`], ["#fbbf24", "check", `🔔 点検${due.length ? ` ${due.length}` : ""}`], ["#4ade80", "data", "💾 控え"]].map(([c, k, l]) => (
             <PressButton key={k} color={c} onClick={() => setPanel(k)} style={{ padding: "6px 2px", fontSize: 11.5 }}>{l}</PressButton>
           ))}
         </div>
@@ -1112,7 +1125,7 @@ export default function KabuDex() {
       <nav style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 30, background: "rgba(10,13,28,.97)", borderTop: "1px solid #2a3050", padding: "6px 10px calc(env(safe-area-inset-bottom, 0px) + 6px)" }}>
         <div style={{ maxWidth: 560, margin: "0 auto", display: "grid", gridTemplateColumns: "repeat(5, minmax(0,1fr))", gap: 6 }}>
           {[["dex", "📕", "図鑑"], ["today", "📅", "今日"], ["ranch", "🏞", "牧場"], ["analysis", "📊", "分析"], ["album", "🎓", "アルバム"]].map(([k, icon, label]) => (
-            <button key={k} className="kzBtn" aria-current={view === k ? "page" : undefined} onClick={() => { if (view !== k) sfx("tab"); setView(k); window.scrollTo({ top: 0 }); }}
+            <button key={k} className="kzBtn" aria-current={view === k ? "page" : undefined} onClick={() => { if (view !== k) sfx("tab"); setView(k); setAlertOpen(null); window.scrollTo({ top: 0 }); }}
               style={{ flexDirection: "column", gap: 2, padding: "5px 0 4px", borderRadius: 11, boxShadow: "none", fontFamily: "'DotGothic16', monospace", fontSize: 10.5, color: view === k ? "#ffd166" : "#8b93b8", background: view === k ? "#ffd1661f" : "transparent" }}>
               <span style={{ fontSize: 19, lineHeight: 1, filter: view === k ? "none" : "grayscale(.7)", opacity: view === k ? 1 : .75 }}>{icon}</span><span>{label}</span>
             </button>

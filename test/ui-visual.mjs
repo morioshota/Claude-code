@@ -27,5 +27,18 @@ await runAll([
     const page = await openApp({ stocks: [makeStock(0, { name: "超過の会社", avgPrice: 2000 }), makeStock(1, { name: "指値の会社", status: "watch", shares: "", avgPrice: "", plan: { step: "designed", entries: [{ label: "打診", price: 1060 }] } })] });
     await page.getByText("にげるラインを超えた銘柄が1件").waitFor();
     await page.getByText("ねらいめラインに近い・到達した銘柄").waitFor();
+    assert.equal(await page.locator("[data-alert-line]").count(), 0);
+    // ほかのタブでは1行。押すと開き、タブを替えるとまた1行
+    for (const t of ["今日", "分析"]) {
+      await openTab(page, t);
+      const line = page.locator("[data-alert-line]");
+      assert.match(await line.innerText(), /超過 1件[\s\S]*ねらいめ 1件/);
+      assert.ok((await line.boundingBox()).height < 40);
+      assert.equal(await page.getByText("にげるラインを超えた銘柄が1件").count(), 0);
+      await line.click();
+      await page.getByText("にげるラインを超えた銘柄が1件").waitFor();
+      await page.getByText("売買の推奨ではありません", { exact: false }).first().waitFor();
+    }
+    assert.deepEqual(page.errors, []);
   }],
 ]);

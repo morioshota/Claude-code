@@ -29,7 +29,7 @@ import { PlanSection } from "./PlanSection.jsx";
 
 /* 参考株価と保有情報(表示のみ・推奨なし)。取得できないときは株価行を出さない。
    色付けや前日比・矢印などの演出は意図的に入れない(事実の提示のみ) */
-function QuoteRow({ stock }) {
+function QuoteRow({ stock, compact }) {
   const [quote, setQuote] = useState(null);
   useEffect(() => {
     let alive = true;
@@ -51,6 +51,20 @@ function QuoteRow({ stock }) {
   const box = (label, main, ...subs) => (
     <div style={tile}><div style={cap}>{label}</div><Fit max={15} style={val}>{main}</Fit>{subs.filter(Boolean).map((x, i) => <Fit key={i} max={10.5} style={small}>{x}</Fit>)}</div>
   );
+  // 📊分析タブ: 1行だけ(グラフと指標を上に出すため)。にげるラインは、超過・まもなくのときだけ
+  if (compact) {
+    const st = stopLossStateOf(stock, quote);
+    return (
+      <div style={{ marginTop: 10 }}>
+        <div style={{ display: "grid", gridTemplateColumns: pnl ? "minmax(0,1fr) minmax(0,1.5fr)" : "minmax(0,1fr)", gap: 7 }}>
+          {quote && box("参考株価", fmtMoney(quote.close, cur))}
+          {pnl && box("含み損益（取得額比）", `${fmtMoney(pnl.pnl, pnl.currency, true)}（${fmtPct(pnl.pct)}）`)}
+        </div>
+        {quote && <div style={{ fontSize: 9.5, color: "#6b7394", marginTop: 4, textAlign: "center" }}>{d} {t}・{quote.source}・売買判断には使用しないでください</div>}
+        {(st === "over" || st === "near") && <StopLossRow stock={stock} quote={quote} />}
+      </div>
+    );
+  }
   return (
     <div style={{ marginTop: 12 }}>
       <div style={{ display: "grid", gridTemplateColumns: pnl ? "minmax(0,.9fr) minmax(0,1.05fr) minmax(0,1.05fr)" : "minmax(0,1fr)", gap: 7 }}>
@@ -196,6 +210,9 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [back, setBack] = useState(false); // 📇 カードのうら面(研究の歩み)を見ているか
   const [tab, setTab] = useState("research"); // 'research'|'analysis'
+  const small = tab === "analysis" && !back; // 分析タブではヘッダーを小さくする(2026-12)
+  // 上のヘッダーの高さが変わるので、タブを替えたら先頭へ戻す(途中のままだと、どこを見ているか分からなくなる)
+  const chooseTab = (k) => { if (k === tab) return; setTab(k); const box = bodyRef.current && bodyRef.current.closest("[data-overlay]"); if (box) box.scrollTop = 0; };
 
   // 📚 横断検索から来たとき: 当たった所まで動かして、しばらく印を付ける(focus = {kind, noteId, terms})
   const bodyRef = useRef(null);
@@ -266,7 +283,7 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
         {/* ヘッダー */}
         <div style={{ background: `radial-gradient(90% 60% at 50% 26%, ${t.color}40 0%, transparent 70%), linear-gradient(180deg, ${t.dark}, #0e1122 92%)`, padding: `${back ? 64 : 18}px 16px 14px`, position: "relative" }}>
           {/* 🖼 タイプごとの風景(動かない絵)。キャラの足もとが地面に来る高さに合わせてある */}
-          {!back && <div className="kzScene" style={{ position: "absolute", top: 0, left: 0, right: 0, height: 278, pointerEvents: "none",
+          {!back && <div className="kzScene" style={{ position: "absolute", top: 0, left: 0, right: 0, height: small ? 96 : 278, opacity: small ? 0.4 : 1, pointerEvents: "none",
             backgroundImage: `linear-gradient(180deg, rgba(10,13,28,.5) 0%, rgba(10,13,28,.1) 26%, rgba(10,13,28,.55) 100%), url(${sceneUrl(stock.type)})`,
             WebkitMaskImage: "linear-gradient(#000 64%, transparent)", maskImage: "linear-gradient(#000 64%, transparent)",
             backgroundSize: "auto, cover", backgroundPosition: "center bottom" }} />}
@@ -277,6 +294,15 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
           )}
           {back && <CardBack stock={stock} notes={notes} t={t} stage={stage} lv={lv} fresh={fresh} />}
           <div key={back ? "b" : "f"} className="kzFlipIn" style={{ display: back ? "none" : "block", position: "relative", zIndex: 1 }}>
+            {small ? (
+              <div data-hero="small" style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 52, paddingRight: 144 }}>
+                <div style={{ flex: "0 0 48px" }}><Creature stock={stock} size={48} shadow={false} /></div>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: 15.5, fontWeight: 800, color: "#f2f4ff", lineHeight: 1.3, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{stock.name}</div>
+                  <div style={{ fontSize: 11, color: "#aab2d5" }}>{stock.code}・Lv.{lv}</div>
+                </div>
+              </div>
+            ) : (<>
             {/* 主役のキャラを大きく(2026-12)。数字はその下にまとめる */}
             <div style={{ position: "absolute", top: -4, left: -4, fontFamily: "'DotGothic16', monospace", lineHeight: 1.45, background: "rgba(10,13,28,.68)", borderRadius: 10, padding: "4px 10px 5px" }}>
               <div style={{ fontSize: 12, color: "#aab2d5" }}>No.{String(stock.no).padStart(3, "0")}</div>
@@ -303,7 +329,8 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
                 </span>
               </div>
             </div>
-            <QuoteRow stock={stock} />
+            </>)}
+            <QuoteRow stock={stock} compact={small} />
           </div>
           {flash && (
             <div style={{ position: "absolute", top: 8, left: "50%", transform: "translateX(-50%)", fontFamily: "'DotGothic16', monospace", color: "#ffd166", fontSize: 14, textShadow: "0 0 10px rgba(255,209,102,.8)", animation: "kzRise 1.2s ease forwards" }}>
@@ -316,7 +343,7 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
           {/* タブ: 研究(記録・仮説) と 分析(指標・チャート) */}
           <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
             {[["research", "🔬 研究"], ["analysis", "📊 分析"]].map(([k, label]) => (
-              <button key={k} onClick={() => setTab(k)} style={{
+              <button key={k} onClick={() => chooseTab(k)} style={{
                 all: "unset", cursor: "pointer", padding: "7px 16px", borderRadius: 9,
                 fontFamily: "'DotGothic16', monospace", fontSize: 12.5, letterSpacing: 1,
                 border: `1.5px solid ${tab === k ? t.color : "#252b48"}`,

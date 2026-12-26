@@ -8,7 +8,7 @@
 
 import { TotalPnl } from "./TotalPnl.jsx";
 import { useState, useEffect, useRef } from "react";
-import { Creature, TypeChip, btnStyle, Help } from "./ui.jsx";
+import { Creature, TypeChip, btnStyle, Help, Fit } from "./ui.jsx";
 import { AssetHistory } from "./AssetHistory.jsx";
 import { SectionFx, PAGE_FX_RANK } from "./SectionFx.jsx";
 import { fetchQuote } from "../lib/quotes.js";
@@ -545,7 +545,12 @@ export function AnalysisPanel({ stock, onSaveFundamentals, rank = 0 }) {
 
 /* ---- 分析ビュー(全銘柄の見比べ表) ---- */
 
-const COMPARE_KEYS = ["per", "pbr", "roe", "dividendYield", "equityRatio"];
+// 見比べ表の列(2026-12: 横に長い表をやめ、3列ずつ切り替える。1画面に収まる)
+const COMPARE_GROUPS = [
+  { key: "value", label: "株価の指標", cols: ["per", "pbr", "dividendYield"] },
+  { key: "earn", label: "収益性・財務", cols: ["roe", "operatingMargin", "equityRatio"] },
+  { key: "target", label: "目標株価", cols: [] }, // 株価・目標株価・差。⚠ 並べ替えない(「おすすめ順」に見えるため)
+];
 
 export function AnalysisView({ stocks, onSelect }) {
   const actives = stocks.filter((s) => s.status !== "sold");
@@ -553,6 +558,9 @@ export function AnalysisView({ stocks, onSelect }) {
   const [quotes, setQuotes] = useState({}); // 参考株価(目標株価との差を出すため)
   const [loading, setLoading] = useState(true);
   const [sortKey, setSortKey] = useState("no");
+  const [group, setGroup] = useState(() => { try { return localStorage.getItem("kabu-compare-group") || "value"; } catch (e) { return "value"; } });
+  const grp = COMPARE_GROUPS.find((g) => g.key === group) || COMPARE_GROUPS[0];
+  const chooseGroup = (k) => { setGroup(k); setSortKey("no"); try { localStorage.setItem("kabu-compare-group", k); } catch (e) { /* 表示だけ */ } };
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
@@ -599,22 +607,17 @@ export function AnalysisView({ stocks, onSelect }) {
     return cb.value - ca.value; // 大きい順(並べ替えは見比べのためで、良し悪しの評価ではない)
   });
 
-  const th = { fontSize: 10.5, color: "#8b93b8", fontWeight: 700, padding: "6px 8px", whiteSpace: "nowrap", textAlign: "right", cursor: "pointer" };
-  const td = { fontFamily: "'DotGothic16', monospace", fontSize: 13, color: "#dfe4ff", padding: "7px 8px", textAlign: "right", whiteSpace: "nowrap" };
+  const th = { fontSize: 11, color: "#8b93b8", fontWeight: 700, padding: "8px 6px", textAlign: "right", verticalAlign: "bottom", lineHeight: 1.4 };
+  const td = { padding: "7px 6px", textAlign: "right" };
+  const val = { fontWeight: 700, color: "#dfe4ff" }, none = <span style={{ fontSize: 13, color: "#3f4666" }}>—</span>;
+  const isTarget = grp.key === "target";
 
   return (
     <div>
       <TotalPnl stocks={stocks} quotes={quotes} loading={loading} />
       <AssetHistory stocks={stocks} onSelect={onSelect} />
-      <div style={{ display: "flex", gap: 10, alignItems: "flex-start", marginBottom: 10, flexWrap: "wrap" }}>
-        <div style={{ flex: 1, minWidth: 200, fontSize: 11.5, color: "#8b93b8", lineHeight: 1.7 }}>
-          📊 登録銘柄の指標を並べて見比べます（見出しをタップで並べ替え）。
-          {loading ? "　指標を取得中…" : ""}
-          <br />
-          <span style={{ fontSize: 10.5, color: "#5b6284" }}>
-            並び順は数値の大小によるもので、銘柄の優劣やおすすめ順ではありません。取れない指標は「—」になります
-          </span>
-        </div>
+      <div style={{ display: "flex", gap: 10, alignItems: "center", margin: "18px 0 8px" }}>
+        <div style={{ flex: 1, fontFamily: "'DotGothic16', monospace", fontSize: 15, color: "#f2f4ff" }}>📊 見比べ表</div>
         <button
           onClick={() => { if (!loading) setReload((n) => n + 1); }}
           title="キャッシュを無視して全銘柄を取り直します"
@@ -623,85 +626,79 @@ export function AnalysisView({ stocks, onSelect }) {
           {loading ? "🔄 更新中…" : "🔄 更新"}
         </button>
       </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 6, marginBottom: 8 }}>
+        {COMPARE_GROUPS.map((g) => {
+          const on = g.key === grp.key;
+          return <button key={g.key} aria-pressed={on} onClick={() => chooseGroup(g.key)} style={{ all: "unset", cursor: "pointer", textAlign: "center", boxSizing: "border-box", padding: "7px 2px", borderRadius: 9, fontSize: 12, fontWeight: 700, whiteSpace: "nowrap", border: `1.5px solid ${on ? "#60a5fa" : "#252b48"}`, background: on ? "#60a5fa1f" : "transparent", color: on ? "#bfdbfe" : "#8b93b8" }}>{g.label}</button>;
+        })}
+      </div>
       <SectionFx rank={PAGE_FX_RANK} color="#60a5fa" style={{ border: "1px solid #262d4d", borderRadius: 12, background: "#10142a" }}>
-        {/* 光る枠(外)と横スクロール(内)を分ける: overflow の内側では枠の光が切れるため */}
-        <div style={{ overflowX: "auto", borderRadius: 12 }}>
-        <table style={{ borderCollapse: "collapse", width: "100%", minWidth: 760 }}>
+        <table data-compare style={{ borderCollapse: "collapse", width: "100%", tableLayout: "fixed" }}>
+          <colgroup><col style={{ width: "37%" }} /><col /><col /><col /></colgroup>
           <thead>
             <tr style={{ borderBottom: "1px solid #262d4d" }}>
-              {/* 銘柄の列は横スクロールしても左に残す(右端の目標株価を見るときに、どの銘柄か分かるように) */}
-              <th style={{ ...th, textAlign: "left", position: "sticky", left: 0, zIndex: 1, background: "#10142a" }} onClick={() => setSortKey("no")}>銘柄</th>
-              {COMPARE_KEYS.map((k) => (
-                <th key={k} style={{ ...th, color: sortKey === k ? "#ffd166" : "#8b93b8" }} onClick={() => setSortKey(k)}>
-                  {METRIC_BY_KEY[k].label}
+              <th style={{ ...th, textAlign: "left", paddingLeft: 10, cursor: "pointer" }} onClick={() => setSortKey("no")}>銘柄</th>
+              {grp.cols.map((k) => (
+                <th key={k} style={{ ...th, cursor: "pointer", color: sortKey === k ? "#ffd166" : "#8b93b8" }} onClick={() => setSortKey(sortKey === k ? "no" : k)}>
+                  {METRIC_BY_KEY[k].label}{sortKey === k ? "▼" : ""}
                 </th>
               ))}
-              {/* 目標株価の列は並べ替えない(差の大きい順に並べると「おすすめ順」に見えるため) */}
-              <th style={{ ...th, cursor: "default", borderLeft: "1px dashed #2a3050" }}>株価</th>
-              <th style={{ ...th, cursor: "default" }}>目標株価<span style={{ display: "block", fontSize: 8.5, fontWeight: 400, color: "#5b6284" }}>アナリスト平均</span></th>
-              <th style={{ ...th, cursor: "default" }}>目標株価との差<span style={{ display: "block", fontSize: 8.5, fontWeight: 400, color: "#5b6284" }}>目標 − 今の株価</span></th>
+              {isTarget && <><th style={th}>今の株価</th><th style={th}>目標株価</th><th style={th}>差</th></>}
             </tr>
           </thead>
           <tbody>
             {sorted.map((s) => {
               const auto = rows[s.id];
               const currency = (auto && auto.currency) || (/^[0-9]/.test(String(s.code)) ? "JPY" : "USD");
+              const q = quotes[s.id];
+              const now = q && typeof q.close === "number" ? q.close : null;
+              const tgt = auto && Number.isFinite(auto.targetPrice) ? auto.targetPrice : null;
+              const gap = now !== null && tgt !== null ? tgt - now : null;
               return (
                 <tr key={s.id} onClick={() => onSelect(s.id)} style={{ borderBottom: "1px solid #1b2138", cursor: "pointer" }}>
-                  <td style={{ padding: "6px 8px", position: "sticky", left: 0, zIndex: 1, background: "#10142a", boxShadow: "6px 0 8px -6px rgba(0,0,0,.6)" }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <td style={{ padding: "6px 4px 6px 10px" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
                       <Creature stock={s} size={26} shadow={false} />
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: 12.5, color: "#f2f4ff", fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: 104 }}>
-                          {s.shiny ? "✨" : ""}{s.name}
-                        </div>
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ fontSize: 12.5, color: "#f2f4ff", fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.name}</div>
                         <div style={{ fontSize: 9.5, color: "#5b6284" }}>{s.code}</div>
                       </div>
                     </div>
                   </td>
-                  {COMPARE_KEYS.map((k) => {
+                  {grp.cols.map((k) => {
                     const cell = cellOf(s, k);
                     const txt = cell ? fmtMetric(METRIC_BY_KEY[k], cell.value, currency) : null;
                     return (
-                      <td key={k} style={{ ...td, color: txt ? "#dfe4ff" : "#3f4666" }}>
-                        {txt || "—"}
-                        {cell && cell.manual && <span style={{ fontSize: 8, color: "#fbbf24", marginLeft: 3 }}>手</span>}
+                      <td key={k} style={td}>
+                        {txt ? <Fit max={13.5} style={val}>{txt}</Fit> : none}
+                        {txt && cell.manual && <span style={{ fontSize: 9, color: "#fbbf24" }}>手入力</span>}
                       </td>
                     );
                   })}
-                  {(() => {
-                    const q = quotes[s.id];
-                    const now = q && typeof q.close === "number" ? q.close : null;
-                    const tgt = auto && Number.isFinite(auto.targetPrice) ? auto.targetPrice : null;
-                    const gap = now !== null && tgt !== null ? tgt - now : null;
-                    const dim = { ...td, color: "#3f4666" };
-                    return (
-                      <>
-                        <td style={now !== null ? { ...td, borderLeft: "1px dashed #2a3050" } : { ...dim, borderLeft: "1px dashed #2a3050" }}>{now !== null ? fmtMoney(now, currency) : "—"}</td>
-                        <td style={tgt !== null ? { ...td, color: "#c7cdec" } : dim}>{tgt !== null ? fmtMoney(tgt, currency) : "—"}</td>
-                        <td style={gap !== null ? { ...td, color: "#c7cdec" } : dim}>
-                          {gap !== null ? (
-                            <>
-                              {fmtMoney(gap, currency, true)}
-                              <span style={{ display: "block", fontSize: 10.5, color: "#8b93b8" }}>{fmtPct((gap / now) * 100)}</span>
-                            </>
-                          ) : "—"}
-                        </td>
-                      </>
-                    );
-                  })()}
+                  {/* 色は付けない(＋/−で良し悪しに見せない) */}
+                  {isTarget && <>
+                    <td style={td}>{now !== null ? <Fit max={13.5} style={val}>{fmtMoney(now, currency)}</Fit> : none}</td>
+                    <td style={td}>{tgt !== null ? <Fit max={13.5} style={val}>{fmtMoney(tgt, currency)}</Fit> : none}</td>
+                    <td style={td}>{gap !== null ? <><Fit max={13.5} style={val}>{fmtMoney(gap, currency, true)}</Fit><Fit max={10.5} style={{ color: "#8b93b8" }}>{fmtPct((gap / now) * 100)}</Fit></> : none}</td>
+                  </>}
                 </tr>
               );
             })}
           </tbody>
         </table>
-        </div>
       </SectionFx>
-      <div style={{ fontSize: 10, color: "#8b93b8", lineHeight: 1.7, marginTop: 10, background: "#0b0e1d", borderRadius: 8, padding: "8px 10px" }}>
-        ⚠️ 目標株価は<b style={{ color: "#c7cdec" }}>証券アナリストなど第三者の意見</b>（平均）で、この図鑑からの売買推奨ではありません。外れることもよくあります。
-        「目標株価との差」は、目標株価 − 今の参考株価（遅延）を金額と、今の株価に対する％で示した計算結果です。
-      </div>
-      <div style={{ fontSize: 10, color: "#3f4666", marginTop: 10, lineHeight: 1.8 }}>
+      {isTarget ? (
+        <div style={{ fontSize: 10, color: "#8b93b8", lineHeight: 1.7, marginTop: 10, background: "#0b0e1d", borderRadius: 8, padding: "8px 10px" }}>
+          ⚠️ 目標株価は<b style={{ color: "#c7cdec" }}>証券アナリストなど第三者の意見</b>（平均）で、この図鑑からの売買推奨ではありません。外れることもよくあります。
+          「差」は、目標株価 − 今の参考株価（遅延）の金額と、今の株価に対する％です。
+        </div>
+      ) : (
+        <Help label="表の見方" style={{ marginTop: 8 }}>
+          見出しをタップすると数値の大きい順に並びます（もう一度押すと図鑑No.順）。取れない指標は「—」、あなたが入れた値には「手入力」と付きます。行をタップすると銘柄の詳細が開きます。
+        </Help>
+      )}
+      <div style={{ fontSize: 10, color: "#6b7394", marginTop: 8, lineHeight: 1.8 }}>
+        並び順は数値の大小によるもので、銘柄の優劣やおすすめ順ではありません。
         指標はYahoo Financeの遅延データとあなたの手入力によるもので、誤差があります。
         このアプリは指標の良し悪しを判定しません。投資判断はご自身の責任でお願いします。
       </div>
