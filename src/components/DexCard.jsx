@@ -9,7 +9,7 @@
    - レアリティ・ステージは「研究の蓄積量」の遊び指標であり、銘柄の良し悪しとは無関係(CLAUDE.md) */
 
 import { useEffect, useRef } from "react";
-import { Creature, RarityBadge, TypeChip, StatusBadge } from "./ui.jsx";
+import { Fit, Creature, RarityBadge, TypeChip, StatusBadge } from "./ui.jsx";
 import { findSpecial } from "../lib/specials.js";
 
 /* ステージ4以上の小さな王冠。クリーチャーの絵には描き足さず、カード上部の中央にさりげなく出す
@@ -71,6 +71,8 @@ const UR_OPACITY = { spangle: 1, ember: 0.5, aurora: 0.34, prism: 0.9, rays: 0.5
    N(演出なし)とR(光沢だけ)の差がひと目で分かる */
 const BEAM_OPACITY = [0, 0, 0.55, 0.7, 0.85, 1];
 
+const HERO_H = 92; // クリーチャーの枠の高さ(px)。全部のカードで同じ
+
 function DexCard({ stock, onClick, stopLossState, aimState }) {
   const t = TYPES[stock.type] || TYPES.metal;
   const rank = rarityOf(stock);
@@ -109,7 +111,7 @@ function DexCard({ stock, onClick, stopLossState, aimState }) {
       style={{
         all: "unset", cursor: "pointer", display: "block", position: "relative",
         borderRadius: RADIUS + 2, perspective: 900, WebkitTapHighlightColor: "transparent",
-        padding: stage.no >= 4 && !sold ? 2 : 0,
+        padding: 2, // 虹のふち(ST4〜)の幅。無いカードも同じ幅を空けて、大きさをそろえる
         background: stage.no >= 4 && !sold
           ? "linear-gradient(120deg, #f0abfc, #ffd166, #4ade80, #60a5fa, #f0abfc)" : "transparent",
         backgroundSize: "300% 300%",
@@ -219,11 +221,12 @@ function DexCard({ stock, onClick, stopLossState, aimState }) {
           </div>
           {/* クリーチャーはさらに手前(いちばん浮く層) */}
           <div className="kzCardHero" style={{
-            display: "flex", justifyContent: "center", margin: "2px 0 4px",
+            /* 高さは固定(⚠ 絵の高さまかせにすると、種族の縦横の形でカードの大きさがばらばらになった=オーナー指摘)。足もとをそろえる */
+            display: "flex", justifyContent: "center", alignItems: "flex-end", height: HERO_H, margin: "2px 0 8px",
             filter: sold ? "none" : `drop-shadow(0 0 ${6 + stage.no * 3}px ${t.color}${stage.no >= 3 ? "aa" : "66"})`,
             animation: stage.no >= 4 && !sold ? "kzAura 2.4s ease-in-out infinite" : "none",
           }}>
-            <Creature live={!sold} stock={stock} size={stage.iconSize + 38} sleeping={!!(fresh && fresh.days !== null && fresh.days > 90)} />
+            <Creature live={!sold} stock={stock} size={stage.iconSize + 38} box={{ cell: 2.9 + stage.no * 0.16, w: 128, h: HERO_H + 6 }} sleeping={!!(fresh && fresh.days !== null && fresh.days > 90)} />
           </div>
           <div style={{ textAlign: "center", marginBottom: 4 }}>
             <span style={{
@@ -234,18 +237,14 @@ function DexCard({ stock, onClick, stopLossState, aimState }) {
             }}>
               {stage.no >= 4 ? "👑 " : ""}S{stage.no} {stage.name}{starsOf(stock) > 0 && <b data-stars style={{ color: "#fff3c4" }}> ★{starsOf(stock)}</b>}
             </span>
-            {special && (
-              <div style={{ fontFamily: "'DotGothic16', monospace", fontSize: 9.5, color: "#ffd166", marginTop: 3, textShadow: "0 0 8px rgba(255,209,102,.6)" }}>
-                🌟 とくべつ
-              </div>
-            )}
           </div>
-          <div style={{ textAlign: "center", fontWeight: 800, fontSize: 14, color: "#eef1ff", lineHeight: 1.3, minHeight: 36 }}>
-            {stock.name}
+          <div style={{ textAlign: "center", fontWeight: 800, fontSize: 14, color: "#eef1ff", lineHeight: 1.3 }}>
+            <div style={{ height: 19 }}><Fit max={14}>{stock.name.length > 16 ? `${stock.name.slice(0, 15)}…` : stock.name}</Fit></div>
             <div style={{ fontFamily: "'DotGothic16', monospace", fontSize: 10, color: "#8b93b8", fontWeight: 400 }}>{stock.code}</div>
           </div>
-          <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 5, marginBottom: 8 }}>
+          <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 5, height: 22, margin: "3px 0 8px", whiteSpace: "nowrap" }}>
             <TypeChip typeKey={stock.type} small />
+            {special && <span style={{ fontFamily: "'DotGothic16', monospace", fontSize: 9.5, color: "#ffd166", textShadow: "0 0 8px rgba(255,209,102,.6)" }}>🌟 とくべつ</span>}
             {/* 🧭 すすみぐあい(ウォッチ中)と、次に見る日が7日以内/過ぎている印 */}
             {planStep && <span title={`すすみぐあい: ${planStep.label}`} style={{ fontSize: 12 }}>{planStep.icon}</span>}
             {review && review.days <= 7 && <span title={`次に見る日 ${review.date}`} style={{ fontSize: 12 }}>📌</span>}

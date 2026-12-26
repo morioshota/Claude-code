@@ -16,6 +16,14 @@ await runAll([
     assert.equal(await page.locator("[data-overlay] .kzScene").count(), 0);
     assert.deepEqual(page.errors, []);
   }],
+  ["図鑑カードは、どの種族・段階・名前でも同じ大きさ", async () => {
+    for (const width of [320, 393]) {
+      const page = await openApp({ width, stocks: Array.from({ length: 44 }, (_, i) => makeStock(i, { type: types[i % 11], noteCount: [0, 1, 3, 5, 9][i % 5], evoPattern: ["hat", "wings", "halo", "scarf", "wand", "horns"][i % 6], shiny: i % 7 === 0, status: i % 9 === 0 ? "sold" : i % 8 === 0 ? "watch" : "hold", name: i % 4 ? `会社${i}` : "とても長い名前の会社ホールディングス" })) });
+      const h = await page.locator(".kzCardRoot").evaluateAll((l) => l.map((e) => Math.round(e.getBoundingClientRect().height)));
+      assert.equal(h.length, 44); assert.ok(Math.max(...h) - Math.min(...h) <= 1, `${width}: ${Math.min(...h)}〜${Math.max(...h)}`);
+      assert.deepEqual(page.errors, []); await page.close();
+    }
+  }],
   ["卒業写真ができ、タップで詳細が開く", async () => {
     const page = await openApp({ stocks: types.map((type, i) => makeStock(i, { type, status: "sold", soldAt: "2026-06-01", sellPrice: 1200, noteCount: i })) });
     await openTab(page, "アルバム");

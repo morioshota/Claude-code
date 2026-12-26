@@ -89,7 +89,8 @@ const GLINT_PATH = "M0,-2.7 L0.7,-0.7 L2.7,0 L0.7,0.7 L0,2.7 L-0.7,0.7 L-2.7,0 L
 /* live: 生きている動き(まばたき・呼吸・鮮度に合わせたしぐさ)を付ける。図鑑カードと詳細だけで使う(一覧表などは止め絵)
    しぐさは研究の鮮度(不変条件3)と同じ区切り: 0-14日=はねる / -45日=ゆれて歩く / -90日=ゆっくり / 90日超=眠る(Zzz)。
    きょう調べた子は♪を出して喜ぶ。株価は関係しない(不変条件5) */
-function Creature({ stock, size = 64, sleeping = false, shadow = true, live = false }) {
+/* box: 図鑑カード用。{cell, w, h} = 1ドットの大きさ(px)と、収める枠。どの種族もドットの粗さがそろい、枠からはみ出さない */
+function Creature({ stock, size = 64, sleeping = false, shadow = true, live = false, box = null }) {
   // かざり「まわるほし」: 生きている表示では、止め絵の玉を消した絵(noAura)に、回る玉を重ねる
   const moving = live && !sleeping;
   const { grid, w, h, sparkles } = buildPixels(stock, sleeping, { noAura: moving });
@@ -103,7 +104,7 @@ function Creature({ stock, size = 64, sleeping = false, shadow = true, live = fa
   // 進化演出の なごり(2026-11)。レア以上の演出を引いた子だけ、生きている表示(図鑑カード・詳細)で さりげなく出す
   const trace = live && !sleeping ? evoFxOf(stock) : null;
   // 幅だけで大きさを決めると、背の高い種族(長い耳・旗など)でカードが縦に伸びる。高さにも上限を設ける
-  const dispW = h / w > 1.15 ? Math.round(size * 1.15 * (w / h)) : size;
+  const dispW = box ? Math.round(w * Math.min(box.cell, box.w / w, box.h / h)) : h / w > 1.15 ? Math.round(size * 1.15 * (w / h)) : size;
   const svg = (
     <svg width={dispW} height={Math.round(dispW * (h / w))} viewBox={`0 0 ${w} ${h}`}
       shapeRendering="crispEdges" className={live ? `kzCr kzCr${tier}${happy ? " kzCrHappy" : ""}` : undefined}
