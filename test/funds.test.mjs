@@ -68,6 +68,17 @@ t("同期: 2台で足した取引はどちらも残り、消したものは消�
   const L = F.addTx(B, [{ id: "l", date: "2024-01-03", fund: "f", kind: "buy", units: 1, amount: 1 }]), R = F.removeTx(F.addTx(B, [{ id: "r", date: "2024-01-02", fund: "f", kind: "buy", units: 1, amount: 1 }]), "a");
   assert.deepEqual(mergeFunds(B, L, R).tx.map((x) => x.id), ["r", "l"]); assert.deepEqual(mergeFunds(B, L, R), mergeFunds(B, R, L));
 });
+t("CSVを保存した日に、まだ約定していない積立は、値段が決まったら1回だけ足す", () => {
+  const wk = (from, n) => flat(30000, from, n).filter(([d]) => ![0, 6].includes(new Date(d).getUTCDay())), TP = "eMAXIS Slim 国内株式(TOPIX)", ids = { [F.nfkc(SP)]: "sp", [TP]: "tp" };
+  // 実際の例: TOPIXは12/25(金)に約定、S&P500は12/28(月)に約定の予定
+  const a = F.importRows(null, F.readFundCsv([HEAD, row("2026/11/25", TP, "買付", "積立", "10,000", "30,000", "30,000"), row("2026/11/26", SP, "買付", "積立", "3,333", "30,000", "10,000"), row("2026/12/25", TP, "買付", "積立", "10,000", "30,000", "30,000")].join("\n")).rows, (x) => ids[x]).next;
+  const est = (s, end, n = 60) => { const px = { sp: wk("2026-11-02", n).filter(([d]) => d <= end), tp: wk("2026-11-02", n).filter(([d]) => d <= end) }; return F.estimateTx(s, px, end).map((e) => [e.date, e.fund, e.amount]); };
+  assert.deepEqual(est(a, "2026-12-27"), []); assert.deepEqual(est(a, "2026-12-28"), [["2026-12-28", "sp", 10000]]);
+  // 積立日(26日)がCSVの最後の日と同じでも、まだなら落とさない(4/25が日曜 → TOPIXは4/26、S&P500は4/27)
+  const b = F.importRows(null, F.readFundCsv([HEAD, row("2027/3/25", TP, "買付", "積立", "10,000", "30,000", "30,000"), row("2027/3/26", SP, "買付", "積立", "3,333", "30,000", "10,000"), row("2027/4/26", TP, "買付", "積立", "10,000", "30,000", "30,000")].join("\n")).rows, (x) => ids[x]).next;
+  assert.deepEqual(b.plans.map((p) => [p.fund, p.day]).sort(), [["sp", 26], ["tp", 25]]);
+  assert.deepEqual(est(b, "2027-04-27", 200), [["2027-04-27", "sp", 10000]]);
+});
 t("分け方と大樹", () => {
   assert.deepEqual(["eMAXIS Slim 米国株式(S&P500)", "eMAXIS Slim 全世界株式(オール・カントリー)", "eMAXIS Slim 国内株式(TOPIX)", "eMAXIS Slim 新興国株式インデックス", "eMAXIS Slim 先進国株式インデックス(除く日本)", "楽天・全米株式インデックス・ファンド"].map(F.regionOfName), ["us", "world", "jp", "em", "dev", "us"]);
   assert.equal(F.treeOf(0), null); assert.equal(F.treeOf(48).name, "大樹"); assert.equal(F.treeOf(13).next, 11);

@@ -99,6 +99,8 @@ export function importRows(state, rows, idOf) {
   return { next, added: fresh.length, dropped: cur.tx.length - kept.length, planNotes: plan.notes };
 }
 
+/* ふだんの約定日。休みの日は後ろへずれるだけなので、直近4か月の「その月のはじめの約定日」のうち、いちばん早い日 */
+const usualDay = (own, m) => Math.min(...[0, -1, -2, -3].map((k) => own.filter((t) => ym(t.date) === addMonth(m, k)).map((t) => Number(t.date.slice(8))).sort((a, b) => a - b)[0]).filter(Boolean));
 /* 直近の積立の取引から「毎月の設定」を作る・直す。金額が変わっていたら、前の設定を終了して新しい設定を足す */
 function plansFromTx(state) {
   const tsu = state.tx.filter((t) => t.src === "csv" && t.kind === "buy" && t.how === "tsumitate");
@@ -109,7 +111,7 @@ function plansFromTx(state) {
     const own = tsu.filter((t) => t.fund === fund), m = own.map((t) => ym(t.date)).sort().pop();
     if (m < addMonth(top, -1)) return; // 先月も今月も買っていない = もう積み立てていない
     const last = own.filter((t) => ym(t.date) === m);
-    found.set(fund, { amount: last.reduce((a, t) => a + t.amount, 0), day: Number(last[0].date.slice(8)), month: m });
+    found.set(fund, { amount: last.reduce((a, t) => a + t.amount, 0), day: usualDay(own, m), month: m });
   });
   const notes = [], plans = [];
   state.plans.forEach((p) => {
@@ -159,8 +161,15 @@ export function estimateTx(state, prices, today) {
     for (let m = p.from; m <= end; m = addMonth(m, 1)) {
       const lastDay = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).getUTCDate();
       const d = `${m}-${String(Math.min(p.day, lastDay)).padStart(2, "0")}`;
-      if (d <= after || d > today) continue;
-      const hit = navFrom(pts, d); if (!hit || hit[0] > today) continue; // まだ値段が決まっていない
+      if (d > today) continue;
+      let start = d;
+      if (d <= after) {
+        // CSVを保存したときに「注文ずみ・まだ約定していない」だったぶん: 積立日がCSVの最後の直前なのに、このファンドの取引がまだ無い → CSVの次の営業日に約定するとみなす
+        const gap = (Date.parse(state.csvUntil || "2000-01-01") - Date.parse(d)) / 864e5, ago = new Date(Date.parse(d) - 5 * 864e5).toISOString().slice(0, 10);
+        if (after !== state.csvUntil || gap > 6 || state.tx.some((t) => t.fund === p.fund && t.kind === "buy" && t.date >= ago)) continue;
+        start = new Date(Date.parse(after) + 864e5).toISOString().slice(0, 10);
+      }
+      const hit = navFrom(pts, start); if (!hit || hit[0] > today) continue; // まだ値段が決まっていない
       out.push({ id: `e:${p.id}:${m}`, date: hit[0], fund: p.fund, kind: "buy", units: Math.floor((p.amount / hit[1]) * 10000), amount: p.amount, how: "tsumitate", src: "est" });
     }
   });
