@@ -14,13 +14,14 @@ const url = server.resolvedUrls.local[0];
 const browser = await chromium.launch();
 let failed = 0;
 
-export async function openApp({ stocks, notes = {}, width = 393 }) {
+export async function openApp({ stocks, notes = {}, width = 393, font = true }) {
   const ctx = await browser.newContext({ viewport: { width, height: 852 }, isMobile: true, hasTouch: true, serviceWorkers: "block", locale: "ja-JP", timezoneId: "Asia/Tokyo" });
   const page = await ctx.newPage();
   page.setDefaultTimeout(8000);
   page.errors = [];
   page.on("pageerror", (e) => page.errors.push(e.message));
   page.on("dialog", (d) => d.accept());
+  if (!font) await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
   await page.route("**/api/**", (r) => {
     const u = decodeURIComponent(r.request().url());
     if (!u.includes("/api/quote")) return r.fulfill({ status: 404, json: {} });
@@ -56,7 +57,7 @@ export const overflowX = (page) => page.evaluate(() => {
 /* cases = [[題名, async 関数]]。同時に動かす */
 export async function runAll(cases) {
   await Promise.all(cases.map(async ([title, fn]) => {
-    try { await fn(); console.log("ok  ", title); } catch (e) { failed++; console.log("FAIL", title, "\n     ", String(e.message).split("\n").slice(0, 6).join("\n      ")); }
+    try { await fn(); console.log("ok  ", title); } catch (e) { failed++; console.log("FAIL", title, "\n     ", String(e.message).split("\n").slice(0, 14).join("\n      ")); }
   }));
   await browser.close();
   await new Promise((r) => server.httpServer.close(r));

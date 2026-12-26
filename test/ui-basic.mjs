@@ -41,9 +41,9 @@ await runAll([
     const s = (await stored(page))[1];
     assert.deepEqual([s.shares, s.avgPrice, s.trades.length], [200, 1500, 2]);
   }],
-  ...[320, 393].map((w) => [`桁の大きい金額でも、枠から文字がはみ出さない（幅${w}）`, async () => {
+  ...[[320, true], [320, false], [393, true], [393, false]].map(([w, font]) => [`桁の大きい金額でも、枠から文字がはみ出さない（幅${w}${font ? "" : "・フォントが読めないとき"}）`, async () => {
     const big = [makeStock(0, { name: "大きい会社", shares: 98765.43, avgPrice: 820.55, dividends: [{ id: "d", date: "2026-06-01", amount: 1234567 }] }), makeStock(1, { name: "ドルの会社", code: "VOO", shares: 1234.56, avgPrice: 2345.67 })];
-    const page = await openApp({ stocks: big, width: w });
+    const page = await openApp({ stocks: big, width: w, font });
     const check = async (where) => {
       const bad = await page.locator("[data-fit]").evaluateAll((l) => l.filter((e) => e.offsetParent && e.firstElementChild.getBoundingClientRect().width > e.getBoundingClientRect().width + 0.5).map((e) => e.textContent));
       const px = await page.locator("[data-fit] > span").evaluateAll((l) => Math.min(...l.filter((e) => e.offsetParent).map((e) => parseFloat(getComputedStyle(e).fontSize))));
