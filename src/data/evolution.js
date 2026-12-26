@@ -92,16 +92,17 @@ export const evoFxOf = (stock) => {
 /* 🎞もう一度見るときの演出。そのステージの記録(evoFxLog。2026-11-14から保存)があればそれを、
    無い進化は、その子に残っている なごり の演出で再生する(どのステージで引いたかは分からないため。無ければ通常) */
 export const replayFxOf = (stock, stageNo) => {
-  const log = (Array.isArray(stock.evoFxLog) ? stock.evoFxLog : []).find((x) => Number(x.stage) === stageNo && EVO_FX[x.kind]);
+  const log = (Array.isArray(stock.evoFxLog) ? stock.evoFxLog : []).find((x) => !x.star && Number(x.stage) === stageNo && EVO_FX[x.kind]);
   const kind = log ? log.kind : evoFxOf(stock) || "kirari";
   return { kind, tier: EVO_FX[kind].tier, logged: !!log };
 };
 
 /* 進化のときに引いた結果を銘柄に書き込む(演出の履歴・最高の階級・なごり) */
-export const applyEvoFxRoll = (stock, roll, stageNo, date) => {
+// star: デンセツの★が増えたときの抽選(2026-12末・オーナー要望)。記録には stage:5 と star:何個目か を残す
+export const applyEvoFxRoll = (stock, roll, stageNo, date, star = 0) => {
   const curTier = stock.evoFxBest;
   const better = TIER_RANK[roll.tier] > (TIER_RANK[curTier] ?? -1);
-  const out = { ...stock, evoFxBest: better ? roll.tier : curTier, evoFxLog: [...(stock.evoFxLog || []), { stage: stageNo, kind: roll.kind, date }] };
+  const out = { ...stock, evoFxBest: better ? roll.tier : curTier, evoFxLog: [...(stock.evoFxLog || []), { stage: stageNo, ...(star ? { star } : {}), kind: roll.kind, date }] };
   // なごりは「より上の階級」を引いたときだけ入れ替わる。古いデータ(種類なし)の子は、いまの なごり を先に確定させてから比べる
   const curKind = evoFxOf(stock);
   if (roll.tier !== "normal" && (better || !curKind)) out.evoFx = roll.kind;

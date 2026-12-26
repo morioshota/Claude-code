@@ -87,6 +87,9 @@ await runAll([
     await st.getByText("★1").first().waitFor(); await st.click();
     await page.getByLabel("閉じる").click();
     assert.match(await page.locator("[data-stars]").innerText(), /★1/);
+    const lg = (await stored(page))[1].evoFxLog; assert.equal(lg.length, 1); assert.deepEqual([lg[0].stage, lg[0].star], [5, 1]);
+    await openCard(page, "伝説の会社"); await page.getByTitle("カードを裏返す").click(); await page.locator('[data-star-fx="1"]').click();
+    await st.locator(`[data-evo="${lg[0].kind}"]`).waitFor();
     assert.deepEqual(page.errors, []);
   }],
 ]);

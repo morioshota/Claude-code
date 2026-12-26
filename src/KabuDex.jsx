@@ -20,7 +20,7 @@ import { Heatmap } from "./components/Heatmap.jsx";
 import { RanchView } from "./components/Ranch.jsx";
 import { StockForm } from "./components/StockForm.jsx";
 import { TriggerCheckModal, dueForCheck } from "./components/TriggerCheck.jsx";
-import { FxLayer, EvoCeremony, StarCeremony, ShinyCeremony, SpecialCeremony, burstConfetti } from "./components/fx.jsx";
+import { FxLayer, EvoCeremony, ShinyCeremony, SpecialCeremony, burstConfetti } from "./components/fx.jsx";
 import { PartyModal, BadgeModal, DataPortModal } from "./components/modals.jsx";
 import { NoteEditor } from "./components/notes.jsx";
 import { btnStyle, PressButton, FilterChip, pageStyle } from "./components/ui.jsx";
@@ -95,7 +95,6 @@ export default function KabuDex() {
   const changeSort = (k) => { setSortKey(k); try { localStorage.setItem("kabu-dex-sort", k); } catch (e) { /* 表示だけ */ } };
   const [saveState, setSaveState] = useState("");
   const [getFlash, setGetFlash] = useState(null);
-  const [starFlash, setStarFlash] = useState(null); // {stock, stars} デンセツの★が増えた
   const [evoFlash, setEvoFlash] = useState(null); // {stock, stage, tier} 進化セレモニー
   const [shinyFlash, setShinyFlash] = useState(null); // 色違い当選セレモニー(進化と重なったら後で表示)
   const [specialFlash, setSpecialFlash] = useState(null); // 特別キャラ当選セレモニー
@@ -239,7 +238,12 @@ export default function KabuDex() {
     if (before && after) {
       const s1 = stageOf(calcLevel(before)).no;
       const s2 = stageOf(calcLevel(after)).no;
-      if (s2 === s1 && starsOf(after) > starsOf(before)) setStarFlash({ stock: after, stars: starsOf(after) }); // デンセツの★が増えた
+      if (s2 === s1 && starsOf(after) > starsOf(before)) { // デンセツの★が増えた: 進化と同じ確率で演出を引く(なごりも、上の階級なら入れ替わる)
+        const star = starsOf(after), roll = rollEvoFx();
+        after = applyEvoFxRoll(after, roll, s2, today(), star);
+        next = next.map((s) => (s.id === id ? after : s));
+        setEvoFlash({ stock: after, stage: stageOf(calcLevel(after)), tier: roll.tier, kind: roll.kind, star });
+      }
       if (s2 > s1) {
         let evoPattern = after.evoPattern;
         if (!evoPattern) {
@@ -899,8 +903,7 @@ export default function KabuDex() {
       {/* 進化セレモニー(演出ガチャ) */}
       {evoFlash && <EvoCeremony evo={evoFlash} onDone={() => setEvoFlash(null)} />}
       {/* 色違いセレモニー(進化と重なった場合は進化のあとに表示) */}
-      {starFlash && !evoFlash && <StarCeremony star={starFlash} onDone={() => setStarFlash(null)} />}
-      {shinyFlash && !evoFlash && !starFlash && <ShinyCeremony stock={shinyFlash} onDone={() => setShinyFlash(null)} />}
+      {shinyFlash && !evoFlash && <ShinyCeremony stock={shinyFlash} onDone={() => setShinyFlash(null)} />}
       {specialFlash && !evoFlash && <SpecialCeremony stock={specialFlash} onDone={() => setSpecialFlash(null)} />}
 
       <div style={{ maxWidth: 860, margin: "0 auto", padding: "10px 12px calc(env(safe-area-inset-bottom, 0px) + 90px)" }}>

@@ -27,6 +27,11 @@ assert.equal(applyEvoFxRoll(old, { tier: "rare", kind: "inazuma" }, 3, "x").evoF
 const mix = { code: "1", evoFx: "niji", evoFxBest: "ultra", evoFxLog: [{ stage: 4, kind: "kirari" }] };
 assert.deepEqual([2, 3, 4].map((n) => replayFxOf(mix, n).kind), ["niji", "niji", "kirari"]); assert.equal(replayFxOf(mix, 2).tier, "ultra");
 assert.equal(replayFxOf(old, 3).kind, evoFxOf(old)); assert.equal(replayFxOf({ code: "1" }, 2).kind, "kirari");
+// デンセツの★: 同じ抽選。★の記録は ST5 の再生に混ざらず、上の階級なら なごり も入れ替わる
+const st = applyEvoFxRoll({ code: "1", evoFx: "sakura", evoFxBest: "rare", evoFxLog: [{ stage: 5, kind: "sakura" }] }, { tier: "ultra", kind: "ougon" }, 5, "x", 1);
+assert.equal(st.evoFx, "ougon"); assert.equal(st.evoFxLog[1].star, 1); assert.equal(replayFxOf(st, 5).kind, "sakura");
+assert.equal(applyEvoFxRoll(st, { tier: "normal", kind: "kirari" }, 5, "x", 2).evoFx, "ougon");
+assert.notEqual(replayFxOf({ code: "1", evoFx: "niji", evoFxBest: "ultra", evoFxLog: [{ stage: 5, star: 1, kind: "sakura" }] }, 5).kind, "sakura");
 console.log("evofx: ok");
 
 // 草カレンダーの連続日数(日付の計算が時差でずれないこと)

@@ -148,7 +148,7 @@ function CardBack({ stock, notes, t, stage, lv, fresh, onReplay }) {
     stage.no >= 2 && !stock.special ? ["しんかのかざり", (EVO_KINDS[currentEvoOf(stock)] || {}).name || "—"] : null,
     stock.rebornCount ? ["転生", `${stock.rebornCount}回${stock.rebornAt ? `（さいご ${fmt(stock.rebornAt)}）` : ""}`] : null,
     // 進化のときに引いた演出(2026-11: 「しんか演出のさいこう」が分かりにくいとオーナー指摘→履歴と なごり で出す)
-    fxLog.length ? ["しんかの演出", fxLog.map((x) => `ST${x.stage} ${(EVO_FX[x.kind] || {}).name || "?"}${EVO_FX[x.kind] && EVO_FX[x.kind].tier !== "normal" ? `（${EVO_FX_TIER_NAME[EVO_FX[x.kind].tier]}）` : ""}`).join("・")]
+    fxLog.length ? ["しんかの演出", fxLog.map((x) => `${x.star ? `★${x.star}` : `ST${x.stage}`} ${(EVO_FX[x.kind] || {}).name || "?"}${EVO_FX[x.kind] && EVO_FX[x.kind].tier !== "normal" ? `（${EVO_FX_TIER_NAME[EVO_FX[x.kind].tier]}）` : ""}`).join("・")]
       : stock.evoFxBest ? ["しんかの演出", `いちばん良かったのは ${EVO_FX_TIER_NAME[stock.evoFxBest] || stock.evoFxBest}${trace ? `（${EVO_FX[trace].name}）` : ""}`] : null,
     stock.evoFxBest ? ["演出のなごり", trace ? `${EVO_FX[trace].icon} ${EVO_FX[trace].name}: ${EVO_FX[trace].trace}` : "なし（レア以上の演出を引くと付きます）"] : null,
     stock.shiny ? ["いろちがい", stock.shinyAt ? `✨ ${fmt(stock.shinyAt)} に当選` : "✨"] : null,
@@ -184,6 +184,14 @@ function CardBack({ stock, notes, t, stage, lv, fresh, onReplay }) {
               );
             })}
           </div>
+          {/* ★が増えたときの演出も、もう一度見られる */}
+          {fxLog.some((x) => x.star && EVO_FX[x.kind]) && (
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 5, marginTop: 6 }}>
+              {fxLog.filter((x) => x.star && EVO_FX[x.kind]).map((x) => (
+                <button key={x.star} data-star-fx={x.star} title={EVO_FX[x.kind].name} onClick={() => onReplay({ stock, stage, tier: EVO_FX[x.kind].tier, kind: x.kind, star: x.star, replay: true })} style={{ appearance: "none", font: "inherit", cursor: "pointer", padding: "5px 10px", borderRadius: 999, border: "1px solid #ffd16666", background: "rgba(10,13,28,.6)", color: "#ffd166", fontSize: 11.5 }}>★{x.star} {EVO_FX[x.kind].icon}</button>
+              ))}
+            </div>
+          )}
           {stage.no >= 2 && STAGES.some((x) => x.no >= 2 && x.no <= stage.no && !replayFxOf(stock, x.no).logged) && <div style={{ fontSize: 9.5, color: "#5b6284", marginTop: 5 }}>2026年11月14日より前の進化は、どの演出だったかの記録が無いので、{trace ? "いま残っている なごり の演出" : "通常の演出"}で再生します</div>}
         </div>
       )}
