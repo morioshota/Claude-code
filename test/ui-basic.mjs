@@ -21,7 +21,7 @@ await runAll([
   }],
   ["銘柄を登録すると、読み直しても残っている", async () => {
     const page = await openApp({ stocks });
-    await page.getByRole("button", { name: "あたらしくゲット" }).click();
+    await page.getByRole("button", { name: "＋ ゲット" }).click();
     const f = page.locator("[data-overlay]");
     await f.locator("input").nth(0).fill("新しい会社"); await f.locator("input").nth(1).fill("9999");
     await page.getByRole("button", { name: "ゲットする" }).click();

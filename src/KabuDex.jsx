@@ -28,7 +28,7 @@ import { STORAGE_KEY, noteKey, TYPES, STATUSES, ACHIEVEMENTS, SEED, BACKUP_FORMA
 import { evoPoolFor, rollEvoFx, applyEvoFxRoll } from "./data/evolution.js";
 import { SPECIAL_RATE } from "./data/species.js";
 import { getSpecials, loadSpecialPack, mergeSpecialPack, clearSpecialPack, parseSpecialPack } from "./lib/specials.js";
-import { loadActivity, recordActivity, seedActivity, ACTIVITY_KEY } from "./lib/activity.js";
+import { streaks, loadActivity, recordActivity, seedActivity, ACTIVITY_KEY } from "./lib/activity.js";
 import { sfx, soundEnabled, setSoundEnabled } from "./lib/sound.js";
 import { initSync, getSyncState, onSyncState } from "./lib/sync.js";
 import { enableTilt, disableTilt, restoreTilt, tiltOn, tiltSupported, onTiltChange } from "./lib/cardfx.js";
@@ -106,6 +106,8 @@ export default function KabuDex() {
     return next;
   };
   const removeSpecialPack = async () => { await clearSpecialPack(); setSpecialsVer((v) => v + 1); };
+  const [topOpen, setTopOpen] = useState(null); // 図鑑の上: null|"notice"(お知らせ)|"heat"(あしあと)
+  const [filterOpen, setFilterOpen] = useState(false); // しぼりこみを開いているか
   const [view, setView] = useState("dex"); // 'dex'|'ranch'|'analysis'|'album'
   const [graduating, setGraduating] = useState(null); // 卒業式モーダル対象のstock
   const [activity, setActivity] = useState(null); // 草カレンダー用 {days, seeded}
@@ -594,6 +596,10 @@ export default function KabuDex() {
   const aimList = stocks.filter((s) => aimMap[s.id]).sort((a, b) => (aimMap[a.id].state === "hit" ? 0 : 1) - (aimMap[b.id].state === "hit" ? 0 : 1) || aimMap[a.id].dist - aimMap[b.id].dist);
   // 📌 次に見る日・エントリー設計の期限(7日以内・過ぎたもの)
   const dueList = dueReviews(stocks, 7);
+  const noticeN = aimList.length + dueList.length + (due.length ? 1 : 0) + (backupStale ? 1 : 0) + (staleCount ? 1 : 0);
+  const actDays = (activity && activity.days) || {};
+  const todayCount = actDays[today()] || 0;
+  const streakNow = streaks(actDays).current;
 
   return (
     <div style={pageStyle}>
@@ -867,58 +873,44 @@ export default function KabuDex() {
       {shinyFlash && !evoFlash && <ShinyCeremony stock={shinyFlash} onDone={() => setShinyFlash(null)} />}
       {specialFlash && !evoFlash && <SpecialCeremony stock={specialFlash} onDone={() => setSpecialFlash(null)} />}
 
-      <div style={{ maxWidth: 860, margin: "0 auto", padding: "20px 14px 60px" }}>
-        {/* ヘッダー */}
-        <div style={{ background: "linear-gradient(135deg, #1a1040 0%, #0e1122 60%)", border: "2px solid #3b4470", borderRadius: 18, padding: "18px 18px 14px", marginBottom: 16, position: "relative", overflow: "hidden" }}>
-          <div style={{ position: "absolute", top: 12, right: 16, display: "flex", gap: 6 }}>
-            <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#f87171", boxShadow: "0 0 8px #f87171" }} />
-            <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#ffd166", boxShadow: "0 0 8px #ffd166" }} />
-            <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#4ade80", boxShadow: "0 0 8px #4ade80" }} />
+      <div style={{ maxWidth: 860, margin: "0 auto", padding: "10px 12px calc(env(safe-area-inset-bottom, 0px) + 90px)" }}>
+        {/* ヘッダー(2026-12: 図鑑のカードがすぐ見えるよう、題名と研究の数字だけの2行にした。
+            資産・お知らせ・あしあとは下の小さな枠で、押すと開く) */}
+        <div style={{ background: "linear-gradient(135deg, #1a1040 0%, #0e1122 70%)", border: "1.5px solid #3b4470", borderRadius: 16, padding: "10px 12px", marginBottom: 8 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <span style={{ flex: 1, minWidth: 0, fontFamily: "'DotGothic16', monospace", fontSize: 18, color: "#f2f4ff", letterSpacing: 1, whiteSpace: "nowrap" }}>
+              📕 銘柄図鑑 <span style={{ color: "#ffd166", fontSize: 14 }}>KABU DEX</span>
+            </span>
+          <PressButton
+            color="#c084fc" active={tilt} title={tilt ? "端末の傾きでカードが動きます" : "端末を傾けるとカードが動くようにする"}
+            onClick={async () => { if (!tiltSupported()) return; if (tilt) disableTilt(); else { const ok = await enableTilt(); if (!ok) setTilt(false); } }}
+            style={{ width: 36, height: 30, padding: 0, flexShrink: 0, fontSize: 13, opacity: tiltSupported() ? 1 : 0.35 }}>
+            📱
+          </PressButton>
+          <PressButton
+            color="#60a5fa" active={soundOn} title={soundOn ? "効果音オン" : "効果音オフ"}
+            onClick={() => { const next = !soundOn; setSoundOn(next); setSoundEnabled(next); if (next) sfx("sparkle"); window.dispatchEvent(new Event("kz-sound")); }}
+            style={{ width: 36, height: 30, padding: 0, flexShrink: 0, fontSize: 13 }}>
+            {soundOn ? "🔊" : "🔇"}
+          </PressButton>
           </div>
-          <div style={{ fontFamily: "'DotGothic16', monospace", fontSize: 24, color: "#f2f4ff", letterSpacing: 3 }}>
-            📕 銘柄図鑑 <span style={{ color: "#ffd166" }}>KABU DEX</span>
-          </div>
-          <div style={{ fontSize: 12, color: "#8b93b8", marginTop: 2 }}>集めて、調べて、育てる。生態調査記録つき図鑑</div>
-          {/* 称号(実績バッジの数で上がる遊びの指標)。タップで実績へ */}
-          <button onClick={() => setPanel("badges")} style={{ all: "unset", cursor: "pointer", display: "inline-block", marginTop: 8, fontFamily: "'DotGothic16', monospace", fontSize: 11.5, color: "#ffd166", border: "1px solid #ffd16655", borderRadius: 999, padding: "2px 10px", background: "#ffd1660f" }}>
-            🎖 {titleOf(unlockedCount).name}
-          </button>
-          <div style={{ display: "flex", gap: 14, flexWrap: "wrap", marginTop: 12 }}>
-            {[
-              ["トレーナーLv", trainerLv, "#ffd166"],
-              ["登録", `${stocks.length}銘柄`, "#f2f4ff"],
-              ["ホカク済み", `${holdCount}`, "#4ade80"],
-              ["ウォッチ中", `${watchCount}`, "#60a5fa"],
-              ["発見タイプ", `${typesSeen}/${Object.keys(TYPES).length}`, "#c084fc"],
-            ].map(([k, v, c]) => (
-              <div key={k} style={{ fontFamily: "'DotGothic16', monospace", fontSize: 12 }}>
-                <span style={{ color: "#5b6284" }}>{k} </span>
-                <span style={{ color: c, fontSize: 15 }}>{v}</span>
-              </div>
-            ))}
-            {/* 🔍 種族図鑑(出会った種族/全60)。タップで一覧へ */}
-            <button onClick={() => setPanel("species")} style={{ all: "unset", cursor: "pointer", fontFamily: "'DotGothic16', monospace", fontSize: 12 }}>
-              <span style={{ color: "#5b6284" }}>🔍 種族 </span>
-              <span style={{ color: "#5eead4", fontSize: 15 }}>{discoveredSpecies(stocks).size}/{SPECIES_TOTAL}</span>
-              <span style={{ color: "#5b6284" }}> ›</span>
-            </button>
-            {saveState && <span style={{ fontSize: 11, color: "#8b93b8", alignSelf: "center" }}>{saveState}</span>}
-          </div>
-          <PortfolioSummary stocks={stocks} quotes={quotes} onOpen={() => { setView("analysis"); window.scrollTo({ top: 0, behavior: "smooth" }); }} onOpenToday={() => setView("today")} />
-          {staleCount > 0 && (
-            <div style={{ marginTop: 10, fontSize: 11.5, color: "#fca5a5" }}>
-              🥀 90日以上調査していない銘柄が{staleCount}件あります（記録が風化中）
-            </div>
-          )}
-          <div style={{ marginTop: 8, fontSize: 10.5, color: backupStale ? "#fca5a5" : "#5b6284" }}>
-            💾 最終バックアップ: {lastBackup ? `${backupDays === 0 ? "今日" : `${backupDays}日前`}（${lastBackup}）` : "まだ書き出していません"}
+          <div style={{ display: "flex", alignItems: "center", gap: "4px 10px", flexWrap: "wrap", marginTop: 7, fontFamily: "'DotGothic16', monospace", fontSize: 12 }}>
+            {/* 称号(実績バッジの数で上がる遊びの指標)。タップで実績へ */}
+            <button onClick={() => setPanel("badges")} style={{ all: "unset", cursor: "pointer", fontSize: 11, color: "#ffd166", border: "1px solid #ffd16655", borderRadius: 999, padding: "1px 9px", background: "#ffd1660f" }}>🎖 {titleOf(unlockedCount).name}</button>
+            <span style={{ color: "#ffd166" }} title="トレーナーLv"><span style={{ color: "#5b6284" }}>トレーナー</span>Lv{trainerLv}</span>
+            <span title="ホカク済み" style={{ color: "#4ade80" }}>⭐{holdCount}</span>
+            <span title="ウォッチ中" style={{ color: "#60a5fa" }}>👀{watchCount}</span>
+            {/* 🔍 種族図鑑。タップで一覧へ */}
+            <button onClick={() => setPanel("species")} style={{ all: "unset", cursor: "pointer", color: "#5eead4" }}>🔍{discoveredSpecies(stocks).size}/{SPECIES_TOTAL}<span style={{ color: "#5b6284" }}> ›</span></button>
             {syncSt.on && (
-              <span onClick={() => setPanel("data")} style={{ cursor: "pointer", marginLeft: 10, color: syncSt.phase === "error" || syncSt.phase === "login" ? "#fca5a5" : "#7dd3fc" }}>
-                {syncSt.phase === "syncing" ? "☁️ 同期中…" : syncSt.phase === "login" ? "☁️ 要ログイン" : syncSt.phase === "error" ? "☁️ 同期エラー" : "☁️ 同期済み"}
+              <span onClick={() => setPanel("data")} style={{ cursor: "pointer", fontSize: 11, color: syncSt.phase === "error" || syncSt.phase === "login" ? "#fca5a5" : "#7dd3fc" }}>
+                {syncSt.phase === "syncing" ? "☁️…" : syncSt.phase === "login" ? "☁️要ログイン" : syncSt.phase === "error" ? "☁️エラー" : "☁️✓"}
               </span>
             )}
+            {saveState && <span style={{ fontSize: 11, color: "#8b93b8" }}>{saveState}</span>}
           </div>
         </div>
+        {view === "dex" && <PortfolioSummary stocks={stocks} quotes={quotes} onOpen={() => { setView("analysis"); window.scrollTo({ top: 0 }); }} onOpenToday={() => { setView("today"); window.scrollTo({ top: 0 }); }} />}
 
         {/* にげるライン超過の警告(常時表示。自分で決めたラインへの到達を知らせる) */}
         {overList.length > 0 && (
@@ -944,7 +936,7 @@ export default function KabuDex() {
             </span>
           </div>
         )}
-        {overList.length === 0 && nearList.length > 0 && (
+        {nearList.length > 0 && overList.length === 0 && (
           <div style={{ display: "flex", alignItems: "center", gap: 10, background: "#2e230e", border: "1.5px solid #fbbf2466", borderRadius: 12, padding: "10px 14px", marginBottom: 12 }}>
             <span style={{ fontSize: 20 }}>⚠️</span>
             <span style={{ flex: 1, fontSize: 12.5, color: "#fcd34d", lineHeight: 1.6 }}>
@@ -953,6 +945,20 @@ export default function KabuDex() {
           </div>
         )}
 
+        {/* お知らせ と あしあと: ふだんは1行。押すと下に開く。🚨にげるラインの超過だけは、上にいつも出す */}
+        {view === "dex" && (
+          <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 8, marginBottom: 8 }}>
+            {[["notice", noticeN ? `🔔 お知らせ ${noticeN}件` : "🔔 お知らせなし", noticeN ? "#fcd34d" : "#6b7394"],
+              ["heat", `🌱 今日の研究 ${todayCount}回${streakNow > 1 ? `・🔥${streakNow}日` : ""}`, todayCount ? "#4ade80" : "#8b93b8"]].map(([k, label, c]) => (
+              <button key={k} aria-expanded={topOpen === k} onClick={() => setTopOpen(topOpen === k ? null : k)} style={{ all: "unset", cursor: "pointer", boxSizing: "border-box", display: "flex", justifyContent: "space-between", gap: 4, border: `1.5px solid ${topOpen === k ? c : "#252b48"}`, background: "#0e1122", borderRadius: 11, padding: "8px 11px", fontSize: 11.5, color: c, fontWeight: 700, whiteSpace: "nowrap" }}>
+                <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{label}</span><span style={{ color: "#5b6284" }}>{topOpen === k ? "▲" : "▼"}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        {view === "dex" && topOpen === "heat" && activity && <Heatmap activity={activity} />}
+        {view === "dex" && topOpen === "notice" && (<>
+          {staleCount > 0 && <div style={{ background: "#0e1122", border: "1.5px solid #252b48", borderRadius: 12, padding: "9px 14px", marginBottom: 12, fontSize: 12, color: "#fca5a5" }}>🥀 90日以上調査していない銘柄が{staleCount}件あります（記録が風化中）</div>}
         {/* 👀 ねらいめライン: ウォッチ中の銘柄が、自分で決めた指値に近づいた(5%以内)/届いた。事実のみ・推奨しない */}
         {aimList.length > 0 && (
           <div style={{ background: "#0d2522", border: `1.5px solid ${AIM_COLOR}66`, borderRadius: 12, padding: "10px 14px", marginBottom: 12 }}>
@@ -991,7 +997,7 @@ export default function KabuDex() {
         )}
 
         {/* バックアップ催促(データ消失対策。記録があり14日以上未バックアップ/未実施のとき・1日1回) */}
-        {backupStale && !backupNagDismissed && (
+        {backupStale && (
           <div style={{ display: "flex", alignItems: "center", gap: 10, background: "#2a1414", border: "1.5px solid #f8717166", borderRadius: 12, padding: "10px 14px", marginBottom: 12 }}>
             <span style={{ fontSize: 20 }}>💾</span>
             <span style={{ flex: 1, fontSize: 12.5, color: "#fca5a5", lineHeight: 1.6 }}>
@@ -1006,11 +1012,8 @@ export default function KabuDex() {
           </div>
         )}
 
-        {/* 研究活動の草カレンダー */}
-        {activity && <Heatmap activity={activity} />}
-
         {/* トリガー点検の案内(30日経過銘柄があるとき、1日1回) */}
-        {due.length > 0 && !checkNagDismissed && (
+        {due.length > 0 && (
           <div style={{ display: "flex", alignItems: "center", gap: 10, background: "#2e230e", border: "1.5px solid #fbbf2466", borderRadius: 12, padding: "10px 14px", marginBottom: 12 }}>
             <span style={{ fontSize: 20 }}>🔔</span>
             <span style={{ flex: 1, fontSize: 12.5, color: "#fcd34d", lineHeight: 1.5 }}>
@@ -1023,30 +1026,7 @@ export default function KabuDex() {
             }} style={{ all: "unset", cursor: "pointer", color: "#8b93b8", fontSize: 16, padding: 4 }}>✕</button>
           </div>
         )}
-
-        {/* ビュー切り替え(均等グリッド。スマホで高さが凸凹しないよう1行1段に固定) */}
-        {/* タブが5つになったので、📱🔊は右端の1列に上下2段で置く(タブの幅を確保するため) */}
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr) 38px", gridTemplateRows: "auto auto", gap: 6, marginBottom: 10 }}>
-          {[["dex", "📕", "図鑑"], ["today", "📅", "今日"], ["ranch", "🏞", "牧場"], ["analysis", "📊", "分析"], ["album", "🎓", "アルバム"]].map(([k, icon, label]) => (
-            <PressButton key={k} color="#ffd166" active={view === k} onClick={() => { if (view !== k) sfx("tab"); setView(k); }}
-              style={{ gridRow: "1 / 3", flexDirection: "column", gap: 1, padding: "7px 0", fontFamily: "'DotGothic16', monospace", fontSize: 11, letterSpacing: 0, whiteSpace: "nowrap" }}>
-              <span style={{ fontSize: 15, lineHeight: 1 }}>{icon}</span>
-              <span>{label}</span>
-            </PressButton>
-          ))}
-          <PressButton
-            color="#c084fc" active={tilt} title={tilt ? "端末の傾きでカードが動きます" : "端末を傾けるとカードが動くようにする"}
-            onClick={async () => { if (!tiltSupported()) return; if (tilt) disableTilt(); else { const ok = await enableTilt(); if (!ok) setTilt(false); } }}
-            style={{ padding: "2px 0", fontSize: 13, opacity: tiltSupported() ? 1 : 0.35 }}>
-            📱
-          </PressButton>
-          <PressButton
-            color="#60a5fa" active={soundOn} title={soundOn ? "効果音オン" : "効果音オフ"}
-            onClick={() => { const next = !soundOn; setSoundOn(next); setSoundEnabled(next); if (next) sfx("sparkle"); window.dispatchEvent(new Event("kz-sound")); }}
-            style={{ padding: "2px 0", fontSize: 13 }}>
-            {soundOn ? "🔊" : "🔇"}
-          </PressButton>
-        </div>
+        </>)}
 
         {view === "ranch" && <RanchView stocks={stocks} activity={activity} quotes={quotes} onSelect={openDetail} />}
         {view === "today" && <DailyView stocks={stocks} onSelect={openDetail} onQuotes={(m) => setQuotes((q) => ({ ...q, ...m }))} />}
@@ -1054,30 +1034,23 @@ export default function KabuDex() {
         {view === "album" && <AlbumView stocks={stocks} onSelect={(id) => openDetail(ownerIdOf(id))} onSaveLesson={saveLesson} onSaveTrade={saveTrade} />}
 
         {view === "dex" && (<>
-        {/* 操作列。副ボタンは4つなので2列×2行にすると必ず埋まる
-            (自動折り返しにすると3+1で最後の1つだけ半端に残り、凸凹して見えた) */}
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 7, marginBottom: 8 }}>
-          <PressButton color="#ffd166" filled onClick={() => { setSelectedId(null); setFormMode("add"); }}
-            style={{ gridColumn: "1 / -1", fontSize: 13.5, padding: "11px 12px" }}>
-            ＋ あたらしくゲット
-          </PressButton>
-          <PressButton color="#60a5fa" onClick={() => setPanel("party")}>📊 パーティ分析</PressButton>
-          <PressButton color="#ffd166" onClick={() => setPanel("badges")}>🎖 実績 {unlockedCount}/{ACHIEVEMENTS.length}</PressButton>
-          <PressButton color="#fbbf24" onClick={() => setPanel("check")}>
-            🔔 点検{due.length > 0 && <span style={{ background: "#f87171", color: "#fff", borderRadius: 999, fontSize: 10, padding: "1px 6px", marginLeft: 2 }}>{due.length}</span>}
-          </PressButton>
-          <PressButton color="#4ade80" onClick={() => setPanel("data")}>💾 バックアップ</PressButton>
-        </div>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 8, marginBottom: 12 }}>
+        {/* 操作列: さがす・登録は1段、そのほかは4つ並びの小さなボタン */}
+        <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto auto", gap: 7, marginBottom: 8 }}>
         <input
           value={search} onChange={(e) => setSearch(e.target.value)}
           placeholder="🔍 名前・コードで検索"
           style={{ width: "100%", boxSizing: "border-box", background: "#12152a", border: "1px solid #2a3050", borderRadius: 11, color: "#eef1ff", padding: "10px 12px", fontSize: 13, outline: "none", boxShadow: "inset 0 2px 6px rgba(0,0,0,.45)" }}
         />
         {/* 📚 メモ本文などを全銘柄から探す(lib/find.js)。左の欄に打った言葉があれば、それで探し始める */}
-        <PressButton color="#4ade80" onClick={() => { findMemo.current = { q: search.trim() }; setFinding(true); }} style={{ padding: "8px 12px", fontSize: 12, whiteSpace: "nowrap" }}>📚 記録をさがす</PressButton>
+        <PressButton title="記録をさがす" color="#4ade80" onClick={() => { findMemo.current = { q: search.trim() }; setFinding(true); }} style={{ padding: "0 10px", fontSize: 12 }}>📚 記録</PressButton>
+        <PressButton color="#ffd166" filled onClick={() => { setSelectedId(null); setFormMode("add"); }} style={{ padding: "0 14px", fontSize: 13, fontWeight: 800 }}>＋ ゲット</PressButton>
         </div>
-
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0,1fr))", gap: 6, marginBottom: 10 }}>
+          {[["#60a5fa", "party", "📊 パーティ"], ["#ffd166", "badges", `🎖 ${unlockedCount}/${ACHIEVEMENTS.length}`], ["#fbbf24", "check", `🔔 点検${due.length ? ` ${due.length}` : ""}`], ["#4ade80", "data", "💾 保存"]].map(([c, k, l]) => (
+            <PressButton key={k} color={c} onClick={() => setPanel(k)} style={{ padding: "6px 2px", fontSize: 11.5 }}>{l}</PressButton>
+          ))}
+        </div>
+        {filterOpen && (<>
         {/* フィルタ */}
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 6 }}>
           <FilterChip active={filterStatus === "all"} onClick={() => setFilterStatus("all")} color="#8b93b8">すべて</FilterChip>
@@ -1091,10 +1064,13 @@ export default function KabuDex() {
             <FilterChip key={k} active={filterType === k} onClick={() => setFilterType(filterType === k ? "all" : k)} color={t.color}>{t.icon} {t.label}</FilterChip>
           ))}
         </div>
+        </>)}
 
         {/* 並び替え */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 12 }}>
-          <span style={{ fontSize: 11, color: "#5b6284" }}>{filtered.length}匹</span>
+          <button onClick={() => setFilterOpen(!filterOpen)} aria-expanded={filterOpen} style={{ all: "unset", cursor: "pointer", fontSize: 11.5, color: filterType !== "all" || filterStatus !== "all" ? "#ffd166" : "#8b93b8" }}>
+            {filterOpen ? "▲" : "▼"} しぼりこみ{filterStatus !== "all" ? `・${STATUSES[filterStatus].label}` : ""}{filterType !== "all" ? `・${TYPES[filterType].label}` : ""} <span style={{ color: "#5b6284" }}>{filtered.length}匹</span>
+          </button>
           <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11.5, color: "#8b93b8" }}>
             ↕ 並び
             <select value={sortKey} onChange={(e) => changeSort(e.target.value)}
@@ -1124,6 +1100,18 @@ export default function KabuDex() {
           Lv・CP・レアリティ・鮮度は研究の蓄積を表す遊びの指標で、売買推奨ではありません。AI下書きの数値は必ず検証してください。
         </div>
       </div>
+
+      {/* 下に固定したタブ。詳細などのモーダル(z 50〜)より下に置く */}
+      <nav style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 30, background: "rgba(10,13,28,.97)", borderTop: "1px solid #2a3050", padding: "6px 10px calc(env(safe-area-inset-bottom, 0px) + 6px)" }}>
+        <div style={{ maxWidth: 560, margin: "0 auto", display: "grid", gridTemplateColumns: "repeat(5, minmax(0,1fr))", gap: 6 }}>
+          {[["dex", "📕", "図鑑"], ["today", "📅", "今日"], ["ranch", "🏞", "牧場"], ["analysis", "📊", "分析"], ["album", "🎓", "アルバム"]].map(([k, icon, label]) => (
+            <button key={k} className="kzBtn" aria-current={view === k ? "page" : undefined} onClick={() => { if (view !== k) sfx("tab"); setView(k); window.scrollTo({ top: 0 }); }}
+              style={{ flexDirection: "column", gap: 2, padding: "5px 0 4px", borderRadius: 11, boxShadow: "none", fontFamily: "'DotGothic16', monospace", fontSize: 10.5, color: view === k ? "#ffd166" : "#8b93b8", background: view === k ? "#ffd1661f" : "transparent" }}>
+              <span style={{ fontSize: 19, lineHeight: 1, filter: view === k ? "none" : "grayscale(.7)", opacity: view === k ? 1 : .75 }}>{icon}</span><span>{label}</span>
+            </button>
+          ))}
+        </div>
+      </nav>
 
       {/* モーダル群 */}
       {selected && formMode !== "edit" && panel !== "noteEditor" && panel !== "ai" && (

@@ -45,27 +45,18 @@ function QuoteRow({ stock }) {
   const d = (quote?.date || "").slice(5).replace("-", "/");
   const t = (quote?.time || "").slice(0, 5);
   const cur = quote?.currency || "JPY";
+  const tile = { background: "rgba(10,13,28,.55)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 11, padding: "7px 4px 6px", textAlign: "center", minWidth: 0 };
+  const cap = { fontSize: 10, color: "#aab2d5" }, val = { fontSize: 15, fontWeight: 800, color: "#f2f4ff", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" };
+  const small = { fontSize: 10.5, color: "#aab2d5", fontVariantNumeric: "tabular-nums" };
   return (
-    <div style={{ fontSize: 11.5, color: "#8b93b8", marginTop: 3, lineHeight: 1.7 }}>
-      {quote && (
-        <div>
-          参考株価 <span style={{ color: "#dfe4ff", fontWeight: 700 }}>{fmtMoney(quote.close, cur)}</span>
-          <span style={{ fontSize: 10, color: "#5b6284" }}>（{d} {t}・{quote.source}・売買判断には使用しないでください）</span>
-        </div>
-      )}
-      {holding && (
-        <div>
-          保有 <span style={{ color: "#dfe4ff" }}>{holding.shares.toLocaleString()}株</span>
-          ・平均 <span style={{ color: "#dfe4ff" }}>{fmtMoney(holding.avg, cur)}</span>
-        </div>
-      )}
-      {pnl && (
-        <div>
-          時価 <span style={{ color: "#dfe4ff", fontWeight: 700 }}>{fmtMoney(pnl.value, pnl.currency)}</span>
-          ・含み損益 <span style={{ color: "#dfe4ff", fontWeight: 700 }}>{fmtMoney(pnl.pnl, pnl.currency, true)}（{fmtPct(pnl.pct)}）</span>
-          {mood && <span style={{ fontSize: 10.5 }}>　ようす: {mood.icon}{mood.label}</span>}
-        </div>
-      )}
+    <div style={{ marginTop: 12 }}>
+      <div style={{ display: "grid", gridTemplateColumns: `repeat(${pnl ? 3 : 1}, minmax(0,1fr))`, gap: 7 }}>
+        {quote && <div style={tile}><div style={cap}>参考株価</div><div style={val}>{fmtMoney(quote.close, cur)}</div><div style={small}>{holding ? `平均 ${fmtMoney(holding.avg, cur)}` : `${d} ${t}`}</div></div>}
+        {pnl && <div style={tile}><div style={cap}>時価</div><div style={val}>{fmtMoney(pnl.value, pnl.currency)}</div><div style={small}>{holding.shares.toLocaleString()}株</div></div>}
+        {pnl && <div style={tile}><div style={cap}>含み損益</div><div style={val}>{fmtMoney(pnl.pnl, pnl.currency, true)}</div><div style={small}>{fmtPct(pnl.pct)}{mood && ` ${mood.icon}${mood.label}`}</div></div>}
+      </div>
+      {holding && !pnl && <div style={{ ...small, marginTop: 4, textAlign: "center" }}>保有 {holding.shares.toLocaleString()}株・平均 {fmtMoney(holding.avg, cur)}</div>}
+      {quote && <div style={{ fontSize: 9.5, color: "#6b7394", marginTop: 4, textAlign: "center" }}>{d} {t}・{quote.source}・売買判断には使用しないでください</div>}
       <StopLossRow stock={stock} quote={quote} />
     </div>
   );
@@ -270,35 +261,41 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
         boxShadow: rank >= 4 || stage.no >= 3 ? r.glow : "0 8px 40px rgba(0,0,0,.6)",
       }}>
         {/* ヘッダー */}
-        <div style={{ background: `linear-gradient(135deg, ${t.dark}, #0e1122 80%)`, padding: "64px 18px 14px", position: "relative" }}>
+        <div style={{ background: `radial-gradient(90% 60% at 50% 26%, ${t.color}40 0%, transparent 70%), linear-gradient(180deg, ${t.dark}, #0e1122 92%)`, padding: `${back ? 64 : 18}px 16px 14px`, position: "relative" }}>
           {/* デンセツはカードと同じ特別演出をヘッダーにも敷く(図鑑と詳細で見た目が揃うように) */}
           {rank >= 5 && (
             <div className={`kzUr kzUr-${urFxOf(stock)}`}
               style={{ position: "absolute", inset: 0, pointerEvents: "none", opacity: 0.5 }} />
           )}
           {back && <CardBack stock={stock} notes={notes} t={t} stage={stage} lv={lv} fresh={fresh} />}
-          <div key={back ? "b" : "f"} className="kzFlipIn" style={{ display: back ? "none" : "flex", gap: 14, alignItems: "center", position: "relative", zIndex: 1 }}>
-            <div style={{
-              filter: `drop-shadow(0 0 ${8 + stage.no * 4}px ${t.color}99)`,
-              animation: flash ? "kzBounce .6s ease" : stage.no >= 4 ? "kzAura 2.4s ease-in-out infinite" : "none",
-            }}>
-              <Creature live={stock.status !== "sold"} stock={stock} size={56 + stage.no * 6} sleeping={!!(fresh && fresh.days !== null && fresh.days > 90)} />
+          <div key={back ? "b" : "f"} className="kzFlipIn" style={{ display: back ? "none" : "block", position: "relative", zIndex: 1 }}>
+            {/* 主役のキャラを大きく(2026-12)。数字はその下にまとめる */}
+            <div style={{ position: "absolute", top: 0, left: 0, fontFamily: "'DotGothic16', monospace", lineHeight: 1.5 }}>
+              <div style={{ fontSize: 12, color: "#aab2d5" }}>No.{String(stock.no).padStart(3, "0")}</div>
+              <RarityBadge rarity={rank} size={22} />
+              <div style={{ fontSize: 10, color: "#8b93b8" }}>{r.name}</div>
             </div>
-            <div style={{ flex: 1 }}>
-              <div style={{ fontFamily: "'DotGothic16', monospace", fontSize: 11, color: "#6b7394" }}>
-                No.{String(stock.no).padStart(3, "0")}　<RarityBadge rarity={rank} size={12} />（{r.name}）
+            <div style={{ display: "flex", justifyContent: "center", alignItems: "flex-end", height: 196, paddingTop: 40, boxSizing: "border-box", position: "relative" }}>
+              <div style={{ position: "absolute", left: "50%", bottom: -8, width: 230, height: 46, transform: "translateX(-50%)", borderRadius: "50%", background: `radial-gradient(ellipse, ${t.color}55 0%, ${t.color}18 45%, transparent 70%)` }} />
+              <div style={{
+                filter: `drop-shadow(0 0 ${8 + stage.no * 4}px ${t.color}99)`, position: "relative",
+                animation: flash ? "kzBounce .6s ease" : stage.no >= 4 ? "kzAura 2.4s ease-in-out infinite" : "none",
+              }}>
+                <Creature live={stock.status !== "sold"} stock={stock} size={118 + stage.no * 4} sleeping={!!(fresh && fresh.days !== null && fresh.days > 90)} />
               </div>
-              <div style={{ fontSize: 20, fontWeight: 800, color: "#f2f4ff" }}>{stock.name}</div>
-              <div style={{ fontSize: 12, color: "#8b93b8" }}>{stock.code}・{stock.market || "市場未設定"}</div>
-              <QuoteRow stock={stock} />
-              <div style={{ marginTop: 6, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            </div>
+            <div style={{ textAlign: "center", marginTop: 14 }}>
+              <div style={{ fontSize: 22, fontWeight: 800, color: "#f2f4ff", lineHeight: 1.3, overflowWrap: "anywhere" }}>{stock.name}</div>
+              <div style={{ fontSize: 12, color: "#aab2d5" }}>{stock.code}・{stock.market || "市場未設定"}</div>
+              <div style={{ marginTop: 7, display: "flex", gap: 8, alignItems: "center", justifyContent: "center", flexWrap: "wrap" }}>
                 <TypeChip typeKey={stock.type} small />
                 <StatusBadge status={stock.status} />
-                <span style={{ fontFamily: "'DotGothic16', monospace", fontSize: 10.5, color: stage.no >= 4 ? "#ffd166" : t.color }}>
-                  {stage.no >= 4 ? "👑 " : ""}STAGE {stage.no}「{stage.name}」
+                <span style={{ fontFamily: "'DotGothic16', monospace", fontSize: 11, color: stage.no >= 4 ? "#ffd166" : t.color }}>
+                  {stage.no >= 4 ? "👑 " : ""}Lv.{lv} ST{stage.no}「{stage.name}」
                 </span>
               </div>
             </div>
+            <QuoteRow stock={stock} />
           </div>
           {flash && (
             <div style={{ position: "absolute", top: 8, left: "50%", transform: "translateX(-50%)", fontFamily: "'DotGothic16', monospace", color: "#ffd166", fontSize: 14, textShadow: "0 0 10px rgba(255,209,102,.8)", animation: "kzRise 1.2s ease forwards" }}>

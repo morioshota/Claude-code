@@ -15,7 +15,7 @@ const notes = { t0: [
 
 const start = async (width) => {
   const page = await openApp({ stocks, notes, width });
-  await page.getByRole("button", { name: "記録をさがす" }).click();
+  await page.getByRole("button", { name: "📚 記録" }).click();
   await page.getByLabel("さがす言葉").fill("受注残");
   await page.locator("[data-find-stock]").first().waitFor();
   return page;
