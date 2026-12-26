@@ -1035,6 +1035,8 @@ export default function KabuDex() {
 
         {view === "ranch" && <RanchView stocks={stocks} activity={activity} quotes={quotes} onSelect={openDetail} />}
         {view === "today" && <DailyView stocks={stocks} onSelect={openDetail} onQuotes={(m) => setQuotes((q) => ({ ...q, ...m }))} />}
+        {/* 分析タブにも、図鑑と同じ折りたたみの保有資産を出す(オーナー要望)。ここでは数字を押すと開くだけ */}
+        {view === "analysis" && <PortfolioSummary stocks={stocks} quotes={quotes} onOpenToday={() => { setView("today"); window.scrollTo({ top: 0 }); }} />}
         {view === "analysis" && <AnalysisView stocks={stocks} onSelect={(id) => openDetail(ownerIdOf(id))} />}
         {view === "album" && <AlbumView stocks={stocks} onSelect={(id) => openDetail(ownerIdOf(id))} onSaveLesson={saveLesson} onSaveTrade={saveTrade} />}
 

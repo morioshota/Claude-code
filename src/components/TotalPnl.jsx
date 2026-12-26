@@ -8,6 +8,7 @@ import { dividendsByYear } from "../lib/dividends.js";
 import { today } from "../lib/util.js";
 import { useUsdJpy, sumJpy } from "../lib/fx.js";
 import { fmtMoney, fmtPct } from "../lib/holdings.js";
+import { FoldRows } from "./PortfolioSummary.jsx";
 import { SectionFx, PAGE_FX_RANK } from "./SectionFx.jsx";
 
 const mono = "'DotGothic16', ui-monospace, monospace";
@@ -17,6 +18,7 @@ const fmtSince = (d) => { const [y, m, dd] = String(d).split("-"); return `${y}/
 const fmtSpan = (days) => { const m = Math.round(days / 30.44); return m >= 12 ? `${Math.floor(m / 12)}年${m % 12 ? `${m % 12}か月` : ""}` : m >= 1 ? `${m}か月` : `${days}日`; };
 
 export function TotalPnl({ stocks, quotes, loading }) {
+  const [open, setOpen] = useState(() => { try { return localStorage.getItem("kabu-total-open") === "1"; } catch (e) { return false; } });
   const [divOpen, setDivOpen] = useState(false);
   const years = dividendsByYear(stocks);
   const { list, missingQuote, missingSale, noDate } = totalsOf(stocks, quotes || {}, today());
@@ -28,11 +30,25 @@ export function TotalPnl({ stocks, quotes, loading }) {
     return { pnl, unreal: sumJpy(pick("unreal"), fx.rate), realized: sumJpy(pick("realized"), fx.rate), dividend: sumJpy(pick("dividend"), fx.rate), avgCost, pct: avgCost > 0 ? (pnl / avgCost) * 100 : null };
   })() : null;
   if (!list.length) return null;
+  // ふだんは図鑑の上の保有資産と同じ形に折りたたむ(2026-12・オーナー要望)。開き方は端末ごとに覚える
+  const fold = (v) => { setOpen(v); try { localStorage.setItem("kabu-total-open", v ? "1" : "0"); } catch (e) { /* 覚えられなくてもよい */ } };
+  if (!open) return (
+    <FoldRows onOpen={() => fold(true)} label="通算損益をくわしく" heads={["💰 通算損益", "含み損益", "確定した損益＋配当"]}
+      rows={list.map((t) => ({ key: t.currency, cells: [
+        { main: fmtMoney(t.pnl, t.currency, true), sub: t.pct !== null ? `平均取得額比 ${fmtPct(t.pct)}` : "" },
+        { main: fmtMoney(t.unreal, t.currency, true), color: t.unreal >= 0 ? PLUS : MINUS },
+        { main: fmtMoney(t.realized + t.dividend, t.currency, true), color: t.realized + t.dividend >= 0 ? PLUS : MINUS },
+      ] }))}
+      note={[loading && "株価を取得中…", !loading && missingQuote.length > 0 && `株価未取得 ${missingQuote.length}銘柄`, missingSale.length > 0 && `売却単価などが未入力の卒業生 ${missingSale.length}件`].filter(Boolean).join("・")} />
+  );
   const sign = (v) => (v >= 0 ? PLUS : MINUS);
   return (
     <SectionFx rank={PAGE_FX_RANK} color="#ffd166" className="kzGlassPanel" style={{ borderRadius: 14, padding: "12px 14px", marginBottom: 12 }}>
-      <div style={{ fontSize: 12, color: "#c7cdec", fontWeight: 700, marginBottom: 6 }}>
-        💰 通算損益<span style={{ fontWeight: 400, fontSize: 10.5, color: "#6b7394" }}>　始めてからの合計（含み損益＋確定した損益＋配当）</span>
+      <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 6 }}>
+        <span style={{ flex: 1, minWidth: 0, fontSize: 12, color: "#c7cdec", fontWeight: 700 }}>
+          💰 通算損益<span style={{ fontWeight: 400, fontSize: 10.5, color: "#6b7394" }}>　始めてからの合計（含み損益＋確定した損益＋配当）</span>
+        </span>
+        <button onClick={() => fold(false)} style={{ all: "unset", cursor: "pointer", color: "#ffd166", fontSize: 11, whiteSpace: "nowrap", padding: "4px 2px" }}>▲ たたむ</button>
       </div>
       <div style={{ display: "grid", gap: 12 }}>
         {list.map((t) => (

@@ -345,6 +345,19 @@ function FilterChip({ active, onClick, color, children }) {
   );
 }
 
+/* 枠の幅に収まるよう、長い数字だけ自動で小さくする文字(2026-12・オーナー指摘「数値のはみ出し」)。
+   max = ふだんの大きさ(px)。文字の幅を多めに見積もり、枠の幅(cqw)から大きさを決める。
+   ⚠ 株数・株価の桁はオーナーごとに違う。枠の中の金額には、決め打ちの fontSize ではなくこれを使うこと */
+const emOf = (t) => [...String(t)].reduce((a, c) => a + (/[,.:]/.test(c) ? 0.32 : /[\x20-\x7e]/.test(c) ? 0.635 : 1.02), 0);
+function Fit({ children, max = 15, style }) {
+  const t = Array.isArray(children) ? children.join("") : String(children ?? "");
+  return (
+    <span data-fit style={{ display: "block", containerType: "inline-size", minWidth: 0 }}>
+      <span style={{ ...style, display: "inline-block", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", fontSize: `min(${max}px, calc(100cqw / ${Math.max(1, emOf(t)).toFixed(2)}))` }}>{t}</span>
+    </span>
+  );
+}
+
 const pageStyle = {
   minHeight: "100vh",
   paddingTop: "env(safe-area-inset-top, 0px)", // iPhoneの時計・電池の帯の下(iOSがぼかす所)に中身を置かない
@@ -353,4 +366,4 @@ const pageStyle = {
   fontFamily: "'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Yu Gothic', sans-serif",
 };
 
-export { inlineBold, MdView, gridImage, Creature, RarityBadge, TypeChip, StatusBadge, Gauge, btnStyle, PressButton, Overlay, FilterChip, pageStyle };
+export { inlineBold, MdView, gridImage, Creature, RarityBadge, TypeChip, StatusBadge, Gauge, btnStyle, PressButton, Overlay, FilterChip, Fit, pageStyle };

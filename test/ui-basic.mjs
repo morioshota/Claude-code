@@ -41,6 +41,26 @@ await runAll([
     const s = (await stored(page))[1];
     assert.deepEqual([s.shares, s.avgPrice, s.trades.length], [200, 1500, 2]);
   }],
+  ...[320, 393].map((w) => [`桁の大きい金額でも、枠から文字がはみ出さない（幅${w}）`, async () => {
+    const big = [makeStock(0, { name: "大きい会社", shares: 98765.43, avgPrice: 820.55, dividends: [{ id: "d", date: "2026-06-01", amount: 1234567 }] }), makeStock(1, { name: "ドルの会社", code: "VOO", shares: 1234.56, avgPrice: 2345.67 })];
+    const page = await openApp({ stocks: big, width: w });
+    const check = async (where) => {
+      const bad = await page.locator("[data-fit]").evaluateAll((l) => l.filter((e) => e.offsetParent && e.firstElementChild.getBoundingClientRect().width > e.getBoundingClientRect().width + 0.5).map((e) => e.textContent));
+      const px = await page.locator("[data-fit] > span").evaluateAll((l) => Math.min(...l.filter((e) => e.offsetParent).map((e) => parseFloat(getComputedStyle(e).fontSize))));
+      assert.deepEqual(bad, [], where); assert.ok(px >= (w < 360 ? 6.5 : 8), `${where}: 文字が小さすぎる ${px}px`);
+    };
+    await page.waitForTimeout(500); await check("図鑑の上");
+    for (const n of ["大きい会社", "ドルの会社"]) { await openCard(page, n); await page.getByText("含み損益", { exact: true }).last().waitFor(); await check(n); await page.getByLabel("閉じる").click(); }
+    await openTab(page, "分析"); await page.waitForTimeout(500);
+    assert.equal(await page.locator("[data-fold]").count(), 2); await check("分析");
+  }]),
+  ["分析タブの保有資産・通算損益は、押すと開いてたためる", async () => {
+    const page = await openApp({ stocks }); await openTab(page, "分析");
+    await page.getByLabel("通算損益をくわしく").click(); await page.getByText("確定した損益（売却").waitFor();
+    await page.getByRole("button", { name: "▲ たたむ" }).click(); await page.getByLabel("通算損益をくわしく").waitFor();
+    await page.getByLabel("保有資産をくわしく").click(); await page.getByText("含み益 ").first().waitFor();
+    assert.deepEqual(page.errors, []);
+  }],
   ["クイックメモを書くと保存され、Lvが上がる", async () => {
     const page = await openApp({ stocks });
     await openCard(page, "テスト2");

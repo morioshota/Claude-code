@@ -11,7 +11,7 @@ import { RebornSection, RebornChoice } from "./Reborn.jsx";
 import { fetchEarnings, mergeAutoEarnings } from "../lib/earnings.js";
 import { AnalysisPanel } from "./Analysis.jsx";
 import { NoteItem } from "./notes.jsx";
-import { Creature, RarityBadge, TypeChip, StatusBadge, Gauge, btnStyle, Overlay } from "./ui.jsx";
+import { Creature, RarityBadge, TypeChip, StatusBadge, Gauge, btnStyle, Overlay, Fit } from "./ui.jsx";
 import { TYPES, RARITIES, STAGES } from "../data/constants.js";
 import { calcLevel, calcCP, stageOf, rarityOf, urFxOf, freshInfo, speciesIndexOf } from "../lib/stock.js";
 import { SPECIES_POOL } from "../data/species.js";
@@ -47,17 +47,19 @@ function QuoteRow({ stock }) {
   const t = (quote?.time || "").slice(0, 5);
   const cur = quote?.currency || "JPY";
   const tile = { background: "rgba(10,13,28,.55)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 11, padding: "7px 4px 6px", textAlign: "center", minWidth: 0 };
-  const cap = { fontSize: 10, color: "#aab2d5" }, val = { fontSize: 15, fontWeight: 800, color: "#f2f4ff", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" };
-  const small = { fontSize: 10.5, color: "#aab2d5", fontVariantNumeric: "tabular-nums" };
+  const cap = { fontSize: 10, color: "#aab2d5" }, val = { fontWeight: 800, color: "#f2f4ff" }, small = { color: "#aab2d5" };
+  const box = (label, main, ...subs) => (
+    <div style={tile}><div style={cap}>{label}</div><Fit max={15} style={val}>{main}</Fit>{subs.filter(Boolean).map((x, i) => <Fit key={i} max={10.5} style={small}>{x}</Fit>)}</div>
+  );
   return (
     <div style={{ marginTop: 12 }}>
-      <div style={{ display: "grid", gridTemplateColumns: `repeat(${pnl ? 3 : 1}, minmax(0,1fr))`, gap: 7 }}>
-        {quote && <div style={tile}><div style={cap}>参考株価</div><div style={val}>{fmtMoney(quote.close, cur)}</div><div style={small}>{holding ? `平均 ${fmtMoney(holding.avg, cur)}` : `${d} ${t}`}</div></div>}
-        {pnl && <div style={tile}><div style={cap}>時価</div><div style={val}>{fmtMoney(pnl.value, pnl.currency)}</div><div style={small}>{holding.shares.toLocaleString()}株</div></div>}
-        {pnl && <div style={tile}><div style={cap}>含み損益</div><div style={val}>{fmtMoney(pnl.pnl, pnl.currency, true)}</div><div style={small}>{fmtPct(pnl.pct)}{mood && ` ${mood.icon}${mood.label}`}</div></div>}
+      <div style={{ display: "grid", gridTemplateColumns: pnl ? "minmax(0,.9fr) minmax(0,1.05fr) minmax(0,1.05fr)" : "minmax(0,1fr)", gap: 7 }}>
+        {quote && box("参考株価", fmtMoney(quote.close, cur), holding && `平均 ${fmtMoney(holding.avg, cur)}`, `${d} ${t}`)}
+        {pnl && box("時価", fmtMoney(pnl.value, pnl.currency), `${holding.shares.toLocaleString()}株`, `取得額 ${fmtMoney(pnl.cost, pnl.currency)}`)}
+        {pnl && box("含み損益", fmtMoney(pnl.pnl, pnl.currency, true), `取得額比 ${fmtPct(pnl.pct)}`, mood && `${mood.icon}${mood.label}`)}
       </div>
-      {holding && !pnl && <div style={{ ...small, marginTop: 4, textAlign: "center" }}>保有 {holding.shares.toLocaleString()}株・平均 {fmtMoney(holding.avg, cur)}</div>}
-      {quote && <div style={{ fontSize: 9.5, color: "#6b7394", marginTop: 4, textAlign: "center" }}>{d} {t}・{quote.source}・売買判断には使用しないでください</div>}
+      {holding && !pnl && <div style={{ ...small, fontSize: 10.5, marginTop: 4, textAlign: "center" }}>保有 {holding.shares.toLocaleString()}株・平均 {fmtMoney(holding.avg, cur)}</div>}
+      {quote && <div style={{ fontSize: 9.5, color: "#6b7394", marginTop: 4, textAlign: "center" }}>{quote.source}・売買判断には使用しないでください</div>}
       <StopLossRow stock={stock} quote={quote} />
     </div>
   );
@@ -265,7 +267,8 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
         <div style={{ background: `radial-gradient(90% 60% at 50% 26%, ${t.color}40 0%, transparent 70%), linear-gradient(180deg, ${t.dark}, #0e1122 92%)`, padding: `${back ? 64 : 18}px 16px 14px`, position: "relative" }}>
           {/* 🖼 タイプごとの風景(動かない絵)。キャラの足もとが地面に来る高さに合わせてある */}
           {!back && <div className="kzScene" style={{ position: "absolute", top: 0, left: 0, right: 0, height: 278, pointerEvents: "none",
-            backgroundImage: `linear-gradient(180deg, rgba(10,13,28,.5) 0%, rgba(10,13,28,.1) 26%, rgba(10,13,28,0) 66%, #0e1122 100%), url(${sceneUrl(stock.type)})`,
+            backgroundImage: `linear-gradient(180deg, rgba(10,13,28,.5) 0%, rgba(10,13,28,.1) 26%, rgba(10,13,28,.55) 100%), url(${sceneUrl(stock.type)})`,
+            WebkitMaskImage: "linear-gradient(#000 64%, transparent)", maskImage: "linear-gradient(#000 64%, transparent)",
             backgroundSize: "auto, cover", backgroundPosition: "center bottom" }} />}
           {/* デンセツはカードと同じ特別演出をヘッダーにも敷く(図鑑と詳細で見た目が揃うように) */}
           {rank >= 5 && (

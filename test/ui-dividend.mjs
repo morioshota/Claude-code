@@ -5,6 +5,7 @@ import { openApp, runAll, makeStock, stored, openCard, openTab, overflowX } from
 const stocks = () => [makeStock(0, { name: "円の会社" }), makeStock(1, { name: "ドルの会社", code: "VOO", shares: 2 }), makeStock(2, { name: "見てるだけ", status: "watch", shares: "", avgPrice: "" })];
 const pnlText = async (page) => {
   await openTab(page, "分析");
+  await page.getByLabel("通算損益をくわしく").click();
   const card = page.locator(".kzSecWrap", { hasText: "💰 通算損益" }).first();
   await card.locator('[data-total-dividend="JPY"]').waitFor();
   return card;
