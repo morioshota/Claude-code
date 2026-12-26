@@ -25,16 +25,20 @@ await runAll([
     assert.match(await page.locator('[data-prog="note10"]').innerText(), /🥉[\s\S]*12\/50件（あと38）/);
     assert.ok(await overflowX(page) <= 0); assert.deepEqual(page.errors, []);
   }],
-  ["転生: 演出の場面のあと、すがたと なごり を別々に選んで決める。確率も見られる", async () => {
-    const page = await openApp({ width: 320, stocks: [makeStock(0, { name: "転生の会社", noteCount: 6, rebornSpent: 0, evoPattern: "horns", evoFx: "sakura", evoFxBest: "rare" })] });
-    await page.evaluate(() => { let n = 0; const seq = [0.3, 0.01, 0.35]; Math.random = () => seq[n++ % 3]; }); // かざり=どれか / 超レア / 10種のうち4番め
+  ["転生: 【進化】か【演出】を選んでから引き、選んだほうだけが変わる。確率も見られる", async () => {
+    const page = await openApp({ width: 320, stocks: [makeStock(0, { name: "転生の会社", noteCount: 12, rebornSpent: 0, evoPattern: "horns", evoFx: "sakura", evoFxBest: "rare" })] });
+    await page.evaluate(() => { Math.random = () => 0.02; }); // いつも超レア。何回呼ばれても同じ
     await openCard(page, "転生の会社"); const ov = page.locator("[data-overlay]").first();
     await ov.getByText("転生の確率").click(); await ov.locator('[data-odds="ultra"]').getByText("5%").first().waitFor(); await ov.getByText(/各11\.1%/).waitFor(); assert.ok(await overflowX(page) <= 0);
-    await ov.getByRole("button", { name: /転生する/ }).click();
+    await ov.locator('[data-reborn="fx"]').click();
     const st = page.locator("[data-stage]"); await st.waitFor(); await st.getByRole("button", { name: /スキップ/ }).click(); await st.getByText("テンセイ！").waitFor(); await st.click({ position: { x: 20, y: 20 } });
-    const ok = page.getByRole("button", { name: /これで決定/ }); assert.equal(await ok.count(), 0);
-    await page.locator('[data-pick="look-now"]').click(); await page.locator('[data-pick="fx-new"]').click(); await ok.click(); await page.locator('[data-pick="look-now"]').waitFor({ state: "detached" });
+    const ok = page.getByRole("button", { name: /これで決定/ }); await page.locator('[data-pick="fx-new"]').waitFor(); assert.equal(await ok.count(), 0); assert.equal(await page.locator('[data-pick="look-new"]').count(), 0); assert.ok(await overflowX(page) <= 0);
+    await page.locator('[data-pick="fx-new"]').click(); await ok.click(); await page.locator('[data-pick="fx-new"]').waitFor({ state: "detached" });
     const s = (await stored(page))[0]; assert.equal(s.evoPattern, "horns"); assert.notEqual(s.evoFx, "sakura"); assert.equal(s.evoFx, s.evoFxLog[0].kind); assert.equal(s.rebornSpent, 10); assert.equal(s.rebornOffer, undefined);
+    // 【進化】: かざりだけが変わり、なごり・演出の記録はそのまま
+    await ov.locator('[data-reborn="look"]').click(); await st.waitFor(); await st.getByRole("button", { name: /スキップ/ }).click(); await st.getByText("テンセイ！").waitFor(); await st.click({ position: { x: 20, y: 20 } });
+    await page.locator('[data-pick="look-new"]').click(); assert.equal(await page.locator('[data-pick="fx-new"]').count(), 0); await ok.click(); await page.locator('[data-pick="look-new"]').waitFor({ state: "detached" });
+    const s2 = (await stored(page))[0]; assert.notEqual(s2.evoPattern, "horns"); assert.equal(s2.evoFx, s.evoFx); assert.equal(s2.evoFxLog.length, 1); assert.equal(s2.rebornSpent, 20);
     await page.getByTitle("カードを裏返す").click(); await page.locator('[data-reborn-fx="1"]').waitFor(); await page.getByText("演出・かざりの確率").click(); await page.getByText(/1つあたり0\.5%/).first().waitFor(); assert.ok(await overflowX(page) <= 0);
     assert.deepEqual(page.errors, []);
   }],

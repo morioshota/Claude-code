@@ -45,10 +45,10 @@ export function RebornOdds({ stock }) {
   const n = stock.special ? EVO_KIND_KEYS.length : EVO_KIND_KEYS.length - 1;
   return (
     <Help label="転生の確率" style={{ marginTop: 6 }}>
-      <b style={{ color: "#f2f4ff" }}>すがた（{REBORN_COST}ポイントで1回）</b>
+      <b style={{ color: "#f2f4ff" }}>【進化】を引いたとき（{REBORN_COST}ポイント）</b>
       {sp > 0 && <div style={row}><span>🌟ユニークキャラ（{others}体のどれか）</span><span>{pct(sp)}</span></div>}
       <div style={row}><span>かざり（{stock.special ? "10種類のどれか" : "いまのかざり以外の9種類"}）</span><span>{pct(1 - sp)}（各{pct((1 - sp) / n)}）</span></div>
-      <div style={{ marginTop: 8 }}><b style={{ color: "#f2f4ff" }}>演出（すがたと一緒に引きます。進化と同じ確率）</b></div>
+      <div style={{ marginTop: 8 }}><b style={{ color: "#f2f4ff" }}>【演出】を引いたとき（{REBORN_COST}ポイント・進化するときと同じ確率）</b></div>
       <FxOdds />
       <div style={{ marginTop: 6, color: "#6b7394" }}>レア以上なら、その なごり に替えるかを選べます。確率は株価や売買では変わりません</div>
     </Help>

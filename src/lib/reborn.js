@@ -52,7 +52,9 @@ export function rollReborn(stock, specials = [], rand = Math.random) {
 }
 
 /* ポイントを使って転生先を引いた状態にする(えらぶまで offer を銘柄に持たせる=途中でアプリを閉じても消えない) */
-/* offer.fx = 一緒に引いた演出 {tier, kind}(2026-12末・オーナー要望。確率は進化と同じ)。引いた記録は、どちらを選んでも残す */
+/* offer は、引く前に選んだほうだけを持つ(2026-12末・オーナー要望):
+   【進化】= {evoPattern} か {special} / 【演出】= {fx}。⚠ 両方入った offer(一時期の仕様で引いたまま選んでいないもの)も選べるようにしておく
+   offer.fx = 引いた演出 {tier, kind}(2026-12末・オーナー要望。確率は進化と同じ)。引いた記録は、どちらを選んでも残す */
 export const startReborn = (stock, offer) => {
   const out = { ...stock, rebornSpent: (stock.rebornSpent || 0) + REBORN_COST, rebornOffer: offer };
   if (!offer.fx) return out;
@@ -64,14 +66,16 @@ export const startReborn = (stock, offer) => {
 export function previewReborn(stock, offer = stock.rebornOffer) {
   if (!offer) return stock;
   const { rebornOffer: _o, ...rest } = stock;
+  if (!offer.special && !offer.evoPattern) return rest; // 演出だけを引いた: 姿は変わらない
   if (offer.special) return { ...rest, special: offer.special };
   const { special: _s, specialAt: _a, ...plain } = rest;
   return { ...plain, evoPattern: offer.evoPattern };
 }
 
 /* えらぶ: accept=すがたを転生先に / acceptFx=なごりを引いた演出に。それぞれ別に選べる。どちらでも offer は消える */
-export function settleReborn(stock, accept, acceptFx = false) {
+export function settleReborn(stock, acceptLook, acceptFx = false) {
   const { rebornOffer: offer, ...rest } = stock;
+  const accept = !!(acceptLook && offer && (offer.special || offer.evoPattern));
   const fx = offer && offer.fx && EVO_FX[offer.fx.kind] && offer.fx.tier !== "normal" ? offer.fx : null, useFx = !!(acceptFx && fx);
   if (!offer || (!accept && !useFx)) return rest;
   const fxPart = useFx ? { evoFx: fx.kind, evoFxBest: higherTier(stock.evoFxBest, fx.tier) } : {};

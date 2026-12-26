@@ -131,7 +131,7 @@ const artOf = (stock) => {
 
 /* 進化(演出ガチャ: 通常70% / レア25% / 超レア5%)。場面そのものは evoScenes.js(種類ごとに別の流れ) */
 export function EvoCeremony({ evo, onDone }) {
-  // evo: { stock, stage, tier, kind, replay, star, reborn, before }。reborn=転生(before=いまの姿)。star=デンセツの★が増えたとき(姿は変わらず、★が付く)
+  // evo: { stock, stage, tier, kind, replay, star, reborn, before, fxOnly }。reborn=転生(before=いまの姿・fxOnly=演出だけを引いた)。star=デンセツの★が増えたとき(姿は変わらず、★が付く)
   const doneRef = useRef(false), cvRef = useRef(null), jumpRef = useRef(0);
   const finish = () => { if (!doneRef.current) { doneRef.current = true; onDone(); } };
   // 古い呼び出し(種類なし)は階級の代表で
@@ -184,8 +184,8 @@ export function EvoCeremony({ evo, onDone }) {
         : <div key={say} className="kzEvoSay" style={{ fontSize: say.length < 12 ? 20 : 16, color: "#eef1ff", whiteSpace: "pre-line", lineHeight: 1.6, textShadow: "0 2px 0 rgba(0,0,0,.6)" }}>{say}</div>}
       bottom={after && (
         <div style={{ animation: "kzStageRise .5s ease .25s both", textShadow: "0 1px 3px #000, 0 0 8px #000" }}>
-          {evo.reborn ? <div style={{ fontSize: 17, color: "#f2f4ff", lineHeight: 1.6 }}>{evo.stock.name} の<br />{evo.replay ? "転生のときの演出" : "新しい転生先が あらわれた！"}</div> : <div style={{ fontSize: 18, color: "#f2f4ff", lineHeight: 1.6 }}>{evo.stock.name} {evo.star ? "の研究が" : "は"}<br /><span style={{ color: evo.stage.no >= 4 ? "#ffd166" : t.color }}>{evo.star ? `${evo.stage.name}★${evo.star}` : `ST${evo.stage.no}「${evo.stage.name}」`}</span>になった！</div>}
-          {!evo.star && !(evo.reborn && evo.replay) && <div data-before-after style={{ display: "inline-flex", alignItems: "flex-end", gap: 12, marginTop: 12, padding: "8px 16px", borderRadius: 12, background: "rgba(10,13,28,.82)", border: "1px solid rgba(255,255,255,.12)" }}>
+          {evo.reborn ? <div style={{ fontSize: 17, color: "#f2f4ff", lineHeight: 1.6 }}>{evo.stock.name} の<br />{evo.replay ? "転生のときの演出" : evo.fxOnly ? "演出を引いた！" : "新しい転生先が あらわれた！"}</div> : <div style={{ fontSize: 18, color: "#f2f4ff", lineHeight: 1.6 }}>{evo.stock.name} {evo.star ? "の研究が" : "は"}<br /><span style={{ color: evo.stage.no >= 4 ? "#ffd166" : t.color }}>{evo.star ? `${evo.stage.name}★${evo.star}` : `ST${evo.stage.no}「${evo.stage.name}」`}</span>になった！</div>}
+          {!evo.star && !(evo.reborn && (evo.replay || evo.fxOnly)) && <div data-before-after style={{ display: "inline-flex", alignItems: "flex-end", gap: 12, marginTop: 12, padding: "8px 16px", borderRadius: 12, background: "rgba(10,13,28,.82)", border: "1px solid rgba(255,255,255,.12)" }}>
             {[[beforeStock, evo.reborn ? "いま" : "まえ"], null, [evo.stock, evo.reborn ? "転生先" : "いま"]].map((x) => (x ? <span key={x[1]} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4, fontSize: 10, color: "#aab2d5" }}><Creature stock={x[0]} size={46} shadow={false} />{x[1]}</span> : <span key="a" style={{ color: "#8b93b8", paddingBottom: 26 }}>▶</span>))}
           </div>}
           <div style={{ fontSize: 12, color: "#dfe4ff", marginTop: 10, lineHeight: 1.7 }}>

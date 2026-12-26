@@ -83,5 +83,10 @@ console.log(`\n${passed} passed`);
   assert.equal(applyEvoFxRoll(down, { tier: "ultra", kind: "ginga" }, 5, "x").evoFx, "ginga"); assert.equal(applyEvoFxRoll(down, { tier: "rare", kind: "onpu" }, 5, "x").evoFx, "yuki");
   // 古い形の offer(演出なし)でも、そのまま選べる
   assert.equal(settleReborn(startReborn(base, { evoPattern: "hat" }), true, true).evoFx, "sakura");
+  // 【演出】だけを引いたとき: 姿は(ユニークキャラも)変わらない
+  const only = startReborn({ ...base, special: "x" }, { fx: { tier: "rare", kind: "momiji" } });
+  assert.deepEqual([previewReborn(only).evoPattern, previewReborn(only).special], ["horns", "x"]);
+  const o1 = settleReborn(only, true, true); assert.deepEqual([o1.evoPattern, o1.special, o1.evoFx], ["horns", "x", "momiji"]);
+  const o2 = settleReborn(only, true, false); assert.deepEqual([o2.special, o2.evoFx, o2.rebornCount], ["x", "sakura", undefined]);
   console.log("ok reborn fx");
 }
