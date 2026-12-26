@@ -37,7 +37,7 @@ export function paintGround(g, opts) {
   const d = img.data;
   const hw = TW / 2, hh = TH / 2;
   const winter = season.key === "winter";
-  const soilTop = winter ? hex("#e8eef0") : hex("#6a4a2c");
+  const soilTop = winter ? hex("#8a7462") : hex("#6a4a2c");
   const DEPTH = 16; // 地面の厚み(ジオラマの断面)
   const put = (x, y, c) => { const k = (y * W + x) * 4; d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = 255; };
   const typeCache = new Map();
@@ -49,7 +49,10 @@ export function paintGround(g, opts) {
   };
   const grassPal = (baseHex) => { const b = hex(baseHex); return [mul(b, 0.78), mul(b, 0.9), b, mix(b, [255, 250, 210], 0.14)]; };
   const palCache = new Map();
-  const palOf = (baseHex) => { let p = palCache.get(baseHex); if (!p) { p = grassPal(baseHex); palCache.set(baseHex, p); } return p; };
+  // 冬(2026-12・オーナー承認): 灰色っぽくさびしかったので、影は青・光は白の明るい雪に
+  const ICE_SHADE = [112, 150, 208];
+  const snowPal = (baseHex) => { const b = hex(baseHex); return [mix(b, ICE_SHADE, 0.36), mix(b, ICE_SHADE, 0.16), b, mix(b, [255, 255, 255], 0.7)]; };
+  const palOf = (baseHex) => { let p = palCache.get(baseHex); if (!p) { p = winter ? snowPal(baseHex) : grassPal(baseHex); palCache.set(baseHex, p); } return p; };
   const DIRT = [hex("#b8966a"), hex("#c9a878"), hex("#d6b88a"), hex("#e2c89c")];
   const PEBBLE = hex("#8c7a64"), PEBBLE_HI = hex("#efe2c6");
   const STONE = [hex("#a9a392"), hex("#b8b2a0"), hex("#c6c0ad"), hex("#d2ccb8")];
@@ -106,6 +109,13 @@ export function paintGround(g, opts) {
           // わだち(みちの中央を通る2本の筋)
           const fr = fj - Math.round(fj);
           if (Math.abs(Math.abs(fr) - 0.22) < 0.035) c = mul(c, 0.9);
+          if (winter) { // ふまれた雪: 真ん中は土がのぞき、わきは白い。足あとが左右交互につづく
+            const deep = Math.min(1, Math.abs(fr) * 2.1 + vnoise(u / 4, v / 4, 24) * 0.5 - 0.1);
+            c = mix(c, [226, 236, 248], 0.45 + deep * 0.5);
+            const st = ((u % 9) + 9) % 9, side = Math.floor(u / 9) & 1 ? 0.1 : -0.1;
+            const e = ((st - 4) / 2.1) ** 2 + ((fr - side) / 0.055) ** 2;
+            if (e < 1) c = [140, 158, 192]; else if (e < 1.9 && fr > side) c = [250, 252, 255];
+          }
           break;
         }
         case "floor": {
@@ -144,7 +154,11 @@ export function paintGround(g, opts) {
           if (nearEdge < 0.18) c = mix(c, [230, 245, 255], 0.35); // 岸の白い縁
           const rip = Math.sin(u * 0.9 + vnoise(u / 6, v / 6, 52) * 6) * Math.sin(v * 0.35);
           if (rip > 0.93) c = mix(c, [200, 235, 250], 0.6);
-          if (winter) c = mix(c, [210, 230, 240], 0.55); // 冬は薄氷
+          if (winter) { // こおった池: 明るい氷に白いひびと、すべった筋
+            c = mix(mix(c, [186, 222, 244], 0.72), [255, 255, 255], dith * 0.08 + 0.04);
+            if (Math.abs(vnoise(u / 9, v / 9, 53) - 0.5) < 0.012) c = [246, 252, 255];
+            if (((u - v) % 23 + 23) % 23 < 1.1 && vnoise(u / 5, v / 5, 54) > 0.55) c = [232, 246, 255];
+          }
           break;
         }
         default: { // grass / wild / forest
@@ -155,7 +169,7 @@ export function paintGround(g, opts) {
           c = pal[Math.max(0, Math.min(3, Math.floor(n * 4.2 - 0.4)))];
           const hb = h2(Math.floor(u / 1.6), Math.floor(v / 1.6), 64);
           if (t.type === "forest") {
-            if (hb < 0.07) c = mix(c, leafC, 0.55);                 // 落ち葉
+            if (hb < (winter ? 0.025 : 0.07)) c = mix(c, leafC, winter ? 0.35 : 0.55);                 // 落ち葉
             else if (hb < 0.1) c = mix(c, leafHi, 0.45);
             else if (vnoise(u / 3, v / 3, 65) > 0.72) c = mul(c, 0.86); // 苔の陰
           } else if (!winter) {
@@ -164,7 +178,8 @@ export function paintGround(g, opts) {
             if (cell < 0.22 && bx === 2 && by >= 2 && by <= 4) c = by === 2 ? pal[3] : pal[0];
             if (season.key === "spring" && t.type !== "grass" && cell > 0.985 && bx === 2 && by === 3) c = [255, 209, 102];
             if (season.key === "spring" && t.type !== "grass" && cell > 0.975 && cell <= 0.985 && bx === 2 && by === 3) c = [255, 143, 179];
-          } else if (hb < 0.05) c = mix(c, [150, 170, 165], 0.4);  // 雪から出た草
+          } else if (hb < 0.018) c = mix(c, [120, 150, 130], 0.45); // 雪から出た草
+          else if (h2(x, y, 67) < 0.006) c = [255, 255, 255];       // 雪のきらめき
         }
       }
       put(x, y, c);

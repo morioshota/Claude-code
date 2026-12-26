@@ -597,7 +597,7 @@ export function renderBuilding({ stage, accentHex, phase, season, f = 1, conditi
   const rng = mulberry32(hashStr(String(code) + ":bld"));
   const { prims, top } = design(stage, S, rng);
   const damaged = condition !== "normal";
-  const lit = phase !== "day";
+  const lit = phase !== "day" || (season && season.key === "winter"); // 冬は昼も窓にあかり
   const dmg = mulberry32(hashStr(String(code) + ":dmg"));
 
   // 屋根にいたみ(穴・当て木)を仕込む。位置は証券コードで決まる=見るたびに同じ

@@ -18,6 +18,7 @@ import { SPECIES_POOL } from "../data/species.js";
 import { EVO_KINDS, EVO_FX, EVO_FX_TIER_NAME, evoFxOf } from "../data/evolution.js";
 import { currentEvoOf } from "../lib/reborn.js";
 import { sfx } from "../lib/sound.js";
+import { sceneUrl } from "../lib/scenery.js";
 import { SectionFx } from "./SectionFx.jsx";
 import { fetchQuote } from "../lib/quotes.js";
 import {
@@ -262,6 +263,10 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
       }}>
         {/* ヘッダー */}
         <div style={{ background: `radial-gradient(90% 60% at 50% 26%, ${t.color}40 0%, transparent 70%), linear-gradient(180deg, ${t.dark}, #0e1122 92%)`, padding: `${back ? 64 : 18}px 16px 14px`, position: "relative" }}>
+          {/* 🖼 タイプごとの風景(動かない絵)。キャラの足もとが地面に来る高さに合わせてある */}
+          {!back && <div className="kzScene" style={{ position: "absolute", top: 0, left: 0, right: 0, height: 278, pointerEvents: "none",
+            backgroundImage: `linear-gradient(180deg, rgba(10,13,28,.5) 0%, rgba(10,13,28,.1) 26%, rgba(10,13,28,0) 66%, #0e1122 100%), url(${sceneUrl(stock.type)})`,
+            backgroundSize: "auto, cover", backgroundPosition: "center bottom" }} />}
           {/* デンセツはカードと同じ特別演出をヘッダーにも敷く(図鑑と詳細で見た目が揃うように) */}
           {rank >= 5 && (
             <div className={`kzUr kzUr-${urFxOf(stock)}`}
@@ -270,10 +275,10 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
           {back && <CardBack stock={stock} notes={notes} t={t} stage={stage} lv={lv} fresh={fresh} />}
           <div key={back ? "b" : "f"} className="kzFlipIn" style={{ display: back ? "none" : "block", position: "relative", zIndex: 1 }}>
             {/* 主役のキャラを大きく(2026-12)。数字はその下にまとめる */}
-            <div style={{ position: "absolute", top: 0, left: 0, fontFamily: "'DotGothic16', monospace", lineHeight: 1.5 }}>
+            <div style={{ position: "absolute", top: -4, left: -4, fontFamily: "'DotGothic16', monospace", lineHeight: 1.45, background: "rgba(10,13,28,.68)", borderRadius: 10, padding: "4px 10px 5px" }}>
               <div style={{ fontSize: 12, color: "#aab2d5" }}>No.{String(stock.no).padStart(3, "0")}</div>
               <RarityBadge rarity={rank} size={22} />
-              <div style={{ fontSize: 10, color: "#8b93b8" }}>{r.name}</div>
+              <div style={{ fontSize: 10, color: "#c7cdec" }}>{r.name}</div>
             </div>
             <div style={{ display: "flex", justifyContent: "center", alignItems: "flex-end", height: 196, paddingTop: 40, boxSizing: "border-box", position: "relative" }}>
               <div style={{ position: "absolute", left: "50%", bottom: -8, width: 230, height: 46, transform: "translateX(-50%)", borderRadius: "50%", background: `radial-gradient(ellipse, ${t.color}55 0%, ${t.color}18 45%, transparent 70%)` }} />

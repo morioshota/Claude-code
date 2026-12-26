@@ -798,6 +798,11 @@ export default function KabuDex() {
         .kzLocked .kzCardRoot, .kzLocked .kzCardRoot * { animation-play-state: paused !important; }
         .kzFindHit { animation: kzFindHit 4s ease-out; border-radius: 6px; }
         @keyframes kzFindHit { 0%,55%{ background: #ffd16633; box-shadow: 0 0 0 4px #ffd16633, inset 3px 0 0 #ffd166 } 100%{ background: transparent; box-shadow: 0 0 0 4px transparent } }
+        /* 🎓 アルバムの台紙(黒っぽい厚紙に細かい繊維の点) */
+        .kzAlbumPage { background: radial-gradient(circle at 20% 30%, rgba(255,240,220,.05) 0 .7px, transparent 1px) 0 0/7px 7px,
+          radial-gradient(circle at 70% 60%, rgba(0,0,0,.22) 0 .8px, transparent 1.1px) 0 0/9px 9px, linear-gradient(160deg, #332a3a 0%, #231d2c 60%, #1c1724 100%);
+          box-shadow: inset 0 0 0 5px rgba(255,235,205,.045), inset 0 0 30px rgba(0,0,0,.35); }
+        .kzScene { image-rendering: pixelated; }
         .kzTopBtn { -webkit-tap-highlight-color: transparent; font-family: inherit; }
         .kzTopBtn:active { transform: scale(.94); }
         /* ---- ガラス調のパネル(数値のまとめ等)。HD-2D試作と同じ質感 ---- */

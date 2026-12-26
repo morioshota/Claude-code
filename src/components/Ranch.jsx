@@ -48,7 +48,7 @@ const seasonOf = (m) => {
   if (m >= 3 && m <= 5)  return { key: "spring", label: "🌸はる", g1: "#5aa860", g2: "#56a25c", wild: "#79b364", forest: "#5d9a4e", leaf: "#e58fb4", leafHi: "#f5c3d8", trunk: "#8a6242", particle: { kind: "petal" } };
   if (m >= 6 && m <= 8)  return { key: "summer", label: "🌻なつ", g1: "#4d9e55", g2: "#489850", wild: "#69a957", forest: "#4a8f44", leaf: "#2e6e3c", leafHi: "#4d9455", trunk: "#7a5638", particle: null };
   if (m >= 9 && m <= 11) return { key: "autumn", label: "🍁あき", g1: "#8a944c", g2: "#859048", wild: "#a09549", forest: "#8f8442", leaf: "#c2622d", leafHi: "#e0854a", trunk: "#7a5638", particle: { kind: "leaf" } };
-  return { key: "winter", label: "⛄ふゆ", g1: "#c2cfc9", g2: "#bcc9c3", wild: "#aebfb7", forest: "#9db4aa", leaf: "#3d6e54", leafHi: "#5d8a70", trunk: "#6b4e38", particle: { kind: "snow" } };
+  return { key: "winter", label: "⛄ふゆ", g1: "#e6effa", g2: "#dfe9f6", wild: "#d9e6f5", forest: "#c9d9ec", leaf: "#3d6e54", leafHi: "#5d8a70", trunk: "#6b4e38", particle: { kind: "snow" } };
 };
 const isRainyToday = () => hashStr(today()) % 10 < 3; // 3割の日は雨(冬は雪が強まる)
 
@@ -830,6 +830,22 @@ function RanchKairo({ stocks, quotes, onSelect }) {
       c2.fillStyle = "#fff2c2"; c2.fillRect(12, 8, 4, 4);
       statueSprite = { cv, anchorX: 18, anchorY: 43, i: 2.2, j: N - 3 };
     }
+    /* ⛄ 冬の雪だるま: 敷地の前のみちの向かい側に、決まった場所で(毎年同じ) */
+    const snowmen = [];
+    if (season.key === "winter") {
+      const cv = document.createElement("canvas");
+      cv.width = 26; cv.height = 34;
+      const c2 = cv.getContext("2d");
+      const ball = (cx, cy, r) => { for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (x * x + y * y <= r * r + r * 0.7) { const k = (x - y * 0.6) / r; c2.fillStyle = k > 0.55 ? "#ffffff" : k > -0.5 ? "#eaf2fc" : "#b9cde8"; c2.fillRect(cx + x, cy + y, 1, 1); } };
+      c2.fillStyle = "rgba(70,95,150,.28)"; c2.beginPath(); c2.ellipse(13, 31, 11, 3, 0, 0, 6.29); c2.fill();
+      ball(13, 24, 8); ball(13, 12, 6);
+      c2.fillStyle = "#c94b4b"; c2.fillRect(7, 17, 12, 2); c2.fillRect(16, 19, 2, 5); c2.fillStyle = "#e87a6a"; c2.fillRect(7, 17, 12, 1);
+      c2.fillStyle = "#2b2f45"; c2.fillRect(10, 11, 2, 2); c2.fillRect(15, 11, 2, 2); c2.fillRect(12, 22, 2, 2); c2.fillRect(12, 26, 2, 2);
+      c2.fillStyle = "#f08a3c"; c2.fillRect(12, 13, 4, 1);
+      c2.fillStyle = "#3d5fa8"; c2.fillRect(8, 5, 10, 3); c2.fillRect(9, 2, 8, 4); c2.fillStyle = "#6c8fd8"; c2.fillRect(9, 2, 8, 1); c2.fillStyle = "#ffffff"; c2.fillRect(12, 0, 3, 2);
+      c2.fillStyle = "#6b4e38"; c2.fillRect(1, 18, 5, 1); c2.fillRect(1, 16, 1, 2); c2.fillRect(20, 19, 5, 1); c2.fillRect(24, 17, 1, 2);
+      [...plots.values()].forEach((p, k) => { if (k % 2 === 0) { const i = p.i0 + p.size - 1.4, j = p.frontJ + 0.9; if (j < N - 1) { snowmen.push({ cv, anchorX: 13, anchorY: 31, i, j }); blocked.add(bkey(Math.round(i), Math.round(j))); } } });
+    }
     const torchPos = unlocked >= 9 ? [{ i: Math.floor(N / 2) - 3, j: N - 3 }, { i: Math.floor(N / 2) + 3, j: N - 3 }] : [];
 
     /* ---- クリーチャー状態(保有=敷地 / ウォッチ=森) ---- */
@@ -877,6 +893,7 @@ function RanchKairo({ stocks, quotes, onSelect }) {
     const emotes = [];
     let nextBubbleAt = performance.now() + 3000;
     const lastGreet = new Map();
+    const tagMem = new Map(); // 名札の濃さと、上下どちらに出しているか
     const NPART = rainy ? 110 : 60;
     const parts = [];
     const pKind = rainy ? (season.key === "winter" ? "snowstorm" : "rain") : (season.particle ? season.particle.kind : null);
@@ -1027,6 +1044,16 @@ function RanchKairo({ stocks, quotes, onSelect }) {
       const org = toScreen(0, 0);
       ctx.drawImage(ground, Math.round(org.x), Math.round(org.y), worldW * z, worldH * z);
 
+      // こおった池のきらめき(冬だけ・ひと粒ずつ順にまたたく)
+      if (season.key === "winter") pond.forEach(([pi, pj], k) => {
+        if (k % 3) return;
+        const tw = reduced ? 0.6 : Math.max(0, Math.sin(now / 620 + k * 1.9));
+        if (tw < 0.35) return;
+        const q = toScreen(ox + isoX(pi, pj) + ((k * 7) % 13) - 6, oy + isoY(pi, pj) + ((k * 5) % 7) - 3), a = Math.max(1, Math.round(z)), l = Math.round((1 + tw * 2) * z);
+        ctx.fillStyle = `rgba(255,255,255,${tw.toFixed(2)})`;
+        ctx.fillRect(Math.round(q.x) - l, Math.round(q.y), l * 2 + a, a); ctx.fillRect(Math.round(q.x), Math.round(q.y) - l, a, l * 2 + a);
+      });
+
       const moods = {};
       crit.forEach((c, id) => {
         const s = stocksRef.current.find((x) => x.id === id);
@@ -1087,6 +1114,7 @@ function RanchKairo({ stocks, quotes, onSelect }) {
         });
       });
       treeSprites.forEach((tr) => sprites.push({ depth: tr.i + tr.j, cv: tr.cv, ax: tr.anchorX, ay: tr.anchorY, wi: tr.i, wj: tr.j, kind: "tree" }));
+      snowmen.forEach((m) => sprites.push({ depth: m.i + m.j, cv: m.cv, ax: m.anchorX, ay: m.anchorY, wi: m.i, wj: m.j, kind: "snowman" }));
       if (signSprite) sprites.push({ depth: signSprite.i + signSprite.j, cv: signSprite.cv, ax: signSprite.anchorX, ay: signSprite.anchorY, wi: signSprite.i, wj: signSprite.j, kind: "sign" });
       if (statueSprite) sprites.push({ depth: statueSprite.i + statueSprite.j, cv: statueSprite.cv, ax: statueSprite.anchorX, ay: statueSprite.anchorY, wi: statueSprite.i, wj: statueSprite.j, kind: "statue" });
       crit.forEach((c, id) => {
@@ -1100,6 +1128,7 @@ function RanchKairo({ stocks, quotes, onSelect }) {
       const callouts = []; // 注釈ラベル(研究所・森)
       const lamps = []; // 夜に窓のあかりが地面を照らす位置(シネマ時)
       const nameTags = []; // クリーチャーの名札(最後に描く)
+      let labelRects = []; // 研究所などの札が占めている場所(名札はここを避ける)
       sprites.forEach((sp) => {
         if (sp.kind === "crit") {
           const { c, s, id } = sp;
@@ -1127,7 +1156,7 @@ function RanchKairo({ stocks, quotes, onSelect }) {
           const nm = (s.shiny ? "✨" : "") + clip(s.name, 8);
           ctx.font = "bold 10px sans-serif";
           const tw2 = ctx.measureText(nm).width + 8;
-          nameTags.push({ nm, x: scr.x, y: scr.y, tw2 });
+          nameTags.push({ id, nm, x: scr.x, y: scr.y, top: scr.y - h, tw2 });
           hitRects.push({ x: scr.x - Math.max(w, tw2) / 2, y: scr.y - h - 4, w: Math.max(w, tw2), h: h + 22, id });
           c.scr = { x: scr.x, y: scr.y - h - bob - workBob };
         } else {
@@ -1214,17 +1243,35 @@ function RanchKairo({ stocks, quotes, onSelect }) {
           const f = toScreen(ox + isoX((forest.i0 + forest.i1) / 2, forest.j0 + 1), oy + isoY((forest.i0 + forest.i1) / 2, forest.j0 + 1));
           callouts.push({ x: f.x, y: f.y, title: "やせいの森", sub: `ウォッチ ${watchers.length}匹`, accent: "#86efac" });
         }
-        // 全体表示(いちばん引いた段階)では研究所の札が重なって読めないので出さない(名札は出す)
-        if (zoomIdxRef.current > 0) drawCallouts(ctx, callouts, cw, chh);
+        // 札は重ならない場所へ逃がす。いちばん引いた段階では研究所の札だけ(名前のみの小さい札)にする
+        const far = zoomIdxRef.current === 0;
+        labelRects = drawCallouts(ctx, callouts, cw, chh, { compact: far });
+        if (far) nameTags.length = 0;
       }
-      nameTags.forEach((t) => {
+      /* クリーチャーの名札: 手前の子から、足もと→頭の上の順に空いている所へ。どちらも埋まっていれば出さない。
+         歩いて重なったときにパッと消えないよう、濃さをなめらかに変える */
+      const taken = [...labelRects];
+      nameTags.sort((a, b) => b.y - a.y).forEach((t) => {
+        const w = Math.round(t.tw2), x = Math.round(t.x - w / 2);
+        const free = (y) => !taken.some((r) => x < r.x + r.w + 2 && x + w + 2 > r.x && y < r.y + r.h + 1 && y + 14 > r.y);
+        const mem = tagMem.get(t.id) || { a: 0, up: false };
+        const spots = mem.up ? [t.top - 17, t.y + 4] : [t.y + 4, t.top - 17]; // 前と同じ側を優先(上下に行き来しない)
+        const y = spots.find(free);
+        const show = y !== undefined;
+        if (show) { mem.up = y === t.top - 17; taken.push({ x, y, w, h: 13 }); }
+        mem.a = Math.max(0, Math.min(1, mem.a + (show ? 1 : -1) * dt * 5));
+        tagMem.set(t.id, mem);
+        if (mem.a <= 0.02) return;
+        const ty = Math.round(show ? y : mem.up ? t.top - 17 : t.y + 4);
+        ctx.globalAlpha = mem.a;
         ctx.font = "bold 10px sans-serif";
         ctx.fillStyle = "rgba(14,17,34,.72)";
-        ctx.fillRect(Math.round(t.x - t.tw2 / 2), Math.round(t.y + 4), Math.round(t.tw2), 13);
+        ctx.fillRect(x, ty, w, 13);
         ctx.fillStyle = "#fff";
         ctx.textAlign = "center";
-        ctx.fillText(t.nm, Math.round(t.x), Math.round(t.y + 14));
+        ctx.fillText(t.nm, Math.round(t.x), ty + 10);
         ctx.textAlign = "start";
+        ctx.globalAlpha = 1;
       });
 
       if (parts.length > 0) {

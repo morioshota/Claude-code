@@ -41,6 +41,7 @@ function PixelCrown() {
 }
 import { TYPES, RARITIES } from "../data/constants.js";
 import { calcLevel, stageOf, rarityOf, urFxOf, freshInfo } from "../lib/stock.js";
+import { sceneUrl } from "../lib/scenery.js";
 import { registerCard, setPointer, clearPointer } from "../lib/cardfx.js";
 import { hashStr } from "../lib/util.js";
 import { PLAN_STEPS, nextReviewOf } from "../lib/plan.js";
@@ -92,6 +93,7 @@ function DexCard({ stock, onClick, stopLossState, aimState }) {
 
   useEffect(() => registerCard(rootRef.current), []);
 
+  const onScene = { background: "rgba(10,13,28,.66)", borderRadius: 6, padding: "0 5px", lineHeight: 1.5 };
   const layer = { position: "absolute", inset: 0, borderRadius: RADIUS, pointerEvents: "none" };
 
   return (
@@ -134,6 +136,10 @@ function DexCard({ stock, onClick, stopLossState, aimState }) {
             : aimHit ? "0 0 18px rgba(94,234,212,.45)"
             : !sold && stage.no >= 3 ? r.glow : "none",
         }} />
+        {/* 🖼 タイプごとの風景(動かない絵。lib/scenery.js)。下はカードの地色へ溶かす */}
+        <div className="kzScene" style={{ position: "absolute", inset: 2, bottom: "auto", aspectRatio: "4 / 3", borderRadius: `${RADIUS - 2}px ${RADIUS - 2}px 0 0`, pointerEvents: "none",
+          backgroundImage: `linear-gradient(180deg, rgba(10,13,28,.62) 0%, rgba(10,13,28,.2) 24%, rgba(10,13,28,.12) 62%, #12152a 99%), url(${sceneUrl(stock.type)})`,
+          backgroundSize: "100% 100%" }} />
         {over && (
           <div style={{ ...layer, background: HAZARD_STRIPES, backgroundSize: "31px 31px", animation: "kzHazard 1.6s linear infinite" }} />
         )}
@@ -207,8 +213,9 @@ function DexCard({ stock, onClick, stopLossState, aimState }) {
             {stage.no >= 4 && !sold && (
               <div style={{ position: "absolute", left: "50%", top: "50%", transform: "translate(-50%, -50%)", pointerEvents: "none" }}><PixelCrown /></div>
             )}
-            <span style={{ fontFamily: "'DotGothic16', monospace", fontSize: 11, color: "#6b7394" }}>No.{String(stock.no).padStart(3, "0")}</span>
-            <RarityBadge rarity={rank} size={13} />
+            {/* 風景の上でも読めるよう、文字の下に暗い地を敷く */}
+            <span style={{ ...onScene, fontFamily: "'DotGothic16', monospace", fontSize: 10.5, color: "#c7cdec" }}>No.{String(stock.no).padStart(3, "0")}</span>
+            <span style={onScene}><RarityBadge rarity={rank} size={13} /></span>
           </div>
           {/* クリーチャーはさらに手前(いちばん浮く層) */}
           <div className="kzCardHero" style={{
@@ -221,7 +228,7 @@ function DexCard({ stock, onClick, stopLossState, aimState }) {
           <div style={{ textAlign: "center", marginBottom: 4 }}>
             <span style={{
               fontFamily: "'DotGothic16', monospace", fontSize: 9.5, letterSpacing: 1,
-              color: stage.no >= 4 ? "#ffd166" : stage.no >= 3 ? t.color : "#5b6284",
+              color: stage.no >= 4 ? "#ffd166" : stage.no >= 3 ? t.color : "#aab2d5", background: "rgba(10,13,28,.78)",
               border: `1px solid ${stage.no >= 4 ? "#ffd166" : stage.no >= 3 ? t.color : "#333a5c"}55`,
               borderRadius: 999, padding: "1px 8px",
             }}>

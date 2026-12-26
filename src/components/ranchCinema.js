@@ -144,31 +144,39 @@ const hexA = (hex, a) => {
 
 /* ---- 注釈ラベル(細い線でつないだガラス調の札) ----
    items: [{ x, y, title, sub, accent }] … x,y は指し示す点(CSSピクセル)。
-   札どうしが重なるときは上へ逃がす。ぼかしの後に描くので常にくっきり */
-export function drawCallouts(ctx, items, cw, chh) {
+   札どうしが重なるときは、上・ななめ上・下の順に空いている所を探す。無ければ短い札(名前だけ)で探し、
+   それでも無ければ出さない(重なって両方読めなくなるより良い)。ぼかしの後に描くので常にくっきり。
+   compact=名前だけの札(引いた画面用)。返り値は札が占めた場所 [{x,y,w,h}] */
+export function drawCallouts(ctx, items, cw, chh, { compact = false } = {}) {
   const placed = [];
   const sorted = [...items].sort((a, b) => b.y - a.y); // 手前(下)から置く
   sorted.forEach((it) => {
+    if (it.y < 0 || it.y > chh + 40 || it.x < -40 || it.x > cw + 40) return; // 指す点が画面外なら出さない
     ctx.font = "bold 11px 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif";
     const tw = ctx.measureText(it.title).width;
     ctx.font = "10px 'DotGothic16', ui-monospace, monospace";
     const sw = it.sub ? ctx.measureText(it.sub).width : 0;
-    const w = Math.ceil(16 + tw + (it.sub ? 8 + sw : 0) + 8), h = 20;
-    let lx = Math.max(4, Math.min(cw - w - 4, it.x - w / 2));
-    let ly = it.y - 30 - h;
-    for (let k = 0; k < 6; k++) {
-      const hit = placed.find((p) => lx < p.x + p.w + 4 && lx + w + 4 > p.x && ly < p.y + p.h + 3 && ly + h + 3 > p.y);
-      if (!hit) break;
-      ly = hit.y - h - 5;
+    const h = 20;
+    let w = 0, lx = 0, ly = 0, sub = false, ok = false;
+    for (const withSub of compact || !it.sub ? [false] : [true, false]) {
+      sub = withSub;
+      w = Math.ceil(16 + tw + (sub ? 8 + sw : 0) + 8);
+      const up = compact ? 12 : 30, side = w * 0.55;
+      for (const [dx, dy] of [[0, -up - h], [0, -up - h * 2 - 5], [-side, -up - h], [side, -up - h], [-side, -up - h * 2 - 5], [side, -up - h * 2 - 5], [0, -up - h * 3 - 10], [0, 14], [0, 39]]) {
+        lx = Math.max(4, Math.min(cw - w - 4, it.x - w / 2 + dx)); ly = it.y + dy;
+        if (ly < 4 || ly + h > chh - 4) continue;
+        ok = !placed.some((p) => lx < p.x + p.w + 4 && lx + w + 4 > p.x && ly < p.y + p.h + 3 && ly + h + 3 > p.y);
+        if (ok) break;
+      }
+      if (ok) break;
     }
-    if (it.y < 0 || it.y > chh + 40 || it.x < -40 || it.x > cw + 40) return; // 指す点が画面外なら出さない
-    if (ly < 4) ly = it.y + 14; // 上に場所がなければ点の下に出す(画面の上端で消えないように)
+    if (!ok) return;
     placed.push({ x: lx, y: ly, w, h });
 
     // 指し示す点と細い線
     ctx.strokeStyle = "rgba(235,242,255,.75)";
     ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(it.x + 0.5, it.y); ctx.lineTo(it.x + 0.5, ly > it.y ? ly : ly + h); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(it.x + 0.5, it.y); ctx.lineTo(Math.max(lx + 6, Math.min(lx + w - 6, it.x)) + 0.5, ly > it.y ? ly : ly + h); ctx.stroke();
     ctx.fillStyle = "#ffffff";
     ctx.beginPath(); ctx.arc(it.x + 0.5, it.y, 2.2, 0, 6.29); ctx.fill();
     ctx.fillStyle = "rgba(255,255,255,.25)";
@@ -189,11 +197,12 @@ export function drawCallouts(ctx, items, cw, chh) {
     ctx.font = "bold 11px 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif";
     ctx.textBaseline = "middle";
     ctx.fillText(it.title, lx + 16, ly + h / 2 + 0.5);
-    if (it.sub) {
+    if (sub) {
       ctx.fillStyle = "rgba(190,205,235,.85)";
       ctx.font = "10px 'DotGothic16', ui-monospace, monospace";
       ctx.fillText(it.sub, lx + 16 + tw + 8, ly + h / 2 + 0.5);
     }
     ctx.textBaseline = "alphabetic";
   });
+  return placed;
 }

@@ -15,6 +15,7 @@ import { SELL_REASONS, tradeOf, reviewRangeOf, reviewFactsOf, daysBetween } from
 import { today } from "../lib/util.js";
 import { niceTicks } from "./Analysis.jsx";
 import { SectionFx, PAGE_FX_RANK } from "./SectionFx.jsx";
+import { GradPhoto } from "./GradPhoto.jsx";
 
 const mono = "'DotGothic16', monospace";
 const labelStyle = { fontFamily: mono, fontSize: 11, color: "#8b93b8", letterSpacing: 1.5, display: "block", marginTop: 12, marginBottom: 4 };
@@ -283,12 +284,13 @@ function AlbumCard({ stock, onSelect, onSaveLesson, onSaveTrade }) {
   const jp = /^[0-9]/.test(String(stock.code || ""));
 
   return (
-    <SectionFx rank={PAGE_FX_RANK} color={t.color} style={{ background: "linear-gradient(160deg, #141830 0%, #0e1122 70%)", border: "1.5px solid #2a3050", borderRadius: 14, padding: 14 }}>
-      <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
-        <button onClick={() => onSelect(stock.id)} style={{ all: "unset", cursor: "pointer", filter: `drop-shadow(0 0 8px ${t.color}66)` }} title="詳細を開く">
-          <Creature stock={stock} size={62} />
-        </button>
-        <div style={{ flex: 1, minWidth: 0 }}>
+    <SectionFx rank={PAGE_FX_RANK} color={t.color} className="kzAlbumPage" style={{ border: "1.5px solid #4a3d52", borderRadius: 14, padding: "20px 14px 14px" }}>
+      {/* 📷 卒業の記念写真(2026-12): 育った研究所の前で。タップで詳細 */}
+      <button onClick={() => onSelect(stock.id)} title="詳細を開く" style={{ all: "unset", cursor: "pointer", display: "block", width: "100%" }}>
+        <GradPhoto stock={stock} />
+      </button>
+      <div style={{ marginTop: 14 }}>
+        <div style={{ minWidth: 0, textAlign: "center" }}>
           <div style={{ fontSize: 15, fontWeight: 800, color: "#f2f4ff" }}>
             {stock.shiny ? "✨" : ""}{stock.name} <span style={{ fontSize: 11, color: "#6b7394", fontWeight: 400 }}>{stock.code}</span>
           </div>
@@ -298,7 +300,7 @@ function AlbumCard({ stock, onSelect, onSaveLesson, onSaveTrade }) {
               {stock.gradOf && stock.ownerStatus !== "sold" ? `（いまは図鑑で${stock.ownerStatus === "hold" ? "ふたたび保有中" : "ふたたびウォッチ中"}）` : ""}
             </div>
           )}
-          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 4 }}>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", justifyContent: "center", flexWrap: "wrap", marginTop: 4 }}>
             <TypeChip typeKey={stock.type} small />
             <span style={{ fontFamily: mono, fontSize: 10.5, color: t.color }}>Lv.{lv}「{stage.name}」まで到達</span>
           </div>
@@ -423,7 +425,7 @@ export function AlbumView({ stocks, onSelect, onSaveLesson, onSaveTrade }) {
         🎓 卒業生 {grads.length}名 — 手放した銘柄の売買の記録と学びのアルバム。数字は事実の記録で、良し悪しの判定はしていません
       </div>
       <AlbumTotals grads={grads} />
-      <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))" }}>
+      <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fill, minmax(min(300px, 100%), 1fr))" }}>
         {grads.map((s) => (
           <AlbumCard key={s.id} stock={s} onSelect={onSelect} onSaveLesson={onSaveLesson} onSaveTrade={onSaveTrade} />
         ))}
