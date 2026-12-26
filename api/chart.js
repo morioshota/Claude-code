@@ -7,7 +7,7 @@
  */
 
 const YF_BASE = process.env.YAHOO_BASE_URL || "https://query1.finance.yahoo.com";
-const SYMBOL_RE = /^[A-Za-z0-9][A-Za-z0-9.\-^]{0,11}$/;
+const SYMBOL_RE = /^\^?[A-Za-z0-9][A-Za-z0-9.\-^]{0,11}$/;
 
 // 期間 → Yahooのrange/interval。長期ほど粗い足にして転送量を抑える
 const RANGES = {

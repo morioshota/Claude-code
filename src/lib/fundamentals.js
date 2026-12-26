@@ -183,7 +183,10 @@ const CHART_TTL_MS = 60 * 60 * 1000;
 
 export const fetchChart = async (stock, range, { force = false } = {}) => {
   const symbol = symbolFor(stock);
-  if (!symbol) return null;
+  return symbol ? fetchChartSymbol(symbol, range, { force }) : null;
+};
+/* シンボルを直接指定して取る(指数 ^N225 など) */
+export const fetchChartSymbol = async (symbol, range, { force = false } = {}) => {
   if (!force) {
     try {
       const cached = JSON.parse(localStorage.getItem(chartKey(symbol, range)) || "null");

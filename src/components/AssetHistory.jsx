@@ -10,9 +10,9 @@
    ＋と−は赤/緑ではなく、評価を連想させない2色(空色/薄紫)で区別する。為替換算はしない */
 import { useState, useEffect, useRef, useMemo } from "react";
 import { TYPES } from "../data/constants.js";
-import { CHART_RANGES } from "../lib/fundamentals.js";
+import { CHART_RANGES, fetchChartSymbol } from "../lib/fundamentals.js";
 import { fmtMoney, fmtPct } from "../lib/holdings.js";
-import { positionsOf, fetchCharts, buildHistory, flowBetween, stockFlows, firstHoldDate, rangeForSince } from "../lib/portfolio.js";
+import { positionsOf, fetchCharts, buildHistory, flowBetween, stockFlows, benchmarkMoves, firstHoldDate, rangeForSince } from "../lib/portfolio.js";
 import { niceTicks } from "./Analysis.jsx";
 import { Help } from "./ui.jsx";
 import { SectionFx, PAGE_FX_RANK } from "./SectionFx.jsx";
@@ -53,6 +53,12 @@ const RANGES = [
   ...CHART_RANGES.slice(0, 3), { key: "ytd", label: "年初来" }, CHART_RANGES[3],
   ...CHART_RANGES.slice(4), { key: "all", label: "全期間" }, { key: "custom", label: "📅 期間指定" },
 ];
+// 比べる指数(2026-12)。TOPIXそのものは取得元に無いので、連動するETFの値を使う
+const BENCH = {
+  JPY: [{ key: "^N225", label: "日経平均" }, { key: "1306.T", label: "TOPIX連動ETF" }],
+  USD: [{ key: "^GSPC", label: "S&P500" }, { key: "^IXIC", label: "ナスダック総合" }],
+};
+const BENCH_COL = "#f9a8d4";
 const isoDay = (t) => new Date(t + 9 * 3600e3).toISOString().slice(0, 10); // 日本時間の日付
 const loadCustom = () => {
   try { const c = JSON.parse(localStorage.getItem("kabu-asset-custom") || "null"); if (c && c.from) return c; } catch (e) { /* 既定へ */ }
@@ -116,6 +122,19 @@ export function AssetHistory({ stocks, onSelect }) {
     return out;
   }, [charts, positions, since, until]);
   const curs = Object.keys(hists);
+  // 指数との比較(この期間の損益の見方のときだけ取りに行く)。選んだ指数は通貨ごとに覚える。"off"=比べない
+  const [benchSel, setBenchSel] = useState(() => { try { return { JPY: "^N225", USD: "^GSPC", ...JSON.parse(localStorage.getItem("kabu-asset-bench") || "{}") }; } catch (e) { return { JPY: "^N225", USD: "^GSPC" }; } });
+  const [bench, setBench] = useState({}); // { "^N225|1y": 終値の点 | null }
+  const bCur = hists[cur] ? cur : curs[0];
+  const bSym = mode === "total" && bCur && BENCH[bCur] ? benchSel[bCur] : "off";
+  const bKey = `${bSym}|${fetchKey}`;
+  useEffect(() => {
+    if (bSym === "off") return undefined;
+    let alive = true;
+    fetchChartSymbol(bSym, fetchKey, { force: reload > 0 }).then((d) => { if (alive) setBench((m) => ({ ...m, [`${bSym}|${fetchKey}`]: d ? d.points : null })); });
+    return () => { alive = false; };
+  }, [bSym, fetchKey, reload]);
+  const chooseBench = (k) => { const n = { ...benchSel, [bCur]: k }; setBenchSel(n); try { localStorage.setItem("kabu-asset-bench", JSON.stringify(n)); } catch (e) { /* 表示だけ */ } };
   const cc = hists[cur] ? cur : curs[0];
   const H = cc ? hists[cc] : null;
 
@@ -208,11 +227,13 @@ export function AssetHistory({ stocks, onSelect }) {
   // この期間の損益: 期間のはじめを0とした「含み損益＋確定した損益」の増減
   const T0 = P0.pnl + P0.realized;
   const totalOf = (p) => p.pnl + p.realized - T0;
+  const benchLine = mode === "total" && bSym !== "off" ? benchmarkMoves(pts, bench[bKey]) : null;
+  const benchName = ((BENCH[cc] || []).find((b) => b.key === bSym) || {}).label;
 
   // 見方ごとの縦軸
   let lo, hi;
   if (mode === "value") { lo = Math.min(...pts.map((p) => Math.min(p.value, p.cost))); hi = Math.max(...pts.map((p) => Math.max(p.value, p.cost))); lo = Math.max(0, lo - (hi - lo) * 0.15); }
-  else if (mode === "total") { lo = Math.min(0, ...pts.map(totalOf)); hi = Math.max(0, ...pts.map(totalOf)); }
+  else if (mode === "total") { const all = [...pts.map(totalOf), ...(benchLine || [])]; lo = Math.min(0, ...all); hi = Math.max(0, ...all); }
   else if (mode === "pnl") { lo = Math.min(0, ...pts.map((p) => p.loss)); hi = Math.max(0, ...pts.map((p) => p.gain)); }
   else { lo = 0; hi = Math.max(...pts.map((p) => p.value)); }
   const tk = niceTicks(lo, hi, 4);
@@ -482,6 +503,7 @@ export function AssetHistory({ stocks, onSelect }) {
             <g>
               <path d={band((p) => Math.max(0, totalOf(p)), () => 0)} fill={PLUS} fillOpacity="0.28" />
               <path d={band(() => 0, (p) => Math.min(0, totalOf(p)))} fill={MINUS} fillOpacity="0.32" />
+              {benchLine && <path data-bench d={benchLine.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("")} fill="none" stroke={BENCH_COL} strokeWidth="1.8" strokeDasharray="6 3" strokeLinejoin="round" />}
               <path d={path(totalOf)} fill="none" stroke="#f2f4ff" strokeWidth="2.2" strokeLinejoin="round" />
             </g>
           )}
@@ -511,10 +533,30 @@ export function AssetHistory({ stocks, onSelect }) {
           <line x1={x(i0)} x2={x(i0)} y1={PADT - 4} y2={PLOTB} stroke="#dfe4ff" strokeOpacity={idx === null ? 0.18 : 0.55} strokeDasharray="3 3" />
           {mode === "value" && <><circle cx={x(i0)} cy={y(P.cost)} r="3.5" fill={COST} /><circle cx={x(i0)} cy={y(P.value)} r="5" fill="#fff" stroke={GOLD} strokeWidth="2" /></>}
           {mode === "pnl" && <><circle cx={x(i0)} cy={y(P.gain)} r="3.5" fill={PLUS} /><circle cx={x(i0)} cy={y(P.loss)} r="3.5" fill={MINUS} /><circle cx={x(i0)} cy={y(P.pnl)} r="5" fill="#fff" stroke="#0e1122" strokeWidth="2" /></>}
+          {benchLine && <circle cx={x(i0)} cy={y(benchLine[i0])} r="4" fill={BENCH_COL} />}
           {mode === "total" && <circle cx={x(i0)} cy={y(totalOf(P))} r="5" fill="#fff" stroke="#0e1122" strokeWidth="2" />}
           {mode === "stack" && <circle cx={x(i0)} cy={y(P.value)} r="5" fill="#fff" stroke={GOLD} strokeWidth="2" />}
         </svg>
       </div>
+      {mode === "total" && (
+        <div data-bench-box style={{ marginTop: 8, border: "1px solid #232a4a", borderRadius: 10, padding: "8px 11px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap", marginBottom: 6 }}>
+            <span style={{ fontSize: 10.5, color: "#8b93b8", marginRight: 2 }}>指数と並べる</span>
+            {[...(BENCH[cc] || []), { key: "off", label: "なし" }].map((b) => <button key={b.key} onClick={() => chooseBench(b.key)} style={{ ...chip(benchSel[cc] === b.key, b.key === "off" ? "#8b93b8" : BENCH_COL), padding: "2px 9px", fontSize: 10.5 }}>{b.label}</button>)}
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", gap: "3px 10px", fontSize: 12, color: "#c7cdec", fontVariantNumeric: "tabular-nums" }}>
+            <span><b style={{ color: "#f2f4ff" }}>━</b> あなたの株（{fullDate(P.date)}まで）</span><b data-bench-mine style={{ color: "#f2f4ff" }}>{fmtMoney(totalOf(P), cc, true)}</b>
+            {bSym !== "off" && <><span><b style={{ color: BENCH_COL }}>┅</b> 同じ日に同じ金額を{benchName}に入れていたら</span><b data-bench-value style={{ color: BENCH_COL }}>{benchLine ? fmtMoney(benchLine[i0], cc, true) : bench[bKey] === undefined ? "取得中…" : "取得できず"}</b></>}
+          </div>
+          {bSym !== "off" && (
+            <Help label="指数との比べ方" style={{ marginTop: 3 }}>
+              期間のはじめの時価ぶんを指数で持っていたことにして、株を買った日には同じ金額を指数に足し、売った日には同じ金額を引き出した、として計算した試算です。
+              配当・手数料・税金は、どちらにも入れていません（配当の多い株ほど、実際より低く出ます）。
+            </Help>
+          )}
+          <div style={{ fontSize: 10, color: "#5b6284", marginTop: 2 }}>過去の値動きを並べた事実で、今後の成績や売買の推奨を示すものではありません</div>
+        </div>
+      )}
       {/* 凡例 */}
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", fontSize: 10.5, color: "#8b93b8", marginTop: 6 }}>
         {mode === "value" && <><span><b style={{ color: GOLD }}>━</b> 時価</span><span><b style={{ color: COST }}>┅</b> 取得額</span><span><b style={{ color: PLUS }}>■</b> 取得額より上（含み益）</span><span><b style={{ color: MINUS }}>■</b> 取得額より下（含み損）</span></>}

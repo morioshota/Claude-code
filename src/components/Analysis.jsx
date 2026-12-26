@@ -8,12 +8,13 @@
 
 import { TotalPnl } from "./TotalPnl.jsx";
 import { useState, useEffect, useRef } from "react";
-import { Creature, TypeChip, btnStyle } from "./ui.jsx";
+import { Creature, TypeChip, btnStyle, Help } from "./ui.jsx";
 import { AssetHistory } from "./AssetHistory.jsx";
 import { SectionFx, PAGE_FX_RANK } from "./SectionFx.jsx";
 import { fetchQuote } from "../lib/quotes.js";
 import { earningsOf, fetchEarningsMoves, moveOf } from "../lib/earnings.js";
-import { fmtMoney, fmtPct } from "../lib/holdings.js";
+import { fmtMoney, fmtPct, stopLossRuleOf } from "../lib/holdings.js";
+import { myTradesOf } from "../lib/portfolio.js";
 import { TYPES } from "../data/constants.js";
 import {
   METRIC_GROUPS, METRIC_BY_KEY, ALL_METRIC_KEYS, RATING_LABEL, CHART_RANGES,
@@ -111,7 +112,16 @@ function PriceChart({ stock, color, reload }) {
   const avg = stock.status === "hold" && Number(stock.avgPrice) > 0 ? Number(stock.avgPrice) : null;
   const span0 = hi0 - lo0 || hi0 * 0.02 || 1;
   const showAvg = avg !== null && avg > lo0 - span0 * 0.35 && avg < hi0 + span0 * 0.35;
-  const lo1 = showAvg ? Math.min(lo0, avg) : lo0, hi1 = showAvg ? Math.max(hi0, avg) : hi0;
+  // 自分で決めた線(2026-12): 撤退ライン/にげるライン(保有中)と、指値(ウォッチ中)。表示範囲から遠いものは線を引かず、下に文字で出す
+  const rule = stock.status === "hold" ? stopLossRuleOf(stock) : null;
+  const myLines = [
+    ...(rule ? [{ v: rule.price, label: rule.kind === "price" ? "撤退ライン" : `にげるライン ${rule.pct}%`, color: "#fca5a5" }] : []),
+    ...(stock.status === "watch" && stock.plan && Array.isArray(stock.plan.entries) ? stock.plan.entries.filter((e) => Number(e.price) > 0).map((e) => ({ v: Number(e.price), label: `指値 ${e.label || ""}`.trim(), color: "#5eead4" })) : []),
+  ].map((l) => ({ ...l, near: l.v > lo0 - span0 * 0.35 && l.v < hi0 + span0 * 0.35 }));
+  const trades = myTradesOf(stock).filter((t) => t.date >= pts[0][0] && t.date <= pts[pts.length - 1][0] && t.price > 0);
+  // 売買の値も範囲に入れる(遠すぎる値は上下の端に置く)
+  const inR = [...(showAvg ? [avg] : []), ...myLines.filter((l) => l.near).map((l) => l.v), ...trades.map((t) => t.price).filter((v) => v > lo0 - span0 * 0.35 && v < hi0 + span0 * 0.35)];
+  const lo1 = Math.min(lo0, ...inR), hi1 = Math.max(hi0, ...inR);
   const { ticks, lo, hi } = niceTicks(lo1, hi1, 4);
   const span = hi - lo || 1;
   const plotR = W - PADR, plotB = H - PADB;
@@ -212,6 +222,8 @@ function PriceChart({ stock, color, reload }) {
               <line x1={PADL} y1={y(avg)} x2={plotR} y2={y(avg)} stroke="#c7cdec" strokeOpacity="0.55" strokeWidth="1" strokeDasharray="5 4" />
             </g>
           )}
+          {/* 自分で決めた線。売買の指示ではなく、決めた値の位置だけ */}
+          {myLines.filter((l) => l.near).map((l) => <line key={l.label} data-my-line x1={PADL} y1={y(l.v)} x2={plotR} y2={y(l.v)} stroke={l.color} strokeOpacity="0.6" strokeWidth="1" strokeDasharray="8 3" />)}
           {/* 決算日(自分の🗓決算日の欄=事実)。単色の点線と「決」。選んでいる日だけ少し濃く */}
           {earnX.map((e) => (
             <g key={e.d} pointerEvents="none">
@@ -233,11 +245,25 @@ function PriceChart({ stock, color, reload }) {
                 stroke="#0e1122" strokeWidth="3" strokeLinejoin="round" style={{ paintOrder: "stroke" }}>{lb} {fmtAxis(v)}</text>
             </g>
           ))}
-          {/* 平均取得単価のラベルは線より手前に置く(折れ線が文字を横切って読めなくなるため) */}
-          {showAvg && (
-            <text x={PADL + 4} y={y(avg) - 5} fontSize="10.5" fill="#c7cdec"
-              stroke="#0e1122" strokeWidth="3.5" strokeLinejoin="round" style={{ paintOrder: "stroke" }}>平均取得単価 {fmtAxis(avg)}</text>
-          )}
+          {/* 線のラベルは折れ線より手前に(文字を横切って読めなくなるため)。近い線どうしは左右に振り分けて重ならないようにする */}
+          {[...(showAvg ? [{ v: avg, label: "平均取得単価", color: "#c7cdec" }] : []), ...myLines.filter((l) => l.near)].sort((a, b) => b.v - a.v).reduce((acc, l) => {
+            const yy = y(l.v), clash = acc.filter((o) => Math.abs(o.yy - yy) < 13);
+            const side = clash.some((o) => o.side === "L") ? "R" : "L";
+            return [...acc, { ...l, yy, side, dy: clash.length > 1 ? 13 : -5 }];
+          }, []).map((l) => (
+            <text key={l.label} x={l.side === "L" ? PADL + 4 : plotR - 4} y={l.yy + l.dy} textAnchor={l.side === "L" ? "start" : "end"} fontSize="10.5" fill={l.color}
+              stroke="#0e1122" strokeWidth="3.5" strokeLinejoin="round" style={{ paintOrder: "stroke" }}>{l.label} {fmtAxis(l.v)}</text>
+          ))}
+          {/* 自分の売買(📒売買の記録・購入日・売却日)。約定した日と値段の位置に置く */}
+          {trades.map((t, k) => {
+            const cy = Math.max(PADT + 7, Math.min(plotB - 22, y(t.price))), col = t.kind === "buy" ? "#ffd166" : "#e2e8f0";
+            return (
+              <g key={k} data-my-trade={t.kind} pointerEvents="none">
+                <circle cx={xOfDate(t.date)} cy={cy} r="8" fill="#0e1122" stroke={col} strokeWidth="1.5" />
+                <text x={xOfDate(t.date)} y={cy + 3.5} textAnchor="middle" fontSize="9.5" fontWeight="700" fill={col}>{t.kind === "buy" ? "買" : "売"}</text>
+              </g>
+            );
+          })}
           {/* 最新値: 右端のラベル */}
           <circle cx={x(pts.length - 1)} cy={y(last[1])} r="4" fill={color} />
           <circle cx={x(pts.length - 1)} cy={y(last[1])} r="8" fill={color} fillOpacity="0.22" className="kzChartPulse" />
@@ -257,6 +283,15 @@ function PriceChart({ stock, color, reload }) {
           )}
         </svg>
       </div>
+      {(trades.length > 0 || myLines.some((l) => !l.near)) && (
+        <div style={{ marginTop: 8, fontSize: 11.5, color: "#dfe4ff", lineHeight: 1.7, fontVariantNumeric: "tabular-nums" }}>
+          {trades.slice(-4).map((t, k) => (
+            <div key={k}><b style={{ color: t.kind === "buy" ? "#ffd166" : "#e2e8f0" }}>{t.kind === "buy" ? "買" : "売"}</b> <span style={{ color: "#8b93b8" }}>{fmtDate(t.date, true)}</span> {t.label} {t.shares.toLocaleString()}株 × {fmtVal(t.price)}{t.price < lo1 || t.price > hi1 ? <span style={{ fontSize: 10.5, color: "#8b93b8" }}>（値がグラフの外なので、端に表示）</span> : ""}</div>
+          ))}
+          {trades.length > 4 && <div style={{ fontSize: 10.5, color: "#8b93b8" }}>ほか{trades.length - 4}件（研究タブの📒売買の記録に全部あります）</div>}
+          {myLines.filter((l) => !l.near).map((l) => <div key={l.label} style={{ fontSize: 10.5, color: "#8b93b8" }}>{l.label} {fmtVal(l.v)} は、この期間の値動きから離れているので線を出していません</div>)}
+        </div>
+      )}
       {earnIn.length > 0 && (() => {
         const fmtPctSigned = (p) => `${p > 0 ? "+" : p < 0 ? "−" : "±"}${Math.abs(p).toFixed(1)}%`;
         const fd = (d) => { const [, m, dd] = String(d).split("-"); return `${Number(m)}/${Number(dd)}`; };
@@ -300,10 +335,12 @@ function PriceChart({ stock, color, reload }) {
         );
       })()}
       <div style={{ fontSize: 10, color: "#5b6284", marginTop: 4, lineHeight: 1.6 }}>
-        {earnIn.length > 0 && <>「決」は🗓決算日の欄の日付です。決算をはさんだ値動きは日足の終値から計算した事実で、決算の良し悪しの判定ではありません。</>}
-        {data.source}・終値ベース。なぞると日付と終値が出ます。
-        グラフは事実の推移で、値上がり/値下がりの判定はしていません
+        {data.source}・終値ベース。グラフは事実の推移で、値上がり/値下がりの判定や売買の推奨はしていません
       </div>
+      <Help label="グラフの見方">
+        なぞると日付と終値が出ます。「買」「売」は、あなたが記録した売買の日と値段です。撤退ライン・にげるライン・指値は、あなたが決めた値の位置です（株価は遅延データのため、実際の執行判断には使えません）。
+        「決」は🗓決算日の欄の日付です。決算をはさんだ値動きは日足の終値から計算した事実で、決算の良し悪しの判定ではありません。
+      </Help>
     </div>
   );
 }

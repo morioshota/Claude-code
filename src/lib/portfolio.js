@@ -187,6 +187,7 @@ export function benchmarkMoves(points, benchPts) {
   if (!benchPts || benchPts.length < 2) return null;
   let k = -1;
   const price = points.map((p) => { while (k + 1 < benchPts.length && benchPts[k + 1][0] <= p.date) k++; return k >= 0 ? benchPts[k][1] : benchPts[0][1]; });
+  if (price.some((v) => !(v > 0))) return null;
   let units = points[0].value / price[0], paid = points[0].value;
   return points.map((p, i) => {
     if (i > 0) {
@@ -196,6 +197,17 @@ export function benchmarkMoves(points, benchPts) {
     }
     return units * price[i] - paid;
   });
+}
+
+/* 株価チャートに重ねる「自分の売買」(2026-12)。前回までの卒業ぶんも含む。[{date, kind:"buy"|"sell", price, shares, label}] */
+export function myTradesOf(stock) {
+  const out = [];
+  positionsOf([stock]).forEach((p) => {
+    if (p.timeline) p.timeline.forEach((st) => { const t = st.trade; if (t.date) out.push({ date: t.date, kind: t.kind, price: Number(t.price), shares: Number(t.shares), label: t.initial ? "購入" : t.kind === "buy" ? "買い増し" : "一部売却" }); });
+    else if (p.from) out.push({ date: p.from, kind: "buy", price: p.avg, shares: p.shares, label: "購入" });
+    if (p.to && p.sellPrice) out.push({ date: p.to, kind: "sell", price: p.sellPrice, shares: p.shares, label: "売却" });
+  });
+  return out.sort((a, b) => a.date.localeCompare(b.date));
 }
 
 /* ---- 平均取得額(2026-11・オーナー選択「A」) ----

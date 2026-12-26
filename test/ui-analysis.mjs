@@ -1,6 +1,6 @@
 /* 画面のテスト: 分析タブ(銘柄ごとの一覧・グラフの見方・説明の「？」)とパーティ分析 */
 import assert from "node:assert/strict";
-import { openApp, openTab, runAll, makeStock, overflowX } from "./ui-helper.mjs";
+import { openApp, openTab, openCard, runAll, makeStock, overflowX } from "./ui-helper.mjs";
 const stocks = [
   makeStock(0, { name: "大きい会社", shares: 1000, avgPrice: 900, type: "build" }), makeStock(1, { name: "小さい会社", shares: 100, avgPrice: 1200, type: "life", buyDate: "2026-06-01" }),
   makeStock(2, { name: "売った会社", type: "tech", status: "sold", buyDate: "2026-03-01", soldAt: "2026-09-01", sellPrice: 1300, avgPrice: 1000 }), makeStock(3, { name: "ドルの会社", code: "VOO", type: "basket", shares: 2, avgPrice: 900 }),
@@ -33,6 +33,34 @@ await runAll([
     for (const m of ["この期間の損益", "含み損益", "積み上げ", "時価と取得額"]) { await page.getByRole("button", { name: m }).first().click(); await page.waitForTimeout(80); assert.ok(await overflowX(page) <= 0, m); }
     await page.getByRole("button", { name: "この期間の損益" }).first().click();
     assert.equal(await page.evaluate(() => localStorage.getItem("kabu-asset-mode")), "total");
+    assert.deepEqual(page.errors, []);
+  }],
+  ["この期間の損益に、指数の線を並べられる・消せる", async () => {
+    const page = await open();
+    await page.getByRole("button", { name: "この期間の損益" }).first().click();
+    await page.locator("[data-bench]").waitFor();
+    assert.match(await page.locator("[data-bench-value]").innerText(), /[+-][\d,]+円/);
+    const mine = yen(await page.locator("[data-bench-mine]").innerText()), total = yen(await page.getByText("（上の「損益の合計」と同じ）").locator("b").innerText());
+    assert.equal(mine, total);
+    await page.getByRole("button", { name: "TOPIX連動ETF" }).click(); await page.locator("[data-bench]").waitFor();
+    await page.locator("[data-bench-box]").getByRole("button", { name: "なし" }).click();
+    assert.equal(await page.locator("[data-bench]").count(), 0);
+    assert.deepEqual(page.errors, []);
+  }],
+  ["銘柄の株価チャートに、自分の売買と決めた線が出る", async () => {
+    const page = await openApp({ stocks: [
+      makeStock(0, { name: "売買した会社", avgPrice: 1020, trades: [{ id: "1", date: "2026-02-01", kind: "buy", shares: 100, price: 1010, initial: true }, { id: "2", date: "2026-05-01", kind: "buy", shares: 100, price: 1030 }, { id: "3", date: "2026-08-01", kind: "sell", shares: 100, price: 1060 }], plan: { exitPrice: 990 } }),
+      makeStock(1, { name: "待ってる会社", status: "watch", shares: "", avgPrice: "", buyDate: "", plan: { step: "designed", entries: [{ label: "打診", price: 1000 }, { label: "本命", price: 300 }] } }),
+    ] });
+    const toAnalysis = async (n) => { await openCard(page, n); await page.locator("[data-overlay]").getByText("📊 分析", { exact: true }).click(); await page.locator("[data-overlay] [data-my-line]").first().waitFor({ state: "attached" }); }; // 水平な線は高さ0なので「見える」とは判定されない
+    await toAnalysis("売買した会社");
+    assert.equal(await page.locator('[data-my-trade="buy"]').count(), 2); assert.equal(await page.locator('[data-my-trade="sell"]').count(), 1);
+    await page.getByText("撤退ライン 990").first().waitFor();
+    assert.ok(await overflowX(page) <= 0);
+    await page.getByLabel("閉じる").click();
+    await toAnalysis("待ってる会社");
+    assert.equal(await page.locator("[data-my-line]").count(), 1);
+    await page.getByText("指値 本命 300円 は、この期間の値動きから離れている").waitFor();
     assert.deepEqual(page.errors, []);
   }],
   ["説明は「？」で開く。推奨ではない旨は開かなくても見える", async () => {
