@@ -40,8 +40,9 @@ import { dueReviews } from "./lib/plan.js";
 import { PortfolioSummary } from "./components/PortfolioSummary.jsx";
 import { DailyView } from "./components/DailyView.jsx";
 import { applyTrades } from "./lib/lots.js";
-import { starsOf, calcLevel, stageOf, freshInfo, evalAchievements, discoveredSpecies, speciesKey, SPECIES_TOTAL, titleOf } from "./lib/stock.js";
-import { SpeciesDexModal } from "./components/SpeciesDex.jsx";
+import { starsOf, calcLevel, stageOf, freshInfo, evalAchievements, discoveredSpecies, speciesKey, titleOf } from "./lib/stock.js";
+import { CollectionDexModal } from "./components/CollectionDex.jsx";
+import { collectionOf } from "./lib/collection.js";
 import { withRebornInit } from "./lib/reborn.js";
 import { withGraduations, archiveGraduation, isGraduateId, ownerIdOf, updateGraduate } from "./lib/graduation.js";
 import { today, uid, daysSince } from "./lib/util.js";
@@ -589,6 +590,7 @@ export default function KabuDex() {
   ), sortKey, quotes);
 
   const due = dueForCheck(stocks);
+  const coll = collectionOf(stocks); // 📖 コレクション図鑑の数
   const holdCount = stocks.filter((s) => s.status === "hold").length;
   const watchCount = stocks.filter((s) => s.status === "watch").length;
   const totalLv = stocks.reduce((a, s) => a + calcLevel(s), 0);
@@ -942,7 +944,7 @@ export default function KabuDex() {
             <span title="ホカク済み" style={{ color: "#4ade80" }}>⭐{holdCount}</span>
             <span title="ウォッチ中" style={{ color: "#60a5fa" }}>👀{watchCount}</span>
             {/* 🔍 種族図鑑。タップで一覧へ */}
-            <button onClick={() => setPanel("species")} style={{ all: "unset", cursor: "pointer", color: "#5eead4" }}>🔍{discoveredSpecies(stocks).size}/{SPECIES_TOTAL}<span style={{ color: "#5b6284" }}> ›</span></button>
+            <button onClick={() => setPanel("species")} aria-label="コレクション図鑑" style={{ all: "unset", cursor: "pointer", color: "#5eead4" }}>📖{coll.got}/{coll.total}<span style={{ color: "#5b6284" }}> ›</span></button>
             {syncSt.on && (
               <span onClick={() => setPanel("data")} style={{ cursor: "pointer", fontSize: 11, color: syncSt.phase === "error" || syncSt.phase === "login" ? "#fca5a5" : "#7dd3fc" }}>
                 {syncSt.phase === "syncing" ? "☁️…" : syncSt.phase === "login" ? "☁️要ログイン" : syncSt.phase === "error" ? "☁️エラー" : "☁️✓"}
@@ -1106,14 +1108,18 @@ export default function KabuDex() {
             <PressButton key={k} color={c} onClick={() => setPanel(k)} style={{ padding: "6px 2px", fontSize: 11.5 }}>{l}</PressButton>
           ))}
         </div>
-        {filterOpen && (<>
-        {/* フィルタ */}
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 6 }}>
-          <FilterChip active={filterStatus === "all"} onClick={() => setFilterStatus("all")} color="#8b93b8">すべて</FilterChip>
-          {Object.entries(STATUSES).map(([k, s]) => (
-            <FilterChip key={k} active={filterStatus === k} onClick={() => setFilterStatus(filterStatus === k ? "all" : k)} color={s.color}>{s.icon} {s.label}</FilterChip>
-          ))}
+        {/* 状態の切り替え: いつも出しておき、1回押すだけで替わる(2026-12末・オーナー要望)。タイプは下の「しぼりこみ」 */}
+        <div data-status-tabs style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0,1fr))", gap: 5, marginBottom: 10 }}>
+          {[["all", "すべて", "#eef1ff", stocks.length], ["hold", "⭐ 保有", STATUSES.hold.color, holdCount], ["watch", "👀 ウォッチ", STATUSES.watch.color, watchCount], ["sold", "🕊️ リリース", "#cbd5e1", stocks.length - holdCount - watchCount]].map(([k, label, col, n]) => {
+            const on = filterStatus === k;
+            return (
+              <button key={k} data-status={k} aria-pressed={on} onClick={() => setFilterStatus(k)} style={{ appearance: "none", font: "inherit", cursor: "pointer", minWidth: 0, padding: "7px 1px 6px", borderRadius: 10, border: `1.5px solid ${on ? col : "#252b48"}`, background: on ? `${col}24` : "#0e1122", color: on ? col : "#8b93b8", fontSize: 11, fontWeight: 700, lineHeight: 1.35, whiteSpace: "nowrap" }}>
+                {label}<br /><span style={{ fontSize: 13, fontFamily: "'DotGothic16', monospace" }}>{n}</span>
+              </button>
+            );
+          })}
         </div>
+        {filterOpen && (<>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
           <FilterChip active={filterType === "all"} onClick={() => setFilterType("all")} color="#8b93b8">全タイプ</FilterChip>
           {Object.entries(TYPES).map(([k, t]) => (
@@ -1124,8 +1130,8 @@ export default function KabuDex() {
 
         {/* 並び替え */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 12 }}>
-          <button onClick={() => setFilterOpen(!filterOpen)} aria-expanded={filterOpen} style={{ all: "unset", cursor: "pointer", fontSize: 11.5, color: filterType !== "all" || filterStatus !== "all" ? "#ffd166" : "#8b93b8" }}>
-            {filterOpen ? "▲" : "▼"} しぼりこみ{filterStatus !== "all" ? `・${STATUSES[filterStatus].label}` : ""}{filterType !== "all" ? `・${TYPES[filterType].label}` : ""} <span style={{ color: "#5b6284" }}>{filtered.length}匹</span>
+          <button onClick={() => setFilterOpen(!filterOpen)} aria-expanded={filterOpen} style={{ all: "unset", cursor: "pointer", fontSize: 11.5, color: filterType !== "all" ? "#ffd166" : "#8b93b8" }}>
+            {filterOpen ? "▲" : "▼"} タイプでしぼる{filterType !== "all" ? `・${TYPES[filterType].label}` : ""} <span style={{ color: "#5b6284" }}>{filtered.length}匹</span>
           </button>
           <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11.5, color: "#8b93b8" }}>
             ↕ 並び
@@ -1198,7 +1204,7 @@ export default function KabuDex() {
         <AiAssistant stock={selected} onSaveAsNote={saveAiDraft} onClose={() => setPanel(null)} />
       )}
       {panel === "party" && <PartyModal stocks={stocks} quotes={quotes} onClose={() => setPanel(null)} />}
-      {panel === "species" && <SpeciesDexModal stocks={stocks} onSelect={openDetail} onClose={() => setPanel(null)} />}
+      {panel === "species" && <CollectionDexModal stocks={stocks} onSelect={openDetail} onClose={() => setPanel(null)} />}
       {panel === "badges" && <BadgeModal stocks={stocks} stamps={stamps.length} onClose={() => setPanel(null)} />}
       {panel === "data" && <DataPortModal stocks={stocks} onExport={exportAll} onImport={importAll} onBackupDone={markBackupDone} specials={getSpecials()} specialsVer={specialsVer} onSpecialPack={importSpecialPack} onClearSpecials={removeSpecialPack} onClose={() => setPanel(null)} />}
       {panel === "check" && <TriggerCheckModal due={due} onAnswer={answerTriggerCheck} onClose={() => setPanel(null)} />}

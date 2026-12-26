@@ -80,6 +80,9 @@ export function settleReborn(stock, acceptLook, acceptFx = false) {
   if (!offer || (!accept && !useFx)) return rest;
   const fxPart = useFx ? { evoFx: fx.kind, evoFxBest: higherTier(stock.evoFxBest, fx.tier) } : {};
   if (!accept) return { ...rest, ...fxPart, rebornCount: (stock.rebornCount || 0) + 1, rebornAt: today() };
-  const next = { ...previewReborn(stock, offer), ...fxPart };
+  // 手放したほうを控える(コレクション図鑑で「これまで獲得したもの」に数えるため)
+  const keep = (list, k) => [...new Set([...(list || []), k])];
+  const past = stock.special ? { pastSpecial: keep(stock.pastSpecial, stock.special) } : { pastEvo: keep(stock.pastEvo, currentEvoOf(stock)) };
+  const next = { ...previewReborn(stock, offer), ...past, ...fxPart };
   return { ...next, ...(offer.special ? { specialAt: today() } : {}), rebornCount: (stock.rebornCount || 0) + 1, rebornAt: today() };
 }
