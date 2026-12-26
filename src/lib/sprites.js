@@ -8,12 +8,13 @@ import { findSpecial, specialsVersion } from "./specials.js";
 import { evoPoolFor, normEvo } from "../data/evolution.js";
 import { calcLevel, stageOf } from "./stock.js";
 import { hashStr, mulberry32, shade, hueShift } from "./util.js";
+import { hdFinish, rampOf } from "./finish.js";
 
 const GOLD = "#ffd166", WHITE = "#ffffff";
 const EYE = "#111827"; // 目の色(この色のマスを「目」として、閉じた絵を作る)
 
 /* 目を閉じる: 2倍に拡大したあとの目(2×2)の上半分をまわりの色で埋めて、横一本の線にする */
-const ORB = [".cc.", "cwcc", "cccd", ".dd."]; // かざり「まわるほし」の玉(4×4。w=つや・d=かげ)
+const ORB = ["..oooo..", ".occcco.", "ocwwcccd", "ocwccccd", "occccccd", "occcccdd", ".dccddd.", "..dddd.."]; // かざり「まわるほし」の玉(8×8。w=つや・d=かげ)
 const STARDUST = ["#7dd3fc", "#c4b5fd", "#99f6e4"]; // かざり「ほしくず」の色(金・ピンクは おうごん・色違い と重なるので使わない)
 const closeEyes = (g) => {
   const out = g.map((r) => [...r]);
@@ -136,7 +137,7 @@ const rowBounds = (row) => {
   return xs.length ? [xs[0], xs[xs.length - 1]] : null;
 };
 
-/* 進化装飾をグリッドに描く。level: 1(ステージ2) / 2(ステージ3) / 3(ステージ4以上)
+/* 進化装飾をグリッドに描く。level: 1(ステージ2) / 2(ステージ3) / 3(ステージ4) / 4(ステージ5。2026-12に追加。以前はST4とST5が同じ絵だった)
    ステージが上がるほど同じ系統の装飾が育って大きくなる。
    2026-11 描き直し(オーナー指摘「ツノがよく分からない棒にしか見えない」):
    - 1マス幅の線は2倍拡大しても「棒」にしか見えない → 根元が太く先が細い「形」で描く
@@ -144,10 +145,10 @@ const rowBounds = (row) => {
      目の位置(eyes)から頭を割り出して、頭の上に生やす
    - ツノは象牙色、つばさは白い羽…と、体色に溶けない「それらしい色」にする */
 const IVORY = "#f1e7cf", IVORY_D = "#cdbf9c", FEATHER = "#f4f7fb", FEATHER_D = "#c3cddb";
-const HAT = "#6d4fc4", HAT_D = "#4a3391", RIBBON = "#fb5a7a", RIBBON_L = "#ffa3b5", PETAL = "#ffd9e6", PETAL_L = "#ffffff", LEAF = "#4ade80", LEAF_D = "#1f9d55", LEAF_V = "#b6f5c9";
+const HAT = "#6d4fc4", HAT_D = "#4a3391", RIBBON = "#fb5a7a", RIBBON_L = "#ffa3b5", RIBBON_D = "#c9304f", PETAL = "#ffd9e6", PETAL_L = "#ffffff", LEAF = "#4ade80", LEAF_D = "#1f9d55", LEAF_V = "#b6f5c9";
 const SCARF = "#e5484d", SCARF_L = "#ffe9a8", WOOD = "#a0703f";
 function applyEvoPattern(grid, kind, level, accent, body, eyes) {
-  const padT = 3 + level, padS = 2 + level;
+  const padT = 3 + level, padS = 3 + level;
   const g = padGrid(grid, padT, padS);
   const H = g.length, W = g[0].length;
   const filled = (y, x) => y >= 0 && y < H && x >= 0 && x < W && !!g[y][x];
@@ -182,45 +183,36 @@ function applyEvoPattern(grid, kind, level, accent, body, eyes) {
         put(g, y - 2, x + d, IVORY);
         if (level >= 2) { put(g, y - 2, x + 2 * d, IVORY); put(g, y - 3, x + 2 * d, IVORY); }
         if (level >= 3) { put(g, y - 4, x + 2 * d, IVORY); put(g, y - 5, x + d, GOLD); put(g, y - 4, x + d, IVORY_D); }
+        if (level >= 4) { put(g, y - 1, x + 2 * d, IVORY_D); put(g, y - 2, x + 3 * d, IVORY); put(g, y - 3, x + 3 * d, IVORY); put(g, y - 4, x + 3 * d, GOLD); put(g, y - 5, x + 2 * d, GOLD); }
       });
       break;
-    case "wings": { // 上へ広がる白い羽(下のふちが羽先)
-      const n = level + 1;
-      [[midL, -1], [midR, 1]].forEach(([x0, d]) => {
-        for (let i = 1; i <= n; i++) {
-          for (let j = i - 1; j <= level; j++) {
-            const tip = j === i - 1; // 斜めの下ふち=羽先
-            put(g, midY - j, x0 + i * d, tip ? (i === n ? GOLD : FEATHER_D) : FEATHER);
-          }
-        }
-      });
+    case "wings": // 細かい羽の重なりは4倍に拡大したあとで描く(finish.js の drawExtra)。ここでは付けねの位置だけ渡す
+      g.extra = { kind, level, L: midL, R: midR + 1, y: midY, side: ex.length === 1 ? tailDir : 0 }; // 横向き(目が1つ)は背中に1枚
       break;
-    }
     case "aura": // (ここには来ない: キラキラは仕上げのあとに✦で描く)
       break;
-    case "halo": { // 頭の上に浮かぶ金の輪(奥のふち＋左右。手前は頭にかくれる)
-      const y = yc - 2;
-      for (let dx = -1; dx <= 1; dx++) put(g, y - 1, hx + dx, dx === 0 && level >= 2 ? WHITE : GOLD);
-      put(g, y, hx - 2, GOLD); put(g, y, hx + 2, GOLD);
-      if (level >= 3) { put(g, y - 3, hx + 2, WHITE); put(g, y - 2, hx - 3, WHITE); put(g, y - 3, hx - 1, GOLD); } // きらめき
+    case "halo": // 頭の上に浮かぶ金の輪(同上)
+      g.extra = { kind, level, x: hx, y: yc };
       break;
-    }
     case "hat": { // まほうつかいのとんがり帽子(つば→金の帯→先が曲がる)
       const y = yc - 1, bw = level === 1 ? 1 : 2;
       for (let dx = -bw; dx <= bw; dx++) put(g, y, hx + dx, HAT_D);                       // つば
       const cone = level === 1 ? [1, 1] : level === 2 ? [3, 1, 1] : [3, 3, 1];
       cone.forEach((wd, i) => { for (let k = 0; k < wd; k++) put(g, y - 1 - i, hx - Math.floor(wd / 2) + k, i === 0 && wd === 3 ? GOLD : HAT); });
       if (level === 1) put(g, y - 1, hx, GOLD);
+      if (level >= 4) { put(g, y, hx - 3, GOLD); put(g, y, hx + 3, GOLD); put(g, y - 2, hx, GOLD); }
       if (level >= 3) { put(g, y - 4, hx + 1, HAT); put(g, y - 5, hx + 2, GOLD); }        // 曲がった先に星
       break;
     }
     case "ribbon": { // 頭のてっぺんのちょうむすび(まん中の結び目から左右に羽が広がる)
       const y = yc - 1;
-      put(g, y, hx, GOLD);
+      put(g, y, hx, GOLD); put(g, y - 1, hx, GOLD);
       [-1, 1].forEach((d) => {
-        put(g, y, hx + d, RIBBON);
-        if (level >= 2) { put(g, y, hx + 2 * d, RIBBON); put(g, y - 1, hx + 2 * d, RIBBON_L); }
-        if (level >= 3) { put(g, y, hx + 3 * d, RIBBON); put(g, y - 1, hx + 3 * d, RIBBON); put(g, y - 2, hx + 3 * d, RIBBON_L); put(g, y - 1, hx + d, RIBBON); }
+        // ⚠ 結び目は1段上に浮かせ、羽は上下に開く(下がまっすぐだと王冠に見えた)
+        put(g, y, hx + d, RIBBON_D); put(g, y - 1, hx + 2 * d, RIBBON); put(g, y, hx + 2 * d, RIBBON); put(g, y - 1, hx + d, RIBBON);
+        if (level >= 2) { put(g, y - 2, hx + 2 * d, RIBBON_L); put(g, y + 1, hx + 2 * d, RIBBON_D); }
+        if (level >= 3) { put(g, y, hx + 3 * d, RIBBON); put(g, y - 1, hx + 3 * d, RIBBON); put(g, y - 2, hx + 3 * d, RIBBON_L); put(g, y + 1, hx + 3 * d, RIBBON_D); }
+        if (level >= 4) { put(g, y - 3, hx + 3 * d, GOLD); put(g, y - 2, hx + 4 * d, RIBBON_L); put(g, y - 1, hx + 4 * d, RIBBON); put(g, y, hx + 4 * d, GOLD); }
       });
       break;
     }
@@ -230,6 +222,7 @@ function applyEvoPattern(grid, kind, level, accent, body, eyes) {
       [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(([dy, dx]) => put(g, y + dy, hx + dx, PETAL));
       if (level >= 2) [[-1, -1], [-1, 1]].forEach(([dy, dx]) => put(g, y + dy, hx + dx, PETAL_L));
       if (level >= 3) { put(g, y + 1, hx - 2, LEAF); put(g, y + 1, hx + 2, LEAF); put(g, y - 2, hx, PETAL_L); put(g, y, hx - 2, PETAL_L); put(g, y, hx + 2, PETAL_L); }
+      if (level >= 4) [-1, 1].forEach((d) => { put(g, y, hx + 4 * d, GOLD); put(g, y - 1, hx + 4 * d, PETAL); put(g, y + 1, hx + 4 * d, PETAL); put(g, y, hx + 3 * d, PETAL); put(g, y, hx + 5 * d, PETAL); }); // 左右にも咲く花かんむり
       break;
     }
     case "leaf": { // 頭にのせた大きなはっぱ(ななめに伸びる。まん中に葉脈)
@@ -238,6 +231,7 @@ function applyEvoPattern(grid, kind, level, accent, body, eyes) {
       put(g, y - 1, hx, LEAF); put(g, y - 1, hx + 1, LEAF_V); put(g, y - 2, hx + 1, LEAF);
       if (level >= 2) { put(g, y - 2, hx, LEAF); put(g, y - 2, hx + 2, LEAF_V); put(g, y - 3, hx + 1, LEAF); put(g, y - 3, hx + 2, LEAF); put(g, y - 1, hx + 2, LEAF_D); }
       if (level >= 3) { put(g, y - 4, hx + 2, LEAF); put(g, y - 3, hx + 3, LEAF_V); put(g, y - 4, hx + 3, GOLD); put(g, y - 2, hx + 3, LEAF_D); put(g, y - 1, hx - 1, LEAF); put(g, y - 2, hx - 1, LEAF_D); }
+      if (level >= 4) { put(g, y - 1, hx - 1, LEAF_D); put(g, y - 2, hx - 1, LEAF); put(g, y - 2, hx - 2, LEAF_V); put(g, y - 3, hx - 2, LEAF); put(g, y - 3, hx - 3, LEAF); put(g, y - 4, hx - 3, GOLD); put(g, y - 1, hx - 2, LEAF); } // ふたば
       break;
     }
     case "scarf": { // 首に巻いたマフラー(体の上に帯を描き、はしが後ろへなびく)
@@ -249,17 +243,20 @@ function applyEvoPattern(grid, kind, level, accent, body, eyes) {
       if (!rb) break;
       const x0b = frontal ? rb[0] : Math.max(rb[0], hx - 2), x1b = frontal ? rb[1] : Math.min(rb[1], hx + 2);
       for (let x = x0b; x <= x1b; x++) if (g[y][x]) g[y][x] = (x - x0b) % 3 === 2 && level >= 2 ? SCARF_L : SCARF;
+      const kx = Math.round((x0b + x1b) / 2); if (g[y + 1] && g[y + 1][kx]) { g[y + 1][kx] = SCARF; if (frontal && g[y + 1][kx + 1]) g[y + 1][kx + 1] = SCARF; } // 結び目(⚠ 帯だけだと赤い線にしか見えなかった)
       const dd = tailDir;                                   // なびく向き=おしりがわ
       if (frontal) { // 正面向き: 顔の横から下へたれる
         const sx = dd > 0 ? rb[1] : rb[0];
         put(g, y, sx + dd, SCARF); put(g, y + 1, sx + dd, SCARF);
         if (level >= 2) { put(g, y + 1, sx + 2 * dd, SCARF_L); put(g, y + 2, sx + 2 * dd, SCARF); }
         if (level >= 3) { put(g, y + 2, sx + 3 * dd, SCARF); put(g, y + 3, sx + 3 * dd, GOLD); }
+        if (level >= 4) { put(g, y + 1, sx + 3 * dd, SCARF_L); put(g, y + 2, sx + 4 * dd, SCARF); put(g, y + 3, sx + 4 * dd, GOLD); put(g, y, sx + 2 * dd, SCARF); }
       } else {       // 横向き: 首のうしろから、背中の上へなびく
         const bx = dd > 0 ? x1b : x0b;
         put(g, y - 1, bx + dd, SCARF);
         if (level >= 2) { put(g, y - 2, bx + 2 * dd, SCARF_L); put(g, y - 2, bx + dd, SCARF); }
         if (level >= 3) { put(g, y - 3, bx + 3 * dd, SCARF); put(g, y - 4, bx + 3 * dd, GOLD); }
+        if (level >= 4) { put(g, y - 3, bx + 2 * dd, SCARF); put(g, y - 4, bx + 4 * dd, SCARF_L); put(g, y - 5, bx + 4 * dd, GOLD); }
       }
       break;
     }
@@ -268,8 +265,7 @@ function applyEvoPattern(grid, kind, level, accent, body, eyes) {
       put(g, y0, x0 + d, WOOD); put(g, y0 - 1, x0 + 2 * d, WOOD);
       if (level >= 2) put(g, y0 - 2, x0 + 2 * d, WOOD);
       const sy = y0 - (level >= 2 ? 4 : 3), sx = x0 + 2 * d; // 星のまん中
-      put(g, sy, sx, WHITE); put(g, sy - 1, sx, GOLD); put(g, sy + 1, sx, GOLD); put(g, sy, sx - 1, GOLD); put(g, sy, sx + 1, GOLD);
-      if (level >= 3) { put(g, sy - 2, sx + d, WHITE); put(g, sy + 1, sx + 2 * d, WHITE); put(g, sy - 1, sx - d, GOLD); put(g, sy - 1, sx + d, GOLD); put(g, sy - 2, sx, GOLD); }
+      g.extra = { kind, level, x: sx, y: sy, d }; // 先の星は拡大後に描く
       break;
     }
     default:
@@ -277,6 +273,16 @@ function applyEvoPattern(grid, kind, level, accent, body, eyes) {
   }
   return g; // トリミングは呼び出し側で最後に1回(王冠・きらめきの余白を残すため)
 }
+
+/* 育つもよう(2026-12): ステージ3から背中に、ふちから内へ細くなる すじ が入り、段階ごとに増える。デンセツは金。
+   体の色(b)のマスにだけ、目のまわりを避けて描く */
+const markOf = (stageNo) => (stageNo < 3 ? null : ({ x, y, d, w, top, bot, eyes }) => {
+  const rel = (y - top) / Math.max(1, bot - top);
+  if (rel > (stageNo >= 5 ? 0.85 : stageNo === 4 ? 0.68 : 0.5)) return false;
+  if (eyes.some((e) => Math.abs(e.x * 4 + 4 - x) < 6 && Math.abs(e.y * 4 + 4 - y) < 6)) return false;
+  const step = stageNo >= 4 ? 7 : 9, k = Math.abs(((x - w / 2 + (y - top) * 0.25 * Math.sign(w / 2 - x)) % step) + step) % step;
+  return d < 6.5 && k < 2.6 - d * 0.28;
+});
 
 /* 明るさだけ動かす(k>0で白へ、k<0で黒へ寄せる) */
 const tone = (hex, k) => {
@@ -376,7 +382,7 @@ function buildPixelsRaw(stock, sleeping, opts = {}) {
     evoKind = normEvo((force && force.evoKind) || stock.evoPattern || evoPool[hashStr(seedSrc + ":evo") % evoPool.length]);
     // オーラ系はここでは描かない: 光の粒はGBA仕上げの後に✦で描く(下記)
     if (evoKind !== "aura") {
-      const lv = Math.min(stageNo - 1, 3);
+      const lv = Math.min(stageNo - 1, 4);
       // 頭の位置(目)を元のドットから拾う。左右反転した個体は座標も反転
       const eyes = [];
       species.px.forEach((row, y) => [...row.padEnd(w, ".")].forEach((ch, x) => { if (ch === "e") eyes.push([flip ? w - 1 - x : x, y]); }));
@@ -385,13 +391,16 @@ function buildPixelsRaw(stock, sleeping, opts = {}) {
   }
   // ステージ4は王冠を頭上に(体の中心=最も幅の広い行の中央に載せる)
   // 王冠はクリーチャーの絵には描き足さない(図鑑カード上部に小さく出す: DexCard の PixelCrown)
-  grid = trimGrid(grid);
+  if (!grid.extra) grid = trimGrid(grid); // 拡大後に描くかざり(羽・輪・星)があるときは、位置がずれないよう最後に切り詰める
   // GBA風仕上げ: 2倍拡大 → 陰影 → アウトライン(順序重要: 輪郭は陰影の後)
   if (special && special.raw) grid = padGrid(grid, 1, 1); // 元のドット絵のまま(輪郭も描き込み済み)
   else {
-    let big = special && special.native ? grid : epx2(grid);
-    if (opts.closed && !special) big = closeEyes(big);
-    grid = outlineGrid(shadeGrid(big));
+    if (special) grid = outlineGrid(shadeGrid(special.native ? grid : epx2(grid)));
+    else grid = trimGrid(hdFinish(grid, EYE, {
+      closed: !!opts.closed, glow: !!species.glow, iris: stageNo >= 5 ? "#f5a524" : accent, gem: stageNo >= 5, extra: grid.extra,
+      // もようは体の色のマスに。カメの甲羅・たぬき等の固定色にも入れる
+      body: [body, darker, striped, colors.n, colors.r, colors.g], mark: markOf(stageNo), markCol: stageNo >= 5 ? "#f0b429" : stageNo === 4 ? accent : shade(body, 0.74),
+    }).grid);
   }
 
   // ---- 光の粒(オーラ・色違い)は仕上げの後に✦(ダイヤ型)で描く:
@@ -402,41 +411,41 @@ function buildPixelsRaw(stock, sleeping, opts = {}) {
   const shiftMarks = (dx, dy) => marks.forEach((m) => { m.x += dx; m.y += dy; });
   const sparkle = (g, y, x, core, arm) => {
     put(g, y, x, core);
-    [[y - 1, x], [y + 1, x], [y, x - 1], [y, x + 1]].forEach(([yy, xx]) => put(g, yy, xx, arm));
+    [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(([a, b]) => { put(g, y + a, x + b, core); put(g, y + 2 * a, x + 2 * b, arm); put(g, y + 3 * a, x + 3 * b, arm); });
   };
   if (evoKind === "aura") {
-    grid = padGrid(grid, 4, 4); shiftMarks(4, 4);
+    grid = padGrid(grid, 9, 9); shiftMarks(9, 9);
     const t = topRow(grid), b2 = bottomRow(grid);
     const tb = rowBounds(grid[t]) || [0, grid[0].length - 1];
     const bb = rowBounds(grid[b2]) || tb;
     const midY = Math.round((t + b2) / 2);
     const cx = Math.round((tb[0] + tb[1]) / 2);
-    const level = Math.min(stageNo - 1, 3);
+    const level = Math.min(stageNo - 1, 4);
     // まわるほし(2026-11・3度目の見直し): またたく✦(キラキラ→色を変えた ほしくず)は「色が違うだけ」とオーナー指摘。
     // 効果そのものを変えた——小さな丸い星(玉)が体のまわりを回る。止め絵(牧場・一覧)では体のそばに浮かべ、
     // 生きている表示(Creature live)では opts.noAura でこの玉を消した絵を使い、回る玉を上から重ねる
-    const spots = [[t - 1, tb[1] + 2], [midY, bb[0] - 6], [b2 - 3, bb[1] + 3]];
+    const spots = [[t - 2, tb[1] + 3], [midY, bb[0] - 10], [b2 - 7, bb[1] + 2], [t + 1, tb[0] - 10]];
     spots.slice(0, level).forEach(([y, x], i) => {
       const col = STARDUST[i % STARDUST.length];
-      ORB.forEach((row, dy) => [...row].forEach((ch, dx) => { if (ch !== ".") put(grid, y + dy, x + dx, ch === "w" ? WHITE : ch === "d" ? shade(col, 0.6) : col); }));
+      ORB.forEach((row, dy) => [...row].forEach((ch, dx) => { if (ch !== ".") put(grid, y + dy, x + dx, ch === "w" ? WHITE : rampOf(col)[ch === "d" ? 2 : ch === "o" ? 4 : 3]); }));
       marks.push({ x, y, kind: "orbit", color: col });
     });
     const ta = trimGridInfo(grid); grid = ta.grid; shiftMarks(-ta.dx, -ta.dy);
   }
   if (shiny) {
-    grid = padGrid(grid, 2, 2); shiftMarks(2, 2);
+    grid = padGrid(grid, 5, 5); shiftMarks(5, 5);
     const t = topRow(grid), b2 = bottomRow(grid);
     const tb = rowBounds(grid[t]) || [0, grid[0].length - 1];
     const bb = rowBounds(grid[b2]) || tb;
-    sparkle(grid, t + 1, tb[1] + 2, WHITE, "#e9d5ff");
-    marks.push({ x: tb[1] + 2, y: t + 1, kind: "shiny" });
+    sparkle(grid, t + 1, tb[1] + 3, WHITE, "#e9d5ff");
+    marks.push({ x: tb[1] + 3, y: t + 1, kind: "shiny" });
     sparkle(grid, b2 - 2, bb[0] - 1, WHITE, "#e9d5ff");
     marks.push({ x: bb[0] - 1, y: b2 - 2, kind: "shiny" });
     const ts = trimGridInfo(grid); grid = ts.grid; shiftMarks(-ts.dx, -ts.dy);
   }
   // 回る玉を重ねる表示用: 止め絵の玉だけ消す(絵の大きさは変えない。まばたき用の絵とも同じ大きさになる)
-  if (opts.noAura) marks.filter((m) => m.kind === "orbit").forEach((m) => { for (let dy = 0; dy < 4; dy++) for (let dx = 0; dx < 4; dx++) put(grid, m.y + dy, m.x + dx, null); });
-  return { grid, w: grid[0].length, h: grid.length, speciesName: special ? special.name : species.name, special: !!special, sparkles: marks };
+  if (opts.noAura) marks.filter((m) => m.kind === "orbit").forEach((m) => { for (let dy = 0; dy < 8; dy++) for (let dx = 0; dx < 8; dx++) put(grid, m.y + dy, m.x + dx, null); });
+  return { grid, w: grid[0].length, h: grid.length, speciesName: special ? special.name : species.name, special: !!special, hd: !special, sparkles: marks };
 }
 
 /* 図鑑・詳細用: SVGでドットを描く(カクカク保持) */

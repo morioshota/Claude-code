@@ -1,6 +1,6 @@
 /* 画面のテスト: 絵まわり(タイプの背景・卒業写真・上に出す警告)。見た目の良し悪しではなく「出ているか・動きすぎないか」 */
 import assert from "node:assert/strict";
-import { openApp, openTab, openCard, runAll, makeStock } from "./ui-helper.mjs";
+import { stored, openApp, openTab, openCard, runAll, makeStock } from "./ui-helper.mjs";
 const types = ["cosmo", "metal", "spark", "build", "play", "drive", "life", "tech", "money", "market", "basket"];
 
 await runAll([
@@ -39,6 +39,27 @@ await runAll([
       await page.getByText("にげるラインを超えた銘柄が1件").waitFor();
       await page.getByText("売買の推奨ではありません", { exact: false }).first().waitFor();
     }
+    assert.deepEqual(page.errors, []);
+  }],
+  ["進化は画面いっぱいの場面で、まえ・いまが並ぶ。タップで閉じ、うら面からもう一度見られる", async () => {
+    const page = await openApp({ stocks: [makeStock(0, { name: "育つ会社", logs: [1, 2].map((i) => ({ date: `2026-12-0${i}`, text: `m${i}` })) }), makeStock(1, { name: "伝説の会社", noteCount: 11, logs: [{ date: "2026-12-01", text: "a" }] })] });
+    const memo = async () => { const inp = page.locator("[data-overlay] input").last(); await inp.fill("月次を確認"); await inp.press("Enter"); };
+    await openCard(page, "育つ会社"); await memo();
+    const st = page.locator("[data-stage]"); await st.waitFor();
+    const b = await st.boundingBox(); assert.ok(b.width >= 393 && b.height >= 852);
+    await st.locator("[data-before-after]").waitFor();
+    await page.waitForTimeout(400); await st.click(); assert.equal(await st.count(), 0);
+    const evo = (await stored(page))[0].evoPattern; assert.ok(evo);
+    await page.getByTitle("カードを裏返す").click();
+    assert.equal(await page.locator("[data-grow]:not([disabled])").count(), 1); // ST2だけ押せる
+    await page.locator('[data-grow="2"]').click(); await st.getByText("思い出の再生").waitFor(); await st.click();
+    assert.equal((await stored(page))[0].evoPattern, evo);
+    await page.getByLabel("閉じる").click();
+    // デンセツの★: Lv.35 → 36 で★1
+    await openCard(page, "伝説の会社"); await memo();
+    await st.getByText("★1").first().waitFor(); await st.click();
+    await page.getByLabel("閉じる").click();
+    assert.match(await page.locator("[data-stars]").innerText(), /★1/);
     assert.deepEqual(page.errors, []);
   }],
 ]);

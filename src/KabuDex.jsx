@@ -20,7 +20,7 @@ import { Heatmap } from "./components/Heatmap.jsx";
 import { RanchView } from "./components/Ranch.jsx";
 import { StockForm } from "./components/StockForm.jsx";
 import { TriggerCheckModal, dueForCheck } from "./components/TriggerCheck.jsx";
-import { FxLayer, EvoCeremony, ShinyCeremony, SpecialCeremony, burstConfetti } from "./components/fx.jsx";
+import { FxLayer, EvoCeremony, StarCeremony, ShinyCeremony, SpecialCeremony, burstConfetti } from "./components/fx.jsx";
 import { PartyModal, BadgeModal, DataPortModal } from "./components/modals.jsx";
 import { NoteEditor } from "./components/notes.jsx";
 import { btnStyle, PressButton, FilterChip, pageStyle } from "./components/ui.jsx";
@@ -38,7 +38,7 @@ import { dueReviews } from "./lib/plan.js";
 import { PortfolioSummary } from "./components/PortfolioSummary.jsx";
 import { DailyView } from "./components/DailyView.jsx";
 import { applyTrades } from "./lib/lots.js";
-import { calcLevel, stageOf, freshInfo, evalAchievements, discoveredSpecies, speciesKey, SPECIES_TOTAL, titleOf } from "./lib/stock.js";
+import { starsOf, calcLevel, stageOf, freshInfo, evalAchievements, discoveredSpecies, speciesKey, SPECIES_TOTAL, titleOf } from "./lib/stock.js";
 import { SpeciesDexModal } from "./components/SpeciesDex.jsx";
 import { withRebornInit } from "./lib/reborn.js";
 import { withGraduations, archiveGraduation, isGraduateId, ownerIdOf, updateGraduate } from "./lib/graduation.js";
@@ -93,6 +93,7 @@ export default function KabuDex() {
   const changeSort = (k) => { setSortKey(k); try { localStorage.setItem("kabu-dex-sort", k); } catch (e) { /* 表示だけ */ } };
   const [saveState, setSaveState] = useState("");
   const [getFlash, setGetFlash] = useState(null);
+  const [starFlash, setStarFlash] = useState(null); // {stock, stars} デンセツの★が増えた
   const [evoFlash, setEvoFlash] = useState(null); // {stock, stage, tier} 進化セレモニー
   const [shinyFlash, setShinyFlash] = useState(null); // 色違い当選セレモニー(進化と重なったら後で表示)
   const [specialFlash, setSpecialFlash] = useState(null); // 特別キャラ当選セレモニー
@@ -235,6 +236,7 @@ export default function KabuDex() {
     if (before && after) {
       const s1 = stageOf(calcLevel(before)).no;
       const s2 = stageOf(calcLevel(after)).no;
+      if (s2 === s1 && starsOf(after) > starsOf(before)) setStarFlash({ stock: after, stars: starsOf(after) }); // デンセツの★が増えた
       if (s2 > s1) {
         let evoPattern = after.evoPattern;
         if (!evoPattern) {
@@ -735,6 +737,9 @@ export default function KabuDex() {
            足元(下辺の中央)を軸に動かす。しぐさは研究の鮮度で変わる */
         /* 進化の演出: ため(ふるえながら白く光る)→あらわれる */
         @keyframes kzEvoBox { 0%{opacity:0; transform:scale(.7)} 7%{opacity:1; transform:scale(1.04)} 12%{transform:scale(1)} 90%{opacity:1; transform:scale(1)} 100%{opacity:0; transform:scale(1)} }
+        @keyframes kzStageIn { 0%{opacity:0} 100%{opacity:1} }
+        @keyframes kzStageRise { 0%{opacity:0; transform:translateY(14px)} 100%{opacity:1; transform:none} }
+        @keyframes kzStageCore { 0%{transform:scale(.2); opacity:0} 70%{opacity:.9} 100%{transform:scale(1.5); opacity:1} }
         .kzEvoCharge { animation: kzEvoCharge 1.3s ease-in forwards; }
         @keyframes kzEvoCharge { 0%{transform:translateX(0); filter:brightness(1)} 15%{transform:translateX(-2px)} 30%{transform:translateX(2px)} 45%{transform:translateX(-3px); filter:brightness(1.6)} 60%{transform:translateX(3px)} 75%{transform:translateX(-4px) scale(1.04); filter:brightness(3) saturate(.4)} 90%{transform:translateX(4px) scale(1.08)} 100%{transform:scale(1.14); filter:brightness(9) saturate(0)} }
         .kzEvoReveal { animation: kzEvoReveal .5s ease-out; }
@@ -876,7 +881,8 @@ export default function KabuDex() {
       {/* 進化セレモニー(演出ガチャ) */}
       {evoFlash && <EvoCeremony evo={evoFlash} onDone={() => setEvoFlash(null)} />}
       {/* 色違いセレモニー(進化と重なった場合は進化のあとに表示) */}
-      {shinyFlash && !evoFlash && <ShinyCeremony stock={shinyFlash} onDone={() => setShinyFlash(null)} />}
+      {starFlash && !evoFlash && <StarCeremony star={starFlash} onDone={() => setStarFlash(null)} />}
+      {shinyFlash && !evoFlash && !starFlash && <ShinyCeremony stock={shinyFlash} onDone={() => setShinyFlash(null)} />}
       {specialFlash && !evoFlash && <SpecialCeremony stock={specialFlash} onDone={() => setSpecialFlash(null)} />}
 
       <div style={{ maxWidth: 860, margin: "0 auto", padding: "10px 12px calc(env(safe-area-inset-bottom, 0px) + 90px)" }}>

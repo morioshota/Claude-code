@@ -13,7 +13,7 @@ import { AnalysisPanel } from "./Analysis.jsx";
 import { NoteItem } from "./notes.jsx";
 import { Creature, RarityBadge, TypeChip, StatusBadge, Gauge, btnStyle, Overlay, Fit } from "./ui.jsx";
 import { TYPES, RARITIES, STAGES } from "../data/constants.js";
-import { calcLevel, calcCP, stageOf, rarityOf, urFxOf, freshInfo, speciesIndexOf } from "../lib/stock.js";
+import { starsOf, nextStarIn, STAR_STEP, calcLevel, calcCP, stageOf, rarityOf, urFxOf, freshInfo, speciesIndexOf } from "../lib/stock.js";
 import { SPECIES_POOL } from "../data/species.js";
 import { EVO_KINDS, EVO_FX, EVO_FX_TIER_NAME, evoFxOf } from "../data/evolution.js";
 import { currentEvoOf } from "../lib/reborn.js";
@@ -26,6 +26,7 @@ import {
   stopLossRuleOf, stopLossStateOf, marginToStopLoss,
 } from "../lib/holdings.js";
 import { PlanSection } from "./PlanSection.jsx";
+import { EvoCeremony, atStage } from "./fx.jsx";
 
 /* 参考株価と保有情報(表示のみ・推奨なし)。取得できないときは株価行を出さない。
    色付けや前日比・矢印などの演出は意図的に入れない(事実の提示のみ) */
@@ -129,7 +130,7 @@ function GroupHead({ color, children }) {
 }
 
 /* 📇 カードのうら面: この子との研究の歩み。自分の記録から分かる事実だけを並べる(評価・推奨はしない) */
-function CardBack({ stock, notes, t, stage, lv, fresh }) {
+function CardBack({ stock, notes, t, stage, lv, fresh, onReplay }) {
   const fmt = (d) => (d ? `${d.slice(0, 4)}/${+d.slice(5, 7)}/${+d.slice(8, 10)}` : null);
   const sp = stock.special ? null : SPECIES_POOL[speciesIndexOf(stock).type][speciesIndexOf(stock).index];
   // 出会った日: 登録日(2026-11以降の登録で保存)。無ければ、残っているいちばん古い記録の日付
@@ -140,7 +141,7 @@ function CardBack({ stock, notes, t, stage, lv, fresh }) {
   const rows = [
     ["しゅぞく", stock.special ? "🌟 とくべつ" : sp ? sp.name : "—"],
     ["であった日", met],
-    ["研究レベル", `Lv.${lv}（ST${stage.no} ${stage.name}）`],
+    ["研究レベル", `Lv.${lv}（ST${stage.no} ${stage.name}${starsOf(stock) ? `★${starsOf(stock)}` : ""}）`],
     ["生態調査記録", `${stock.noteCount || 0}件`],
     ["クイックメモ", `${(stock.logs || []).length}件`],
     ["さいごに調べた日", stock.lastResearch ? `${fmt(stock.lastResearch)}${fresh && fresh.days !== null ? `（${fresh.days}日前）` : ""}` : "まだ"],
@@ -165,6 +166,24 @@ function CardBack({ stock, notes, t, stage, lv, fresh }) {
           </div>
         ))}
       </div>
+      {/* 育った姿のならび。2段階目からは、押すと進化の場面をもう一度見られる */}
+      {!stock.special && (
+        <div style={{ marginTop: 12 }}>
+          <div style={{ fontFamily: "'DotGothic16', monospace", fontSize: 11, color: "#c7cdec", marginBottom: 6 }}>🎞 育った姿{stage.no >= 2 ? "（タップで進化の場面をもう一度）" : ""}</div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0,1fr))", gap: 5 }}>
+            {STAGES.map((x) => {
+              const got = x.no <= stage.no, log = fxLog.find((y) => y.stage === x.no);
+              const play = got && x.no >= 2 ? () => onReplay({ stock: atStage(stock, x.no), stage: x, tier: (log && EVO_FX[log.kind] && EVO_FX[log.kind].tier) || "normal", kind: log && log.kind, replay: true }) : undefined;
+              return (
+                <button key={x.no} data-grow={x.no} disabled={!play} onClick={play} style={{ appearance: "none", font: "inherit", color: "inherit", padding: "6px 2px 4px", borderRadius: 9, border: `1px solid ${got ? `${t.color}66` : "#252b48"}`, background: "rgba(10,13,28,.6)", cursor: play ? "pointer" : "default", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", gap: 3, minHeight: 74 }}>
+                  {got ? <Creature stock={atStage(stock, x.no)} size={44} shadow={false} /> : <span style={{ fontSize: 18, color: "#3f4666" }}>？</span>}
+                  <span style={{ fontSize: 9.5, color: got ? "#c7cdec" : "#5b6284" }}>{x.name}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
       <div style={{ fontSize: 9.5, color: "#5b6284", marginTop: 6 }}>研究の積み重ねの記録です。銘柄の良し悪しとは関係ありません</div>
     </div>
   );
@@ -208,6 +227,7 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
   };
   const [flash, setFlash] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [replay, setReplay] = useState(null); // 進化の場面のもう一度再生
   const [back, setBack] = useState(false); // 📇 カードのうら面(研究の歩み)を見ているか
   const [tab, setTab] = useState("research"); // 'research'|'analysis'
   const small = tab === "analysis" && !back; // 分析タブではヘッダーを小さくする(2026-12)
@@ -255,6 +275,7 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
     <>
     {/* 🔮 えらんでいない転生先があれば、まずえらぶ(アプリを閉じて開き直しても出る)。
         ⚠ 詳細のOverlayの中に入れないこと: backdrop-filter のある要素の中では position:fixed が画面基準でなくなり、スクロールの上へ隠れる */}
+    {replay && <EvoCeremony evo={replay} onDone={() => setReplay(null)} />}
     {onPatch && stock.rebornOffer && <RebornChoice stock={stock} onPatch={onPatch} />}
     {/* 閉じる・うら面のボタン(2026-11・オーナー指摘「上の方がボヤけて見づらい・押しづらい」「最初に開いたとき文字に被る」)。
         ⚠ Overlay の外に position:fixed で置く——Overlay の中の sticky は、iPhone(Safari)だと Overlay の余白(safe-area)のぶん
@@ -292,7 +313,7 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
             <div className={`kzUr kzUr-${urFxOf(stock)}`}
               style={{ position: "absolute", inset: 0, pointerEvents: "none", opacity: 0.5 }} />
           )}
-          {back && <CardBack stock={stock} notes={notes} t={t} stage={stage} lv={lv} fresh={fresh} />}
+          {back && <CardBack stock={stock} notes={notes} t={t} stage={stage} lv={lv} fresh={fresh} onReplay={setReplay} />}
           <div key={back ? "b" : "f"} className="kzFlipIn" style={{ display: back ? "none" : "block", position: "relative", zIndex: 1 }}>
             {small ? (
               <div data-hero="small" style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 52, paddingRight: 144 }}>
@@ -325,7 +346,7 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
                 <TypeChip typeKey={stock.type} small />
                 <StatusBadge status={stock.status} />
                 <span style={{ fontFamily: "'DotGothic16', monospace", fontSize: 11, color: stage.no >= 4 ? "#ffd166" : t.color }}>
-                  {stage.no >= 4 ? "👑 " : ""}Lv.{lv} ST{stage.no}「{stage.name}」
+                  {stage.no >= 4 ? "👑 " : ""}Lv.{lv} ST{stage.no}「{stage.name}」{starsOf(stock) > 0 && `★${starsOf(stock)}`}
                 </span>
               </div>
             </div>
@@ -473,9 +494,9 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
               <div>
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "#aab2d5", marginBottom: 3 }}>
                   <span>研究度（調査記録{stock.noteCount || 0}件×3 ＋ メモ{stock.logs.length}件）</span>
-                  <span>{stage.no < STAGES.length ? `次のステージまで あとLv.${STAGES[stage.no].min - lv}` : "最終ステージ"}</span>
+                  <span>{stage.no < STAGES.length ? `次のステージまで あとLv.${STAGES[stage.no].min - lv}` : `つぎの★${starsOf(stock) + 1}まで あとLv.${nextStarIn(lv)}`}</span>
                 </div>
-                <Gauge value={lv} max={stage.no < STAGES.length ? STAGES[stage.no].min : lv} color="#ffd166" />
+                <Gauge value={stage.no < STAGES.length ? lv : STAR_STEP - nextStarIn(lv)} max={stage.no < STAGES.length ? STAGES[stage.no].min : STAR_STEP} color="#ffd166" />
               </div>
               {fresh && (
                 <div>

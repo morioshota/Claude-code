@@ -505,7 +505,7 @@ function drawFire(ctx, cx, baseY, w, z, now, seed) {
 
 /* クリーチャーのドット絵(1セル=1px)。牧場では整数倍で拡大 */
 function creatureArt(stock, sleeping) {
-  const { grid, w, h } = buildPixels(stock, sleeping, { lowres: true });
+  const { grid, w, h, hd } = buildPixels(stock, sleeping);
   const cv = document.createElement("canvas");
   cv.width = w; cv.height = h;
   const ctx = cv.getContext("2d");
@@ -514,6 +514,8 @@ function creatureArt(stock, sleeping) {
   }));
   // 特別キャラ(とくべつパック)には100ドット級の大きな絵もある。牧場では1セル=1pxで描くので、
   // 通常のクリーチャー(24ドット前後)と同じくらいの大きさに縮める
+  // 通常のクリーチャーは4倍密度の絵(幅50ドット前後)。半分の大きさで描く=寄ったときも細かく見える
+  if (hd) { cv.k = 0.5; return cv; }
   const MAXW = 32;
   if (w > MAXW) {
     const k = MAXW / w, small = document.createElement("canvas");
@@ -1142,12 +1144,14 @@ function RanchKairo({ stocks, quotes, onSelect }) {
           const bob = !reduced && walking && hopAmp ? Math.abs(Math.sin(now / 130 + c.bob)) * hopAmp * z : 0;
           const workBob = !reduced && c.state === "work" ? Math.abs(Math.sin(now / 200 + c.bob)) * 3 * z : 0;
           const squish = mood && mood.key === "tired" ? 0.94 : 1;
-          const w = art.width * z * CS, h = art.height * z * CS * squish;
+          const ak = art.k || 1, w = art.width * z * CS * ak, h = art.height * z * CS * squish * ak;
           ctx.fillStyle = "rgba(0,0,0,.25)";
           ctx.beginPath();
           ctx.ellipse(scr.x, scr.y, w * 0.32, 3.2 * z, 0, 0, 6.29);
           ctx.fill();
+          const sm = ctx.imageSmoothingEnabled; if (ak < 1) { ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high"; }
           ctx.drawImage(art, Math.round(scr.x - w / 2), Math.round(scr.y - h + 3 - bob - workBob), Math.round(w), Math.round(h));
+          ctx.imageSmoothingEnabled = sm;
           if (sleeping) {
             ctx.font = `${Math.round(11 * z)}px sans-serif`;
             ctx.fillText("💤", scr.x + w * 0.3, scr.y - h);

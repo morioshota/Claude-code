@@ -6,7 +6,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Creature } from "./ui.jsx";
 import { TYPES, STAGES } from "../data/constants.js";
-import { EVO_KINDS, normEvo, EVO_FX } from "../data/evolution.js";
+import { EVO_KINDS, EVO_FX } from "../data/evolution.js";
+import { currentEvoOf } from "../lib/reborn.js";
+import { sceneUrl } from "../lib/scenery.js";
 import { sfx } from "../lib/sound.js";
 
 const reduced = () =>
@@ -134,9 +136,31 @@ const TIER_STYLE = {
   ultra:  { dur: 5200, label: "🌈 超レア演出!! 🌈", border: "linear-gradient(120deg,#f87171,#ffd166,#4ade80,#60a5fa,#c084fc,#f87171)" },
 };
 
+/* 銘柄を「そのステージだったころの姿」にする(表示用の仮の銘柄。保存データは触らない) */
+export const atStage = (stock, no) => ({ ...stock, noteCount: 0, logs: new Array(Math.max(0, STAGES[Math.max(0, no - 1)].min - 1)).fill({ date: "", text: "" }) });
+
+const mono = "'DotGothic16', ui-monospace, monospace";
+/* 全画面の舞台(2026-12): タイプの風景の中に、クリーチャーを大きく立たせる。進化・色違い・とくべつ・★で共通。
+   以前は詳細画面の文字の上に小さな箱が出るだけだった。押すと閉じる(canClose のとき) */
+function Stage({ stock, glow = "#ffffff", canClose = true, onDone, rays = false, raysBg, top, bottom, children }) {
+  const t = TYPES[stock.type] || TYPES.metal;
+  return (
+    <div data-stage role="dialog" onClick={canClose ? onDone : undefined} style={{ position: "fixed", inset: 0, zIndex: 150, background: "#05070f", overflow: "hidden", animation: "kzStageIn .25s ease", cursor: "pointer", touchAction: "none" }}>
+      <div style={{ position: "absolute", left: 0, right: 0, top: "50%", height: "max(75vw, 62vh)", transform: "translateY(-66%)", backgroundImage: `url(${sceneUrl(stock.type)})`, backgroundSize: "cover", backgroundPosition: "center bottom", imageRendering: "pixelated", opacity: 0.62, WebkitMaskImage: "linear-gradient(transparent, #000 22%, #000 74%, transparent)", maskImage: "linear-gradient(transparent, #000 22%, #000 74%, transparent)" }} />
+      {rays && <div style={{ position: "absolute", left: "50%", top: "44%", width: 900, height: 900, margin: "-450px 0 0 -450px", borderRadius: "50%", background: raysBg || `repeating-conic-gradient(${glow}38 0 9deg, transparent 9deg 22deg)`, WebkitMaskImage: "radial-gradient(circle, #000 10%, transparent 62%)", maskImage: "radial-gradient(circle, #000 10%, transparent 62%)", animation: "kzSpin 26s linear infinite" }} />}
+      <div style={{ position: "absolute", inset: 0, background: `radial-gradient(46% 30% at 50% 44%, ${t.color}40, transparent 75%), linear-gradient(rgba(5,7,15,.72), transparent 26%, transparent 58%, rgba(5,7,15,.94) 80%)` }} />
+      <div style={{ position: "absolute", left: 16, right: 16, top: "calc(env(safe-area-inset-top, 0px) + 9vh)", textAlign: "center", fontFamily: mono }}>{top}</div>
+      <div style={{ position: "absolute", left: 0, right: 0, top: "56%", transform: "translateY(-100%)", display: "flex", justifyContent: "center", alignItems: "flex-end" }}>{children}</div>
+      <div style={{ position: "absolute", left: 16, right: 16, top: "61%", textAlign: "center", fontFamily: mono }}>{bottom}</div>
+      {canClose && <div style={{ position: "absolute", left: 0, right: 0, bottom: "calc(env(safe-area-inset-bottom, 0px) + 18px)", textAlign: "center", fontSize: 11, color: "#8b93b8" }}>タップでとじる</div>}
+    </div>
+  );
+}
+
 export function EvoCeremony({ evo, onDone }) {
-  // evo: { stock, stage, tier }
+  // evo: { stock, stage, tier, kind, replay }
   const doneRef = useRef(false);
+  const finish = () => { if (!doneRef.current) { doneRef.current = true; onDone(); } };
   const style = TIER_STYLE[evo.tier] || TIER_STYLE.normal;
   // 演出の種類(2026-11)。古い呼び出し(種類なし)は階級の代表で
   const kind = EVO_FX[evo.kind] ? evo.kind : evo.tier === "ultra" ? "niji" : evo.tier === "rare" ? "ryusei" : "kirari";
@@ -144,83 +168,65 @@ export function EvoCeremony({ evo, onDone }) {
   const label = evo.tier === "ultra" ? `${fx.icon} 超レア演出「${fx.name}」!! ${fx.icon}` : evo.tier === "rare" ? `★ レア演出「${fx.name}」 ★` : "";
   // 2段構え(2026-11): ①進化まえの姿がふるえて光をためる「おや…？」→ ②白く光って新しい姿が現れる
   const [phase, setPhase] = useState("before");
-  // 進化まえの姿: ひとつ前のステージのレベルにした仮の銘柄で描く(保存データは触らない)
-  const prevStage = STAGES[Math.max(0, evo.stage.no - 2)];
-  const beforeStock = { ...evo.stock, noteCount: 0, logs: new Array(Math.max(0, prevStage.min - 1)).fill({ date: "", text: "" }) };
+  const beforeStock = atStage(evo.stock, evo.stage.no - 1);
 
   useEffect(() => {
     sfx("charge");
-    const timers = [];
-    timers.push(setTimeout(() => {
+    const t1 = setTimeout(() => {
       setPhase("after");
       sfx(evo.tier === "ultra" ? "evoUltra" : evo.tier === "rare" ? "evoRare" : "evo");
       flashScreen(evo.tier === "ultra" ? "rgba(255,209,102,.6)" : "rgba(255,255,255,.55)");
       (KIND_FX[kind] || KIND_FX.kirari)();
-    }, PRE_MS));
-    return () => timers.forEach(clearTimeout);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    const t = setTimeout(() => { if (!doneRef.current) { doneRef.current = true; onDone(); } }, PRE_MS + style.dur);
-    return () => clearTimeout(t);
+    }, PRE_MS);
+    const t2 = setTimeout(finish, PRE_MS + style.dur + 2400); // 押さなければ自動で閉じる
+    return () => { clearTimeout(t1); clearTimeout(t2); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const t = TYPES[evo.stock.type] || TYPES.metal;
-  const kindName = (EVO_KINDS[normEvo(evo.stock.evoPattern)] || {}).name || null;
+  const kindName = evo.stock.special ? null : (EVO_KINDS[currentEvoOf(evo.stock)] || {}).name || null;
+  const after = phase === "after";
+  const glow = evo.tier === "normal" ? "#ffffff" : "#ffd166";
 
   return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 150, display: "flex", justifyContent: "center", alignItems: "center", background: evo.tier === "ultra" ? "rgba(5,7,18,.7)" : "transparent", pointerEvents: "none" }}>
-      {evo.tier === "ultra" && (
-        <div style={{
-          position: "absolute", width: 560, height: 560, borderRadius: "50%",
-          background: kind === "ougon" ? "conic-gradient(#ffd16666,#fff7d633,#f59e0b66,#fff7d633,#ffd16666)" : "conic-gradient(#f8717155,#ffd16655,#4ade8055,#60a5fa55,#c084fc55,#f8717155)",
-          animation: "kzSpin 3s linear infinite", filter: "blur(24px)",
-        }} />
-      )}
-      <div style={{
-        position: "relative", background: "#0e1122", borderRadius: 16, padding: 2,
-        backgroundImage: `linear-gradient(#0e1122,#0e1122), ${style.border}`,
-        backgroundOrigin: "border-box", backgroundClip: "padding-box, border-box",
-        border: "2px solid transparent",
-        boxShadow: evo.tier === "ultra" ? "0 0 90px rgba(255,209,102,.7)" : evo.tier === "rare" ? "0 0 60px rgba(255,209,102,.5)" : "0 0 50px rgba(240,171,252,.4)",
-        // ⚠ kzPop は「left/top 50%に置いた要素」用(translate(-50%,-50%)入り)。flexで中央に置いたこの箱に使うと左上へずれる
-        animation: `kzEvoBox ${(PRE_MS + style.dur) / 1000}s ease forwards`,
-      }}>
-        {phase === "before" ? (
-          <div style={{ padding: "20px 30px", textAlign: "center", minWidth: 190 }}>
-            <div style={{ fontFamily: "'DotGothic16', monospace", fontSize: 14, color: "#dfe4ff", marginBottom: 8 }}>おや…？ {evo.stock.name} のようすが…</div>
-            <div className="kzEvoCharge" style={{ display: "flex", justifyContent: "center" }}>
-              <Creature stock={beforeStock} size={84} />
-            </div>
+    <Stage stock={evo.stock} glow={glow} canClose={after} onDone={finish} rays={after}
+      raysBg={evo.tier === "ultra" && kind !== "ougon" ? "repeating-conic-gradient(#f8717150 0 12deg, #ffd16650 12deg 24deg, #4ade8050 24deg 36deg, #60a5fa50 36deg 48deg, #c084fc50 48deg 60deg)" : undefined}
+      top={after
+        ? <div className="kzEvoReveal">{label && <div style={{ fontSize: evo.tier === "ultra" ? 17 : 14, color: "#ffd166", marginBottom: 6 }}>{label}</div>}<div style={{ fontSize: 30, color: "#ffffff", letterSpacing: 6, textShadow: `0 0 18px ${t.color}, 0 3px 0 rgba(0,0,0,.5)` }}>シンカ！</div></div>
+        : <div style={{ fontSize: 16, color: "#eef1ff" }}>おや…？<br />{evo.stock.name} のようすが…</div>}
+      bottom={after && (
+        <div style={{ animation: "kzStageRise .5s ease .25s both" }}>
+          <div style={{ fontSize: 18, color: "#f2f4ff", lineHeight: 1.6 }}>{evo.stock.name} は<br /><span style={{ color: evo.stage.no >= 4 ? "#ffd166" : t.color }}>ST{evo.stage.no}「{evo.stage.name}」</span>になった！</div>
+          <div data-before-after style={{ display: "inline-flex", alignItems: "flex-end", gap: 12, marginTop: 12, padding: "8px 16px", borderRadius: 12, background: "rgba(10,13,28,.72)", border: "1px solid rgba(255,255,255,.12)" }}>
+            {[[beforeStock, "まえ"], null, [evo.stock, "いま"]].map((x) => (x ? <span key={x[1]} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4, fontSize: 10, color: "#aab2d5" }}><Creature stock={x[0]} size={46} shadow={false} />{x[1]}</span> : <span key="a" style={{ color: "#8b93b8", paddingBottom: 26 }}>▶</span>))}
           </div>
-        ) : (
-        <div className="kzEvoReveal" style={{ padding: "20px 30px", textAlign: "center" }}>
-          {label && (
-            <div style={{ fontFamily: "'DotGothic16', monospace", fontSize: evo.tier === "ultra" ? 16 : 13, color: evo.tier === "ultra" ? "#ffd166" : "#fcd34d", marginBottom: 6, animation: "kzAura 1s ease-in-out infinite" }}>
-              {label}
-            </div>
-          )}
-          <div style={{ display: "flex", justifyContent: "center", filter: `drop-shadow(0 0 18px ${t.color})`, animation: evo.tier !== "normal" ? "kzHop 0.7s ease-in-out infinite" : "none" }}>
-            <Creature stock={evo.stock} size={evo.tier === "ultra" ? 110 : 84} live />
+          <div style={{ fontSize: 12, color: "#c7cdec", marginTop: 10, lineHeight: 1.7 }}>
+            {kindName && <div>かざり：<span style={{ color: t.color }}>{kindName}</span>{evo.stage.no > 2 ? " が育った" : " が付いた"}</div>}
+            {fx.trace && <div style={{ fontSize: 11 }}>{fx.icon} なごり：{fx.trace}</div>}
+            {evo.replay && <div style={{ fontSize: 10.5, color: "#8b93b8" }}>（思い出の再生です。記録は変わりません）</div>}
           </div>
-          <div style={{ fontSize: 30, marginTop: 4 }}>✨</div>
-          <div style={{ fontFamily: "'DotGothic16', monospace", color: "#f0abfc", fontSize: 16 }}>
-            シンカ！ {evo.stock.name} は<br />STAGE {evo.stage.no}「{evo.stage.name}」になった！
-          </div>
-          {fx.trace && (
-            <div style={{ fontFamily: "'DotGothic16', monospace", color: "#dfe4ff", fontSize: 11.5, marginTop: 8, lineHeight: 1.6 }}>
-              {fx.icon} なごり: {fx.trace}
-            </div>
-          )}
-          {kindName && (
-            <div style={{ fontFamily: "'DotGothic16', monospace", color: "#8b93b8", fontSize: 12, marginTop: 6 }}>
-              かざり: <span style={{ color: t.color }}>{kindName}</span>
-            </div>
-          )}
         </div>
-        )}
-      </div>
-    </div>
+      )}>
+      {!after && <div style={{ position: "absolute", left: "50%", top: "50%", width: 190, height: 190, margin: "-95px 0 0 -95px", borderRadius: "50%", background: `radial-gradient(circle, #ffffffcc, ${t.color}66 45%, transparent 70%)`, animation: `kzStageCore ${PRE_MS}ms ease-in forwards` }} />}
+      {after
+        ? <div className="kzEvoReveal" style={{ filter: `drop-shadow(0 0 16px ${t.color})` }}><Creature stock={evo.stock} size={176} live /></div>
+        : <div className="kzEvoCharge" style={{ position: "relative" }}><Creature stock={beforeStock} size={146} /></div>}
+    </Stage>
+  );
+}
+
+/* デンセツの★が増えた(研究Lvが10上がるごと) */
+export function StarCeremony({ star, onDone }) {
+  useEffect(() => {
+    sfx("shiny"); flashScreen("rgba(255,209,102,.45)"); burstStars(24);
+    const t2 = setTimeout(onDone, 4600);
+    return () => clearTimeout(t2);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <Stage stock={star.stock} glow="#ffd166" rays onDone={onDone}
+      top={<div className="kzEvoReveal" style={{ fontSize: 28, color: "#ffd166", letterSpacing: 3, textShadow: "0 3px 0 rgba(0,0,0,.5)" }}>★{star.stars}</div>}
+      bottom={<div style={{ fontSize: 17, color: "#f2f4ff", lineHeight: 1.7 }}>{star.stock.name} の研究が<br />デンセツ<span style={{ color: "#ffd166" }}>★{star.stars}</span>になった！<div style={{ fontSize: 11, color: "#aab2d5" }}>調査とメモの積み重ねのしるしです</div></div>}>
+      <Creature stock={star.stock} size={176} live />
+    </Stage>
   );
 }
 
@@ -237,28 +243,11 @@ export function ShinyCeremony({ stock, onDone }) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 150, display: "flex", justifyContent: "center", alignItems: "center", background: "rgba(5,7,18,.65)", pointerEvents: "none" }}>
-      <div style={{
-        background: "#0e1122", borderRadius: 16, padding: 2,
-        backgroundImage: "linear-gradient(#0e1122,#0e1122), linear-gradient(120deg,#f0abfc,#ffffff,#c4b5fd,#f0abfc)",
-        backgroundOrigin: "border-box", backgroundClip: "padding-box, border-box",
-        border: "2px solid transparent", boxShadow: "0 0 80px rgba(240,171,252,.6)",
-        animation: "kzEvoBox 4.2s ease forwards",
-      }}>
-        <div style={{ padding: "22px 34px", textAlign: "center" }}>
-          <div style={{ fontFamily: "'DotGothic16', monospace", fontSize: 15, color: "#f0abfc", animation: "kzAura 1s ease-in-out infinite" }}>
-            ✨ いろちがい だ！！ ✨
-          </div>
-          <div style={{ display: "flex", justifyContent: "center", marginTop: 8, filter: "drop-shadow(0 0 20px #f0abfc)" }}>
-            <Creature stock={{ ...stock, shiny: true }} size={100} />
-          </div>
-          <div style={{ fontFamily: "'DotGothic16', monospace", color: "#dfe4ff", fontSize: 13, marginTop: 8 }}>
-            {stock.name} が とくべつな色になった！<br />
-            <span style={{ fontSize: 10.5, color: "#8b93b8" }}>（確率5%・この色は永久に残ります）</span>
-          </div>
-        </div>
-      </div>
-    </div>
+    <Stage stock={stock} glow="#f0abfc" rays onDone={onDone}
+      top={<div className="kzEvoReveal" style={{ fontSize: 24, color: "#f5d0fe", textShadow: "0 3px 0 rgba(0,0,0,.5)" }}>✨ いろちがい だ！！ ✨</div>}
+      bottom={<div style={{ fontSize: 16, color: "#f2f4ff", lineHeight: 1.7 }}>{stock.name} が<br />とくべつな色になった！<div style={{ fontSize: 11, color: "#aab2d5" }}>（確率5%・この色は永久に残ります）</div></div>}>
+      <div style={{ filter: "drop-shadow(0 0 18px #f0abfc)" }}><Creature stock={{ ...stock, shiny: true }} size={176} /></div>
+    </Stage>
   );
 }
 
@@ -276,27 +265,10 @@ export function SpecialCeremony({ stock, onDone }) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 150, display: "flex", justifyContent: "center", alignItems: "center", background: "rgba(5,7,18,.7)", pointerEvents: "none" }}>
-      <div style={{
-        background: "#0e1122", borderRadius: 16, padding: 2,
-        backgroundImage: "linear-gradient(#0e1122,#0e1122), linear-gradient(120deg,#ffd166,#ffffff,#f0abfc,#7dd3fc,#ffd166)",
-        backgroundOrigin: "border-box", backgroundClip: "padding-box, border-box",
-        border: "2px solid transparent", boxShadow: "0 0 90px rgba(255,209,102,.6)",
-        animation: "kzEvoBox 5.6s ease forwards",
-      }}>
-        <div style={{ padding: "22px 34px", textAlign: "center" }}>
-          <div style={{ fontFamily: "'DotGothic16', monospace", fontSize: 15, color: "#ffd166", animation: "kzAura 1s ease-in-out infinite" }}>
-            🌟 とくべつなキャラ が あらわれた！！ 🌟
-          </div>
-          <div style={{ display: "flex", justifyContent: "center", marginTop: 8, filter: "drop-shadow(0 0 22px #ffd166)" }}>
-            <Creature stock={stock} size={110} />
-          </div>
-          <div style={{ fontFamily: "'DotGothic16', monospace", color: "#dfe4ff", fontSize: 13, marginTop: 8 }}>
-            {stock.name} に とくべつなキャラ が やってきた！<br />
-            <span style={{ fontSize: 10.5, color: "#8b93b8" }}>（登録したときだけの低確率・この姿は永久に残ります）</span>
-          </div>
-        </div>
-      </div>
-    </div>
+    <Stage stock={stock} glow="#ffd166" rays onDone={onDone}
+      top={<div className="kzEvoReveal" style={{ fontSize: 21, color: "#ffd166", lineHeight: 1.5, textShadow: "0 3px 0 rgba(0,0,0,.5)" }}>🌟 とくべつなキャラ 🌟<br />が あらわれた！！</div>}
+      bottom={<div style={{ fontSize: 16, color: "#f2f4ff", lineHeight: 1.7 }}>{stock.name} に<br />とくべつなキャラ が やってきた！<div style={{ fontSize: 11, color: "#aab2d5" }}>（登録したときだけの低確率・この姿は永久に残ります）</div></div>}>
+      <div style={{ filter: "drop-shadow(0 0 18px #ffd166)" }}><Creature stock={stock} size={176} /></div>
+    </Stage>
   );
 }

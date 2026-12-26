@@ -18,9 +18,9 @@ const cache = new Map();
 
 function takePhoto(stock) {
   const stage = stageOf(calcLevel(stock)).no, month = Number(String(stock.soldAt || "").slice(5, 7)) || 4;
-  const cv = document.createElement("canvas");
-  cv.width = W; cv.height = H;
-  const g = cv.getContext("2d");
+  const cv = document.createElement("canvas"), K = 2; // 2倍の細かさで現像する(4倍密度のクリーチャーがつぶれないように)
+  cv.width = W * K; cv.height = H * K;
+  const g = cv.getContext("2d"); g.scale(K, K);
   g.imageSmoothingEnabled = false;
   g.drawImage(sceneCanvas(stock.type, "dusk"), 0, 0, 96, 68, 0, 0, W, H);
   const b = renderBuilding({ stage, accentHex: (TYPES[stock.type] || TYPES.metal).color, phase: "dusk", season: seasonOf(month), f: 1, condition: "normal", code: stock.code || stock.id });
@@ -30,13 +30,14 @@ function takePhoto(stock) {
   const footY = 146;
   g.drawImage(b.cv, Math.round(W * 0.4 - b.cv.width * k * 0.5), Math.round(footY - b.anchorY * k), Math.round(b.cv.width * k), Math.round(b.cv.height * k));
   g.imageSmoothingEnabled = false;
-  const { grid, w, h } = buildPixels(stock, false);
-  const s = w > 40 ? Math.min(1, 74 / Math.max(w, h)) : Math.max(1, Math.round(66 / Math.max(w, h) * 2) / 2);
+  const { grid, w, h, hd } = buildPixels(stock, false);
+  const s = hd ? 74 / Math.max(w, h) : w > 40 ? Math.min(1, 74 / Math.max(w, h)) : Math.max(1, Math.round(66 / Math.max(w, h) * 2) / 2);
   const cx = W * 0.7, cy = 160;
   g.fillStyle = "rgba(20,10,25,.38)"; g.beginPath(); g.ellipse(cx, cy - 1, w * s * 0.42, 5, 0, 0, 6.29); g.fill();
   const one = document.createElement("canvas"); one.width = w; one.height = h;
   const o = one.getContext("2d");
   grid.forEach((row, y) => row.forEach((c, x) => { if (c) { o.fillStyle = c; o.fillRect(x, y, 1, 1); } }));
+  g.imageSmoothingEnabled = hd; g.imageSmoothingQuality = "high";
   g.drawImage(one, Math.round(cx - (w * s) / 2), Math.round(cy - h * s), Math.round(w * s), Math.round(h * s));
   // 古い写真のような、あたたかい色とふちの暗さ
   g.fillStyle = "rgba(255,190,110,.10)"; g.fillRect(0, 0, W, H);

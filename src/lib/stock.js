@@ -21,6 +21,13 @@ const stageOf = (lv) => {
    旧データの s.rarity は参照しない */
 const rarityOf = (s) => stageOf(calcLevel(s)).no;
 
+/* デンセツの★(2026-12・オーナー承認「デンセツの先」): ST5になったあとも、研究Lvが10上がるごとに★が1つ増える(上限なし)。
+   研究の積み重ねだけで決まる遊び指標で、レアリティ・カードの演出の段階は変えない */
+const STAR_STEP = 10;
+const starsOfLevel = (lv) => { const min = STAGES[STAGES.length - 1].min; return lv < min ? 0 : Math.floor((lv - min) / STAR_STEP); };
+const starsOf = (s) => starsOfLevel(calcLevel(s));
+const nextStarIn = (lv) => STAGES[STAGES.length - 1].min + (starsOfLevel(lv) + 1) * STAR_STEP - lv; // つぎの★まであと何Lv
+
 /* デンセツ(ST5)のカードに付く特別演出。5種のうち1つ。
    ⚠ 抽選は「ランダムに見える」が、シードは証券コードなので**永久に変わらない**
    （不変条件1「姿の決定論」/6「抽選結果は永久保存」と同じ考え方。
@@ -100,4 +107,4 @@ const moveTierOf = (stock) => {
 
 // 実時間→時間帯(端末の時計を使用)
 
-export { calcLevel, calcCP, stageOf, rarityOf, urFxOf, UR_FX, freshInfo, evalAchievements, moveTierOf, speciesIndexOf, speciesKey, discoveredSpecies, SPECIES_TOTAL, titleOf };
+export { starsOf, starsOfLevel, nextStarIn, STAR_STEP, calcLevel, calcCP, stageOf, rarityOf, urFxOf, UR_FX, freshInfo, evalAchievements, moveTierOf, speciesIndexOf, speciesKey, discoveredSpecies, SPECIES_TOTAL, titleOf };

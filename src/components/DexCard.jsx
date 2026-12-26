@@ -40,7 +40,7 @@ function PixelCrown() {
   );
 }
 import { TYPES, RARITIES } from "../data/constants.js";
-import { calcLevel, stageOf, rarityOf, urFxOf, freshInfo } from "../lib/stock.js";
+import { starsOf, calcLevel, stageOf, rarityOf, urFxOf, freshInfo } from "../lib/stock.js";
 import { sceneUrl } from "../lib/scenery.js";
 import { registerCard, setPointer, clearPointer } from "../lib/cardfx.js";
 import { hashStr } from "../lib/util.js";
@@ -232,7 +232,7 @@ function DexCard({ stock, onClick, stopLossState, aimState }) {
               border: `1px solid ${stage.no >= 4 ? "#ffd166" : stage.no >= 3 ? t.color : "#333a5c"}55`,
               borderRadius: 999, padding: "1px 8px",
             }}>
-              {stage.no >= 4 ? "👑 " : ""}S{stage.no} {stage.name}
+              {stage.no >= 4 ? "👑 " : ""}S{stage.no} {stage.name}{starsOf(stock) > 0 && <b data-stars style={{ color: "#fff3c4" }}> ★{starsOf(stock)}</b>}
             </span>
             {special && (
               <div style={{ fontFamily: "'DotGothic16', monospace", fontSize: 9.5, color: "#ffd166", marginTop: 3, textShadow: "0 0 8px rgba(255,209,102,.6)" }}>

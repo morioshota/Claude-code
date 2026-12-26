@@ -92,7 +92,7 @@ const GLINT_PATH = "M0,-2.7 L0.7,-0.7 L2.7,0 L0.7,0.7 L0,2.7 L-0.7,0.7 L-2.7,0 L
 function Creature({ stock, size = 64, sleeping = false, shadow = true, live = false }) {
   // かざり「まわるほし」: 生きている表示では、止め絵の玉を消した絵(noAura)に、回る玉を重ねる
   const moving = live && !sleeping;
-  const { grid, w, h, sparkles } = buildPixels(stock, sleeping, { noAura: moving });
+  const { grid, w, h, sparkles, hd } = buildPixels(stock, sleeping, { noAura: moving });
   const blinkGrid = moving ? buildPixels(stock, false, { closed: true, noAura: true }).grid : null;
   const orbs = moving ? (sparkles || []).filter((s) => s.kind === "orbit") : [];
   const tier = live ? (sleeping ? 3 : moveTierOf(stock)) : -1;
@@ -104,11 +104,13 @@ function Creature({ stock, size = 64, sleeping = false, shadow = true, live = fa
   const trace = live && !sleeping ? evoFxOf(stock) : null;
   // 幅だけで大きさを決めると、背の高い種族(長い耳・旗など)でカードが縦に伸びる。高さにも上限を設ける
   const dispW = h / w > 1.15 ? Math.round(size * 1.15 * (w / h)) : size;
+  // 小さく出す所(一覧など)は、4倍密度の絵を間引くとつぶれるので なめらかに縮める
+  const ir = hd && size < 44 ? "auto" : "pixelated";
   const svg = (
     <svg width={dispW} height={Math.round(dispW * (h / w))} viewBox={`0 0 ${w} ${h}`}
-      shapeRendering="crispEdges" className={live ? `kzCr kzCr${tier}${happy ? " kzCrHappy" : ""}` : undefined}
-      style={{ display: "block", imageRendering: "pixelated", position: "relative", zIndex: 1, overflow: "visible", animationDelay: live ? `-${phase}s` : undefined }}>
-      <image href={gridImage(grid)} x="0" y="0" width={w} height={h} style={{ imageRendering: "pixelated" }} />
+      shapeRendering={ir === "auto" ? undefined : "crispEdges"} className={live ? `kzCr kzCr${tier}${happy ? " kzCrHappy" : ""}` : undefined}
+      style={{ display: "block", imageRendering: ir, position: "relative", zIndex: 1, overflow: "visible", animationDelay: live ? `-${phase}s` : undefined }}>
+      <image href={gridImage(grid)} x="0" y="0" width={w} height={h} style={{ imageRendering: ir }} />
       {/* まばたき: 目を閉じた絵を重ねて、ときどき一瞬だけ見せる */}
       {blinkGrid && blinkGrid.length === h && (
         <image className="kzCrBlink" href={gridImage(blinkGrid)} x="0" y="0" width={w} height={h}
@@ -116,7 +118,7 @@ function Creature({ stock, size = 64, sleeping = false, shadow = true, live = fa
       )}
       {/* ✦の位置でまたたく光(オーラ進化・色違い)。位置はsprites.jsが返す */}
       {glints.map((s, i) => (
-        <g key={`gl${i}`} transform={`translate(${s.x + 0.5} ${s.y + 0.5})`}>
+        <g key={`gl${i}`} transform={`translate(${s.x + 0.5} ${s.y + 0.5}) scale(${hd ? 2 : 1})`}>
           <path className="kzGlintGlow" d={GLINT_PATH} fill={s.kind === "shiny" ? "#f0abfc" : s.color || "#ffd166"}
             style={{ animationDelay: `${(i * 0.31).toFixed(2)}s`, animationDuration: `${(2.0 + (i % 3) * 0.4).toFixed(2)}s` }} />
           <path className="kzGlint" d={GLINT_PATH} fill="#ffffff"
