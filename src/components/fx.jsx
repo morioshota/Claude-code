@@ -109,6 +109,8 @@ function Stage({ stock, glow = "#ffffff", canClose = true, onDone, rays = false,
       {rays && <div style={{ position: "absolute", left: "50%", top: "44%", width: 900, height: 900, margin: "-450px 0 0 -450px", borderRadius: "50%", background: `repeating-conic-gradient(${glow}38 0 9deg, transparent 9deg 22deg)`, WebkitMaskImage: "radial-gradient(circle, #000 10%, transparent 62%)", maskImage: "radial-gradient(circle, #000 10%, transparent 62%)", animation: "kzSpin 26s linear infinite" }} />}
       <div style={{ position: "absolute", inset: 0, background: `radial-gradient(46% 30% at 50% 44%, ${t.color}40, transparent 75%), linear-gradient(rgba(5,7,15,.72), transparent 26%, transparent 58%, rgba(5,7,15,.94) 80%)` }} />
       {canvas}
+      {/* 明るい場面(てんくう等)でも文字が読めるように、上下だけ暗くする */}
+      {canvas && canClose && <div style={{ position: "absolute", inset: 0, pointerEvents: "none", background: "linear-gradient(rgba(5,7,15,.6), transparent 27%, transparent 57%, rgba(5,7,15,.74) 66%, rgba(5,7,15,.9))", animation: "kzStageIn .6s ease" }} />}
       <div style={{ position: "absolute", left: 16, right: 16, top: "calc(env(safe-area-inset-top, 0px) + 9vh)", textAlign: "center", fontFamily: mono }}>{top}</div>
       <div style={{ position: "absolute", left: 0, right: 0, top: "56%", transform: "translateY(-100%)", display: "flex", justifyContent: "center", alignItems: "flex-end" }}>{children}</div>
       <div style={{ position: "absolute", left: 16, right: 16, top: "61%", textAlign: "center", fontFamily: mono }}>{bottom}</div>
@@ -129,7 +131,7 @@ const artOf = (stock) => {
 
 /* 進化(演出ガチャ: 通常70% / レア25% / 超レア5%)。場面そのものは evoScenes.js(種類ごとに別の流れ) */
 export function EvoCeremony({ evo, onDone }) {
-  // evo: { stock, stage, tier, kind, replay, star }。star=デンセツの★が増えたとき(姿は変わらず、★が付く)
+  // evo: { stock, stage, tier, kind, replay, star, reborn, before }。reborn=転生(before=いまの姿)。star=デンセツの★が増えたとき(姿は変わらず、★が付く)
   const doneRef = useRef(false), cvRef = useRef(null), jumpRef = useRef(0);
   const finish = () => { if (!doneRef.current) { doneRef.current = true; onDone(); } };
   // 古い呼び出し(種類なし)は階級の代表で
@@ -137,13 +139,13 @@ export function EvoCeremony({ evo, onDone }) {
   const fx = EVO_FX[kind], tier = fx.tier, plan = planOf(kind, tier);
   const [after, setAfter] = useState(false);
   const [say, setSay] = useState("");
-  const beforeStock = evo.star ? evo.stock : atStage(evo.stock, evo.stage.no - 1);
+  const beforeStock = evo.before ? evo.before : evo.star || evo.reborn ? evo.stock : atStage(evo.stock, evo.stage.no - 1);
 
   useEffect(() => {
     const cv = cvRef.current, g = cv.getContext("2d"), t0 = performance.now(), calm = reduced();
     const art = { before: artOf(beforeStock), after: artOf(evo.stock) };
     const big = Math.max(art.before.width, art.after.width);
-    const scene = { g, ...art, kind, tier, color: (TYPES[evo.stock.type] || TYPES.metal).color, z: big > 46 ? 104 / big : 3, variant: hashStr(`${evo.stock.code || evo.stock.name}:${evo.stage.no}${evo.star ? `*${evo.star}` : ""}:evo`) % 3 };
+    const scene = { g, ...art, kind, tier, color: (TYPES[evo.stock.type] || TYPES.metal).color, z: big > 46 ? 104 / big : 3, variant: hashStr(`${evo.stock.code || evo.stock.name}:${evo.stage.no}${evo.star ? `*${evo.star}` : ""}:evo`) % 5 };
     let raf = 0, cue = 0, shown = false, last = null;
     const fit = () => { // 1ドット=2px(大きい画面では3px)。足もとは画面の56%(風景の地面)
       const d = window.innerHeight > 1000 ? 3 : 2;
@@ -177,18 +179,18 @@ export function EvoCeremony({ evo, onDone }) {
       top={after
         ? <div className="kzEvoSlam">
             {tier !== "normal" && <div style={{ fontSize: ultra ? 17 : 14, marginBottom: 6, fontWeight: 700, ...(ultra ? { color: "transparent", backgroundImage: kind === "ougon" ? "linear-gradient(90deg,#f59e0b,#fff3c4,#ffd166,#fff3c4,#f59e0b)" : "linear-gradient(90deg,#ff7b7b,#ffd166,#7dee9a,#7fd4ff,#d29bff,#ff7b7b)", WebkitBackgroundClip: "text", backgroundClip: "text" } : { color: "#ffd166" }) }}>{ultra ? `★★★ 超レア「${fx.name}」 ★★★` : `★ レア「${fx.name}」 ★`}</div>}
-            <div style={{ fontSize: ultra ? 38 : 30, color: "#ffffff", letterSpacing: evo.star ? 2 : 6, textShadow: `0 0 18px ${ultra ? "#ffd166" : t.color}, 0 3px 0 rgba(0,0,0,.6)` }}>{evo.star ? <span style={{ color: "#ffd166" }}>★{evo.star}</span> : "シンカ！"}</div>
+            <div style={{ fontSize: ultra ? 38 : 30, color: "#ffffff", letterSpacing: evo.star ? 2 : 6, textShadow: `0 0 18px ${ultra ? "#ffd166" : t.color}, 0 3px 0 rgba(0,0,0,.6)` }}>{evo.star ? <span style={{ color: "#ffd166" }}>★{evo.star}</span> : evo.reborn ? <span style={{ letterSpacing: 4, color: "#e2c4ff" }}>テンセイ！</span> : "シンカ！"}</div>
           </div>
         : <div key={say} className="kzEvoSay" style={{ fontSize: say.length < 12 ? 20 : 16, color: "#eef1ff", whiteSpace: "pre-line", lineHeight: 1.6, textShadow: "0 2px 0 rgba(0,0,0,.6)" }}>{say}</div>}
       bottom={after && (
         <div style={{ animation: "kzStageRise .5s ease .25s both", textShadow: "0 1px 3px #000, 0 0 8px #000" }}>
-          <div style={{ fontSize: 18, color: "#f2f4ff", lineHeight: 1.6 }}>{evo.stock.name} {evo.star ? "の研究が" : "は"}<br /><span style={{ color: evo.stage.no >= 4 ? "#ffd166" : t.color }}>{evo.star ? `${evo.stage.name}★${evo.star}` : `ST${evo.stage.no}「${evo.stage.name}」`}</span>になった！</div>
-          {!evo.star && <div data-before-after style={{ display: "inline-flex", alignItems: "flex-end", gap: 12, marginTop: 12, padding: "8px 16px", borderRadius: 12, background: "rgba(10,13,28,.82)", border: "1px solid rgba(255,255,255,.12)" }}>
-            {[[beforeStock, "まえ"], null, [evo.stock, "いま"]].map((x) => (x ? <span key={x[1]} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4, fontSize: 10, color: "#aab2d5" }}><Creature stock={x[0]} size={46} shadow={false} />{x[1]}</span> : <span key="a" style={{ color: "#8b93b8", paddingBottom: 26 }}>▶</span>))}
+          {evo.reborn ? <div style={{ fontSize: 17, color: "#f2f4ff", lineHeight: 1.6 }}>{evo.stock.name} の<br />{evo.replay ? "転生のときの演出" : "新しい転生先が あらわれた！"}</div> : <div style={{ fontSize: 18, color: "#f2f4ff", lineHeight: 1.6 }}>{evo.stock.name} {evo.star ? "の研究が" : "は"}<br /><span style={{ color: evo.stage.no >= 4 ? "#ffd166" : t.color }}>{evo.star ? `${evo.stage.name}★${evo.star}` : `ST${evo.stage.no}「${evo.stage.name}」`}</span>になった！</div>}
+          {!evo.star && !(evo.reborn && evo.replay) && <div data-before-after style={{ display: "inline-flex", alignItems: "flex-end", gap: 12, marginTop: 12, padding: "8px 16px", borderRadius: 12, background: "rgba(10,13,28,.82)", border: "1px solid rgba(255,255,255,.12)" }}>
+            {[[beforeStock, evo.reborn ? "いま" : "まえ"], null, [evo.stock, evo.reborn ? "転生先" : "いま"]].map((x) => (x ? <span key={x[1]} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4, fontSize: 10, color: "#aab2d5" }}><Creature stock={x[0]} size={46} shadow={false} />{x[1]}</span> : <span key="a" style={{ color: "#8b93b8", paddingBottom: 26 }}>▶</span>))}
           </div>}
           <div style={{ fontSize: 12, color: "#dfe4ff", marginTop: 10, lineHeight: 1.7 }}>
             {evo.star && <div style={{ fontSize: 11 }}>調査とメモの積み重ねのしるしです</div>}
-            {kindName && !evo.star && <div>かざり：<span style={{ color: t.color }}>{kindName}</span>{evo.stage.no > 2 ? " が育った" : " が付いた"}</div>}
+            {kindName && !evo.star && !evo.reborn && <div>かざり：<span style={{ color: t.color }}>{kindName}</span>{evo.stage.no > 2 ? " が育った" : " が付いた"}</div>}
             {fx.trace && evoFxOf(evo.stock) === kind && <div style={{ fontSize: 11 }}>{fx.icon} なごり：{fx.trace}</div>}
             {evo.replay && <div style={{ fontSize: 10.5, color: "#aab2d5" }}>（思い出の再生です。記録は変わりません）</div>}
           </div>

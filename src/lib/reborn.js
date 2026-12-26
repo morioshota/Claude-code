@@ -11,7 +11,7 @@
    ⚠ 運は研究行動にだけ紐づく(不変条件5): ポイントは調査・メモでしか増えない。株価は一切関係しない */
 
 import { calcLevel, stageOf } from "./stock.js";
-import { EVO_KIND_KEYS, evoPoolFor, normEvo } from "../data/evolution.js";
+import { EVO_KIND_KEYS, EVO_FX, evoPoolFor, normEvo, higherTier } from "../data/evolution.js";
 import { hashStr, today } from "./util.js";
 
 export const REBORN_COST = 10;
@@ -52,7 +52,13 @@ export function rollReborn(stock, specials = [], rand = Math.random) {
 }
 
 /* ポイントを使って転生先を引いた状態にする(えらぶまで offer を銘柄に持たせる=途中でアプリを閉じても消えない) */
-export const startReborn = (stock, offer) => ({ ...stock, rebornSpent: (stock.rebornSpent || 0) + REBORN_COST, rebornOffer: offer });
+/* offer.fx = 一緒に引いた演出 {tier, kind}(2026-12末・オーナー要望。確率は進化と同じ)。引いた記録は、どちらを選んでも残す */
+export const startReborn = (stock, offer) => {
+  const out = { ...stock, rebornSpent: (stock.rebornSpent || 0) + REBORN_COST, rebornOffer: offer };
+  if (!offer.fx) return out;
+  const log = stock.evoFxLog || [];
+  return { ...out, evoFxLog: [...log, { stage: stageOf(calcLevel(stock)).no, reborn: log.filter((x) => x.reborn).length + 1, kind: offer.fx.kind, date: today() }] };
+};
 
 /* 転生先の姿を見るための仮の銘柄(保存はしない) */
 export function previewReborn(stock, offer = stock.rebornOffer) {
@@ -63,10 +69,13 @@ export function previewReborn(stock, offer = stock.rebornOffer) {
   return { ...plain, evoPattern: offer.evoPattern };
 }
 
-/* えらぶ: accept=true で転生先に、false でこのまま。どちらでも offer は消える */
-export function settleReborn(stock, accept) {
+/* えらぶ: accept=すがたを転生先に / acceptFx=なごりを引いた演出に。それぞれ別に選べる。どちらでも offer は消える */
+export function settleReborn(stock, accept, acceptFx = false) {
   const { rebornOffer: offer, ...rest } = stock;
-  if (!offer || !accept) return rest;
-  const next = previewReborn(stock, offer);
+  const fx = offer && offer.fx && EVO_FX[offer.fx.kind] && offer.fx.tier !== "normal" ? offer.fx : null, useFx = !!(acceptFx && fx);
+  if (!offer || (!accept && !useFx)) return rest;
+  const fxPart = useFx ? { evoFx: fx.kind, evoFxBest: higherTier(stock.evoFxBest, fx.tier) } : {};
+  if (!accept) return { ...rest, ...fxPart, rebornCount: (stock.rebornCount || 0) + 1, rebornAt: today() };
+  const next = { ...previewReborn(stock, offer), ...fxPart };
   return { ...next, ...(offer.special ? { specialAt: today() } : {}), rebornCount: (stock.rebornCount || 0) + 1, rebornAt: today() };
 }

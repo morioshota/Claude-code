@@ -1,5 +1,6 @@
 /* 画面のテスト: 絵まわり(タイプの背景・卒業写真・上に出す警告)。見た目の良し悪しではなく「出ているか・動きすぎないか」 */
 import assert from "node:assert/strict";
+import { EVO_FX } from "../src/data/evolution.js";
 import { stored, openApp, openTab, openCard, runAll, makeStock } from "./ui-helper.mjs";
 const types = ["cosmo", "metal", "spark", "build", "play", "drive", "life", "tech", "money", "market", "basket"];
 
@@ -31,15 +32,16 @@ await runAll([
     await page.getByText("（+50.0%）").first().waitFor(); await page.getByText("にげるライン超え").first().waitFor();
     assert.deepEqual(page.errors, []);
   }],
-  ["進化の場面: 7種類とも最後まで流れ、スキップもできる", async () => {
-    for (const [kind, tier] of [["kirari", "normal"], ["ryusei", "rare"], ["sakura", "rare"], ["inazuma", "rare"], ["shabon", "rare"], ["niji", "ultra"], ["ougon", "ultra"]]) {
-      const page = await openApp({ stocks: [makeStock(0, { name: "育つ会社", noteCount: 3, evoFxBest: tier, evoFxLog: [{ stage: 2, kind, date: "2026-12-01" }] })] });
-      await openCard(page, "育つ会社"); await page.getByTitle("カードを裏返す").click(); await page.locator('[data-grow="2"]').click();
+  ["進化の場面: 21種類とも最後まで流れ、スキップもできる", async () => {
+    const page = await openApp({ stocks: [makeStock(0, { name: "育つ会社", noteCount: 9, evoFxBest: "ultra", evoFxLog: Object.keys(EVO_FX).map((kind, i) => ({ stage: 5, star: i + 1, kind, date: "2026-12-01" })) })] });
+    await openCard(page, "育つ会社"); await page.getByTitle("カードを裏返す").click();
+    for (const [i, kind] of Object.keys(EVO_FX).entries()) {
+      await page.locator(`[data-star-fx="${i + 1}"]`).click();
       const st = page.locator("[data-stage]"); await st.locator(`[data-evo="${kind}"]`).waitFor();
-      await st.getByRole("button", { name: /スキップ/ }).click(); await st.locator("[data-before-after]").waitFor();
+      await st.getByRole("button", { name: /スキップ/ }).click(); await st.getByText("タップでとじる").waitFor();
       const px = await st.locator("canvas").evaluate((c) => { const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; });
       assert.ok(px > 500, kind);
-      await st.click({ position: { x: 20, y: 20 } }); assert.equal(await st.count(), 0); assert.deepEqual(page.errors, []); await page.close();
+      await st.click({ position: { x: 20, y: 20 } }); assert.equal(await st.count(), 0); assert.deepEqual(page.errors, [], kind);
     }
   }],
   ["記録の無い昔の進化は、残っている なごり の演出で再生する", async () => {

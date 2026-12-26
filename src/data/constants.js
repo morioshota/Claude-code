@@ -149,4 +149,7 @@ const MEMO_TEMPLATE = `# 投資メモ: [銘柄名]([コード])
 
 const BACKUP_FORMAT = 2; // 2: activity(草カレンダー)を含む。1のファイルも読み込み可
 
-export { STORAGE_KEY, noteKey, TYPES, RARITIES, STATUSES, STAGES, ACHIEVEMENTS, TITLES, SEED, MEMO_TEMPLATE, BACKUP_FORMAT };
+/* いろちがいの当選確率(調査・メモの保存ごと) */
+const SHINY_RATE = 0.05;
+
+export { SHINY_RATE, STORAGE_KEY, noteKey, TYPES, RARITIES, STATUSES, STAGES, ACHIEVEMENTS, TITLES, SEED, MEMO_TEMPLATE, BACKUP_FORMAT };

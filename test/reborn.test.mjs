@@ -65,3 +65,23 @@ t("古いかざりの名前は新しいかざりに読み替える", () => {
 });
 
 console.log(`\n${passed} passed`);
+
+// 2026-12末: 転生で演出も引く。すがた と なごり は別々に選べる
+{
+  const { evoFxOf, replayFxOf, applyEvoFxRoll } = await import("../src/data/evolution.js");
+  const base = st({ noteCount: 4, evoPattern: "horns", rebornSpent: 0, evoFx: "sakura", evoFxBest: "rare" });
+  const s = startReborn(base, { evoPattern: "hat", fx: { tier: "ultra", kind: "ryujin" } });
+  assert.deepEqual([s.evoFxLog.length, s.evoFxLog[0].reborn, s.evoFxLog[0].kind], [1, 1, "ryujin"]);
+  const pick = (a, b) => { const r = settleReborn(s, a, b); assert.equal(r.rebornOffer, undefined); return [r.evoPattern, evoFxOf(r), r.rebornCount || 0]; };
+  assert.deepEqual(pick(false, false), ["horns", "sakura", 0]); assert.deepEqual(pick(true, false), ["hat", "sakura", 1]);
+  assert.deepEqual(pick(false, true), ["horns", "ryujin", 1]); assert.deepEqual(pick(true, true), ["hat", "ryujin", 1]);
+  assert.equal(replayFxOf(settleReborn(s, true, false), 3).kind, "sakura"); // 転生の記録は、進化の再生に混ざらない
+  // 通常を引いたときは なごり は変わらない。レアへ自分で替えたあとは、次に超レアを引けば入れ替わる
+  assert.equal(evoFxOf(settleReborn(startReborn(base, { evoPattern: "hat", fx: { tier: "normal", kind: "kirari" } }), true, true)), "sakura");
+  const down = settleReborn(startReborn({ ...base, evoFx: "niji", evoFxBest: "ultra" }, { evoPattern: "hat", fx: { tier: "rare", kind: "yuki" } }), false, true);
+  assert.deepEqual([evoFxOf(down), down.evoFxBest], ["yuki", "ultra"]);
+  assert.equal(applyEvoFxRoll(down, { tier: "ultra", kind: "ginga" }, 5, "x").evoFx, "ginga"); assert.equal(applyEvoFxRoll(down, { tier: "rare", kind: "onpu" }, 5, "x").evoFx, "yuki");
+  // 古い形の offer(演出なし)でも、そのまま選べる
+  assert.equal(settleReborn(startReborn(base, { evoPattern: "hat" }), true, true).evoFx, "sakura");
+  console.log("ok reborn fx");
+}

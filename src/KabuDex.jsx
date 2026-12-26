@@ -24,7 +24,7 @@ import { FxLayer, EvoCeremony, ShinyCeremony, SpecialCeremony, burstConfetti } f
 import { PartyModal, BadgeModal, DataPortModal } from "./components/modals.jsx";
 import { NoteEditor } from "./components/notes.jsx";
 import { btnStyle, PressButton, FilterChip, pageStyle } from "./components/ui.jsx";
-import { STORAGE_KEY, noteKey, TYPES, STATUSES, ACHIEVEMENTS, SEED, BACKUP_FORMAT } from "./data/constants.js";
+import { SHINY_RATE, STORAGE_KEY, noteKey, TYPES, STATUSES, ACHIEVEMENTS, SEED, BACKUP_FORMAT } from "./data/constants.js";
 import { evoPoolFor, rollEvoFx, applyEvoFxRoll } from "./data/evolution.js";
 import { SPECIAL_RATE } from "./data/species.js";
 import { getSpecials, loadSpecialPack, mergeSpecialPack, clearSpecialPack, parseSpecialPack } from "./lib/specials.js";
@@ -423,7 +423,7 @@ export default function KabuDex() {
     const next = stocks.map((s) => {
       if (s.id !== stockId) return s;
       let ns = { ...s, noteCount: notes.length, lastResearch: touch ? today() : s.lastResearch };
-      if (touch && !s.shiny && Math.random() < 0.05) {
+      if (touch && !s.shiny && Math.random() < SHINY_RATE) {
         ns = { ...ns, shiny: true, shinyAt: today() };
         wonShiny = true;
       }
@@ -803,6 +803,14 @@ export default function KabuDex() {
         @keyframes kzTrBolt { 0%,78%{opacity:0} 80%{opacity:1} 84%{opacity:0} 87%{opacity:1} 95%,100%{opacity:0} }
         .kzTrZap { animation: kzTrZap 3.6s steps(1, end) infinite; }
         @keyframes kzTrZap { 0%,78%,84%,95%,100%{filter:none} 80%,87%{filter:brightness(1.35) drop-shadow(0 0 4px #fde047)} }
+        .kzTrBurst { animation: kzTrBurst 4.2s ease-out infinite; opacity: 0; }
+        @keyframes kzTrBurst { 0%,58%{opacity:0; transform:scale(.1)} 62%{opacity:1} 78%{opacity:1; transform:scale(1)} 90%,100%{opacity:0; transform:scale(1.12) translateY(6%)} }
+        .kzTrFly { animation: kzTrFly 8s linear infinite; opacity: 0; }
+        @keyframes kzTrFly { 0%,55%{opacity:0; transform:translate(70%,18%)} 60%{opacity:1} 70%{transform:translate(20%,-10%)} 82%{transform:translate(-30%,12%)} 92%{opacity:1} 97%,100%{opacity:0; transform:translate(-85%,-6%)} }
+        .kzTrPop { animation: kzTrPop 3.8s ease-in-out infinite; opacity: 0; }
+        @keyframes kzTrPop { 0%,50%{opacity:0; transform:translate(0,0) scale(.4)} 54%{opacity:1} 68%{transform:translate(calc(var(--dx) * .5), calc(var(--rise) * -1)) scale(1)} 84%{opacity:1; transform:translate(var(--dx), 0) scale(1)} 90%,100%{opacity:0; transform:translate(var(--dx), 0) scale(1)} }
+        .kzTrWave { animation: kzTrWave 3.4s ease-in-out infinite; }
+        @keyframes kzTrWave { 0%,100%{transform:translateX(-5%); opacity:.55} 50%{transform:translateX(5%); opacity:.95} }
         .kzTrRainbow { animation: kzTrRainbow 9s ease-in-out infinite; opacity: 0; }
         @keyframes kzTrRainbow { 0%,70%{opacity:0; transform:translateY(6%) scale(.92)} 78%{opacity:.8; transform:none} 90%{opacity:.8; transform:none} 98%,100%{opacity:0; transform:translateY(-3%) scale(1.03)} }
         .kzTrGold { animation: kzTrGold 3.2s ease-in-out infinite; }

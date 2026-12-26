@@ -63,9 +63,26 @@ export const EVO_FX = {
   sakura:  { tier: "rare",   name: "はなふぶき",       icon: "🌸", trace: "さくらの花びらがひらひら舞い落ちる" },
   inazuma: { tier: "rare",   name: "いなずま",         icon: "⚡", trace: "数秒おきに、左右で稲妻がピカッと光る" },
   shabon:  { tier: "rare",   name: "しゃぼんだま",     icon: "🫧", trace: "しゃぼん玉がふわふわのぼっていく" },
+  // 2026-12末 追加(オーナー要望: 種類が少ないと、最終的にみんな同じ演出になる)。レア・超レアとも10種類
+  hanabi:  { tier: "rare",   name: "はなび",           icon: "🎆", trace: "ときどき、まわりで小さな花火がひらく" },
+  yuki:    { tier: "rare",   name: "ゆきのけっしょう", icon: "❄️", trace: "雪の結晶がきらきら舞い落ちる" },
+  uzushio: { tier: "rare",   name: "うずしお",         icon: "🌊", trace: "足もとに波が寄せて、しぶきがはねる" },
+  momiji:  { tier: "rare",   name: "もみじ",           icon: "🍁", trace: "赤や金のもみじがひらひら舞う" },
+  onpu:    { tier: "rare",   name: "おんがく",         icon: "🎵", trace: "音符がゆれながらのぼっていく" },
+  kusudama: { tier: "rare",  name: "くすだま",         icon: "🎊", trace: "色とりどりの紙ふぶきが降ってくる" },
+  ginga:   { tier: "ultra",  name: "ぎんが",           icon: "🌌", trace: "ときどき、うしろに銀河がうずまく" },
+  ryujin:  { tier: "ultra",  name: "りゅうじん",       icon: "🐉", trace: "ときどき、小さな竜が頭の上を泳いでいく" },
+  houou:   { tier: "ultra",  name: "ほうおう",         icon: "🪶", trace: "ときどき、七色のつばさが背にひらく" },
+  tenkuu:  { tier: "ultra",  name: "てんくう",         icon: "🔔", trace: "ときどき、天から光がさして羽が舞う" },
+  takara:  { tier: "ultra",  name: "たからばこ",       icon: "💎", trace: "足もとから宝石がぽんぽんはじける" },
+  mahou:   { tier: "ultra",  name: "まほうじん",       icon: "🪄", trace: "ときどき、足もとに魔法陣が光る" },
+  gorai:   { tier: "ultra",  name: "ごらいこう",       icon: "🌅", trace: "ときどき、うしろに朝日と後光がさす" },
+  tokei:   { tier: "ultra",  name: "ときのとびら",     icon: "🕰️", trace: "ときどき、うしろに金の大時計があらわれる" },
   niji:    { tier: "ultra",  name: "にじのかなた",     icon: "🌈", trace: "ときどき、頭の上に小さな虹がふわっとかかって消える" },
   ougon:   { tier: "ultra",  name: "おうごんのかがやき", icon: "👑", trace: "体が金色に光り、まわりで金の光がきらめく" },
 };
+/* 種類を保存する前の古いデータ用。⚠ ここは増やさないこと(増やすと、いまいる子の なごり が勝手に変わる) */
+const LEGACY_KINDS = { rare: ["ryusei", "sakura", "inazuma", "shabon"], ultra: ["niji", "ougon"] };
 const KINDS_OF = (tier) => Object.keys(EVO_FX).filter((k) => EVO_FX[k].tier === tier);
 
 /* 抽選 → { tier, kind } */
@@ -82,7 +99,7 @@ export const evoFxOf = (stock) => {
   if (stock.evoFx && EVO_FX[stock.evoFx]) return stock.evoFx;
   const tier = stock.evoFxBest;
   if (tier !== "rare" && tier !== "ultra") return null;
-  const kinds = KINDS_OF(tier);
+  const kinds = LEGACY_KINDS[tier];
   const code = String(stock.code || stock.name || "");
   let h = 0;
   for (let i = 0; i < code.length; i++) h = (h * 31 + code.charCodeAt(i)) >>> 0;
@@ -92,10 +109,14 @@ export const evoFxOf = (stock) => {
 /* 🎞もう一度見るときの演出。そのステージの記録(evoFxLog。2026-11-14から保存)があればそれを、
    無い進化は、その子に残っている なごり の演出で再生する(どのステージで引いたかは分からないため。無ければ通常) */
 export const replayFxOf = (stock, stageNo) => {
-  const log = (Array.isArray(stock.evoFxLog) ? stock.evoFxLog : []).find((x) => !x.star && Number(x.stage) === stageNo && EVO_FX[x.kind]);
+  const log = (Array.isArray(stock.evoFxLog) ? stock.evoFxLog : []).find((x) => !x.star && !x.reborn && Number(x.stage) === stageNo && EVO_FX[x.kind]);
   const kind = log ? log.kind : evoFxOf(stock) || "kirari";
   return { kind, tier: EVO_FX[kind].tier, logged: !!log };
 };
+
+/* これまでに引いた最高の階級(転生で引いたぶんも含む。実績用) */
+export const drewUltra = (stock) => stock.evoFxBest === "ultra" || (stock.evoFxLog || []).some((x) => EVO_FX[x.kind] && EVO_FX[x.kind].tier === "ultra");
+export const higherTier = (a, b) => ((TIER_RANK[a] ?? -1) >= (TIER_RANK[b] ?? -1) ? a : b);
 
 /* 進化のときに引いた結果を銘柄に書き込む(演出の履歴・最高の階級・なごり) */
 // star: デンセツの★が増えたときの抽選(2026-12末・オーナー要望)。記録には stage:5 と star:何個目か を残す
@@ -105,7 +126,8 @@ export const applyEvoFxRoll = (stock, roll, stageNo, date, star = 0) => {
   const out = { ...stock, evoFxBest: better ? roll.tier : curTier, evoFxLog: [...(stock.evoFxLog || []), { stage: stageNo, ...(star ? { star } : {}), kind: roll.kind, date }] };
   // なごりは「より上の階級」を引いたときだけ入れ替わる。古いデータ(種類なし)の子は、いまの なごり を先に確定させてから比べる
   const curKind = evoFxOf(stock);
-  if (roll.tier !== "normal" && (better || !curKind)) out.evoFx = roll.kind;
+  // (転生で なごり を自分で替えられるので、最高記録ではなく「いまの なごり」の階級と比べる)
+  if (roll.tier !== "normal" && (!curKind || TIER_RANK[roll.tier] > TIER_RANK[EVO_FX[curKind].tier])) out.evoFx = roll.kind;
   else if (curKind) out.evoFx = curKind;
   return out;
 };

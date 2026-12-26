@@ -1,6 +1,6 @@
 /* 画面のテスト: 遊び(今日のおねがい・スタンプ・実績の進み具合・牧場のふれあい) */
 import assert from "node:assert/strict";
-import { openApp, openTab, overflowX, runAll, makeStock } from "./ui-helper.mjs";
+import { stored, openCard, openApp, openTab, overflowX, runAll, makeStock } from "./ui-helper.mjs";
 await runAll([
   ["今日のおねがいをかなえるとスタンプが付き、読み直しても残る。1日1つ", async () => {
     const page = await openApp({ width: 320, stocks: [makeStock(0, { name: "おねがいの会社", triggers: ["前提"], lastTriggerCheck: "2099-01-01", lastResearch: "" })] });
@@ -24,6 +24,19 @@ await runAll([
     assert.match(await page.locator('[data-prog="col10"]').innerText(), /2\/10銘柄（あと8）/);
     assert.match(await page.locator('[data-prog="note10"]').innerText(), /🥉[\s\S]*12\/50件（あと38）/);
     assert.ok(await overflowX(page) <= 0); assert.deepEqual(page.errors, []);
+  }],
+  ["転生: 演出の場面のあと、すがたと なごり を別々に選んで決める。確率も見られる", async () => {
+    const page = await openApp({ width: 320, stocks: [makeStock(0, { name: "転生の会社", noteCount: 6, rebornSpent: 0, evoPattern: "horns", evoFx: "sakura", evoFxBest: "rare" })] });
+    await page.evaluate(() => { let n = 0; const seq = [0.3, 0.01, 0.35]; Math.random = () => seq[n++ % 3]; }); // かざり=どれか / 超レア / 10種のうち4番め
+    await openCard(page, "転生の会社"); const ov = page.locator("[data-overlay]").first();
+    await ov.getByText("転生の確率").click(); await ov.locator('[data-odds="ultra"]').getByText("5%").first().waitFor(); await ov.getByText(/各11\.1%/).waitFor(); assert.ok(await overflowX(page) <= 0);
+    await ov.getByRole("button", { name: /転生する/ }).click();
+    const st = page.locator("[data-stage]"); await st.waitFor(); await st.getByRole("button", { name: /スキップ/ }).click(); await st.getByText("テンセイ！").waitFor(); await st.click({ position: { x: 20, y: 20 } });
+    const ok = page.getByRole("button", { name: /これで決定/ }); assert.equal(await ok.count(), 0);
+    await page.locator('[data-pick="look-now"]').click(); await page.locator('[data-pick="fx-new"]').click(); await ok.click(); await page.locator('[data-pick="look-now"]').waitFor({ state: "detached" });
+    const s = (await stored(page))[0]; assert.equal(s.evoPattern, "horns"); assert.notEqual(s.evoFx, "sakura"); assert.equal(s.evoFx, s.evoFxLog[0].kind); assert.equal(s.rebornSpent, 10); assert.equal(s.rebornOffer, undefined);
+    await page.getByTitle("カードを裏返す").click(); await page.locator('[data-reborn-fx="1"]').waitFor(); await page.getByText("演出・かざりの確率").click(); await page.getByText(/1つあたり0\.5%/).first().waitFor(); assert.ok(await overflowX(page) <= 0);
+    assert.deepEqual(page.errors, []);
   }],
   ["牧場: 1回目のタップでふれあい、もう一度で詳細", async () => {
     const page = await openApp({ stocks: [makeStock(0, { name: "なかまの会社", lastResearch: "2026-12-20" })] });

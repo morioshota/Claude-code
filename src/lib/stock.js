@@ -2,6 +2,7 @@
    いずれも「研究の蓄積量」の遊び指標であり売買推奨ではない */
 
 import { STAGES, TITLES } from "../data/constants.js";
+import { drewUltra } from "../data/evolution.js";
 import { SPECIES_POOL } from "../data/species.js";
 import { daysSince, hashStr, mulberry32 } from "./util.js";
 
@@ -84,7 +85,7 @@ const evalAchievements = (stocks) => {
   if (holds.length > 0 && holds.every((s) => (s.triggers || []).length > 0)) unlocked.add("risk");
   if (holds.length > 0 && holds.every((s) => { const d = daysSince(s.lastResearch); return d !== null && d <= 45; })) unlocked.add("fresh");
   if (stocks.some((s) => s.shiny)) unlocked.add("shiny1");
-  if (stocks.some((s) => s.evoFxBest === "ultra")) unlocked.add("ultraEvo");
+  if (stocks.some((s) => drewUltra(s))) unlocked.add("ultraEvo");
   if (stocks.some((s) => s.lastTriggerCheck)) unlocked.add("check1");
   // 2026-11 追加(集める楽しさ)。どれも研究・記録の行動だけで決まる
   const species = discoveredSpecies(stocks).size;
@@ -111,7 +112,7 @@ const achProgress = (stocks, stamps = 0) => {
     stage4: P(st(4), [1, 5, 10], "匹"), stage5: P(st(5), [1, 5, 10], "匹"),
     risk: P(holds.filter((s) => (s.triggers || []).length > 0).length, [Math.max(1, holds.length)], "銘柄"),
     fresh: P(holds.filter((s) => { const d = daysSince(s.lastResearch); return d !== null && d <= 45; }).length, [Math.max(1, holds.length)], "銘柄"),
-    shiny1: P(n((s) => s.shiny), [1], "匹"), ultraEvo: P(n((s) => s.evoFxBest === "ultra"), [1], "匹"),
+    shiny1: P(n((s) => s.shiny), [1], "匹"), ultraEvo: P(n((s) => drewUltra(s)), [1], "匹"),
     check1: P(n((s) => s.lastTriggerCheck), [1, 5, 10], "銘柄"), species10: P(sp, [10], "種族"), species30: P(sp, [30], "種族"),
     memo30: P(memos, [30, 100, 300], "件"), lesson1: P(lessons, [1, 5, 10], "件"), plan1: P(n((s) => s.plan), [1, 5, 10], "銘柄"),
     stamps: P(stamps, [10, 50, 100], "個"),

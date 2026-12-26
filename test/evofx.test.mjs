@@ -32,6 +32,12 @@ const st = applyEvoFxRoll({ code: "1", evoFx: "sakura", evoFxBest: "rare", evoFx
 assert.equal(st.evoFx, "ougon"); assert.equal(st.evoFxLog[1].star, 1); assert.equal(replayFxOf(st, 5).kind, "sakura");
 assert.equal(applyEvoFxRoll(st, { tier: "normal", kind: "kirari" }, 5, "x", 2).evoFx, "ougon");
 assert.notEqual(replayFxOf({ code: "1", evoFx: "niji", evoFxBest: "ultra", evoFxLog: [{ stage: 5, star: 1, kind: "sakura" }] }, 5).kind, "sakura");
+// レア・超レアとも10種類。名前とマークはかぶらない。説明(なごり)がある
+for (const t of ["rare", "ultra"]) { const l = Object.values(EVO_FX).filter((x) => x.tier === t); assert.equal(l.length, 10); assert.ok(l.every((x) => x.trace)); }
+assert.equal(new Set(Object.values(EVO_FX).map((x) => x.name)).size, 21); assert.equal(new Set(Object.values(EVO_FX).map((x) => x.icon)).size, 21);
+// ⚠ 種類を増やしても、古いデータの子の なごり は元の6種類のまま(勝手に変わらない)
+for (let i = 0; i < 300; i++) { assert.ok(["ryusei", "sakura", "inazuma", "shabon"].includes(evoFxOf({ code: `c${i}`, evoFxBest: "rare" }))); assert.ok(["niji", "ougon"].includes(evoFxOf({ code: `c${i}`, evoFxBest: "ultra" }))); }
+assert.deepEqual(["7203", "6758", "NVDA"].map((code) => evoFxOf({ code, evoFxBest: "rare" })), ["7203", "6758", "NVDA"].map((code) => { let h = 0; for (const c of code) h = (h * 31 + c.charCodeAt(0)) >>> 0; return ["ryusei", "sakura", "inazuma", "shabon"][h % 4]; }));
 console.log("evofx: ok");
 
 // 草カレンダーの連続日数(日付の計算が時差でずれないこと)

@@ -6,6 +6,8 @@
          ②種類ごとの変身 ③お披露目(押すまで続く)
    ⚠ 種類・階級は evolution.js の抽選で先に決まっている。ここは見せ方だけ(確率・株価とは無関係) */
 
+import { SCENES2 } from "./evoScenes2.js";
+
 export const RAINBOW = ["#ff5d5d", "#ff9d3d", "#ffe04a", "#5de07a", "#4fc3ff", "#6f7dff", "#c77dff"];
 const TAU = Math.PI * 2;
 const rnd = (i, k = 0) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -27,6 +29,20 @@ export function planOf(kind, tier) {
     shabon: { r: 2.2, cues: [[0.1, "evBubble"], [0.8, "evBubble"], [1.4, "evBubble"], [2.2, "evPop"], [2.5, "evoRare"]] },
     niji: { r: 3.1, cues: [[0, "evHush"], ...RAINBOW.map((_, i) => [0.95 + i * 0.2, `evRb${i}`]), [2.5, "evCharge"], [3.1, "evBoom", 1], [3.2, "evoUltra"], [4.1, "sparkle"], [4.7, "sparkle"]] },
     ougon: { r: 3.0, cues: [[0, "evHush"], [1.25, "evBoom", 1], [1.75, "evKnock", 1], [2.2, "evKnock", 1], [2.95, "evBoom", 1], [3.05, "evoUltra"], [4.35, "shiny"]] },
+    hanabi: { r: 1.75, cues: [[0.05, "evRb4"], [0.35, "evPop"], [0.7, "evPop"], [0.95, "evFall"], [1.75, "evBoom", 1], [1.9, "evoRare"], [2.6, "sparkle"]] },
+    yuki: { r: 2.05, cues: [[0, "evWind"], [0.55, "evCharge"], [1.25, "evPop"], [1.55, "evPop"], [1.8, "evKnock"], [2.05, "evBoom", 1], [2.15, "evoRare"], [2.7, "sparkle"]] },
+    uzushio: { r: 2.0, cues: [[0, "evWind"], [0.6, "evBubble"], [1.0, "evBubble"], [1.3, "evCharge"], [2.0, "evBoom", 1], [2.15, "evoRare"]] },
+    momiji: { r: 1.8, cues: [[0, "evWind"], [0.5, "evWind"], [1.0, "evCharge"], [1.8, "evoRare"], [2.4, "sparkle"]] },
+    onpu: { r: 2.05, cues: [[0.4, "evRb0"], [0.75, "evRb2"], [1.1, "evRb4"], [1.45, "evRb5"], [1.75, "evRb6"], [2.05, "evoRare"], [2.5, "evRb2"], [2.9, "evRb4"], [3.3, "evRb6"]] },
+    kusudama: { r: 1.85, cues: [[0.4, "evBoom"], [0.9, "evBeat1"], [1.4, "evBeat2"], [1.85, "evPop", 1], [1.9, "fanfare"], [2.5, "sparkle"]] },
+    ginga: { r: 3.0, cues: [[0, "evHush"], [0.9, "evBoom"], [1.5, "evFall"], [2.62, "sparkle"], [3.0, "evBoom", 1], [3.1, "evoUltra"], [4.1, "sparkle"]] },
+    ryujin: { r: 3.1, cues: [[0, "evHush"], [0.5, "evKnock"], [1.05, "evRoar", 1], [1.7, "evThunder"], [2.4, "evCharge"], [3.1, "evBoom", 1], [3.2, "evoUltra"], [3.9, "evRoar"]] },
+    houou: { r: 2.9, cues: [[0, "evHush"], [0.9, "evWind"], [1.4, "evCry"], [1.9, "evWind"], [2.1, "evCharge"], [2.9, "evBoom", 1], [3.0, "evoUltra"], [3.9, "evCry"]] },
+    tenkuu: { r: 3.0, cues: [[0, "evHush"], [1.15, "evBell"], [1.7, "evBell"], [2.25, "evBell"], [3.0, "evoUltra"], [3.8, "evBell"], [4.4, "sparkle"]] },
+    takara: { r: 2.85, cues: [[0, "evHush"], [0.8, "evFall"], [1.15, "evBoom", 1], [1.5, "evKnock"], [1.95, "evKnock", 1], [2.4, "evKnock", 1], [2.85, "evBoom", 1], [2.95, "evoUltra"], [3.5, "sparkle"], [3.9, "sparkle"], [4.3, "sparkle"]] },
+    mahou: { r: 3.0, cues: [[0, "evHush"], [0.85, "evRb0"], [1.3, "evRb2"], [1.7, "evRb4"], [2.25, "evCharge"], [3.0, "evBoom", 1], [3.1, "evoUltra"], [4.0, "shiny"]] },
+    gorai: { r: 3.1, cues: [[0, "evHush"], [0.9, "evRb0"], [1.4, "evRb1"], [1.9, "evRb2"], [2.3, "evRb3"], [2.7, "evRb4"], [3.1, "evBell"], [3.2, "evoUltra"], [4.2, "sparkle"]] },
+    tokei: { r: 3.0, cues: [[0, "evHush"], [0.9, "evTick"], [1.25, "evTick"], [1.55, "evTick"], [1.8, "evTick"], [1.98, "evTick"], [2.12, "evTick"], [2.24, "evTick"], [2.35, "evKnock"], [2.75, "evPop"], [3.0, "evBoom", 1], [3.1, "evoUltra"], [4.0, "evBell"]] },
   }[kind];
   return { charge: c, beats, reveal: c + P.r, cues: [...beats.map((b, i) => [b, `evBeat${Math.min(i, 3)}`]), ...P.cues.map(([s, n, q]) => [c + s, n, q])].sort((a, b) => a[0] - b[0]) };
 }
@@ -95,14 +111,17 @@ export function drawEvo(s, t, plan) {
   }
 
   /* ---- ②③ 種類ごと ---- */
+  if (SCENES2[kind]) { SCENES2[kind]({ g, W, H, cx, gy, cy, t, u, a, R, before, after, dot, veil, disc, ring, star, star5, bubble, rays, bolt, body, shadow, hue, show, glitter, seg, out, inn, back, rnd, TAU }); return; }
   if (kind === "kirari") {
-    // ふつうの演出も3とおり(銘柄とステージで決まる): 0=くるくる回って変身 / 1=光の柱 / 2=すがたが点滅しながら入れかわる
+    // ふつうの演出も5とおり(銘柄とステージで決まる): 0=くるくる回る / 1=光の柱 / 2=点滅 / 3=光のたまご / 4=体が光の粒にほどけて組み直される
     veil("#05060f", 0.55 * (1 - seg(a, 0, 0.5))); shadow();
     if (a >= 0) rays(9, a * 0.35, ["#ffffff"], 0.13 * seg(a, 0, 0.4), 130);
     const p = seg(u, 0, R);
     if (a < 0) {
       if (s.variant === 0) { const spin = Math.cos(p * p * 22); body(p > 0.55 ? after : before, { sx: Math.max(0.08, Math.abs(spin)), dy: -p * 16, col: "#ffffff", k: 0.35 + p * 0.65 }); for (let i = 0; i < 16; i++) { const w = (i / 16) * TAU + p * p * 14, r = 44 - p * 22; star(cx + Math.cos(w) * r, cy - p * 16 + Math.sin(w) * r * 0.45, 2, "#fff3b0"); } }
       else if (s.variant === 1) { const w = 4 + out(seg(p, 0, 0.5)) * 34; g.globalAlpha = 0.9; dot(cx - w, 0, Math.round(w * 2), "#fff8d6", gy); g.globalAlpha = 1; dot(cx - w * 0.6, 0, Math.round(w * 1.2), "#ffffff", gy); for (let i = 0; i < 22; i++) dot(cx + (rnd(i) - 0.5) * w * 2.4, gy - ((p * 1.6 + rnd(i, 2)) % 1) * gy, 2, "#ffe9a0", 5); body(p > 0.6 ? after : before, { col: p > 0.6 ? "#ffe08a" : "#ffd166", k: 1, alpha: 0.6 }); }
+      else if (s.variant === 3) { const k = back(seg(p, 0, 0.4)), sh = p > 0.5 ? Math.sin(t * 60) * 2 : 0; body(before, { col: "#ffffff", k: 1, alpha: 1 - seg(p, 0.2, 0.4) }); for (let j = -44; j <= 44; j++) { const w = 34 * k * Math.sqrt(1 - (j / 45) ** 2) * (j < 0 ? 0.92 + j * 0.002 : 1); dot(cx - w + sh, cy + j * k, Math.max(1, w * 2), "#fff8e0", 2); dot(cx - w * 0.7 + sh, cy + j * k, Math.max(1, w * 0.4), "#ffffff", 2); if (Math.abs(j % 16) < 3) dot(cx - 6 + ((j * 7) % 22) + sh, cy + j * k, 6, s.color, 1); } if (p > 0.6) for (let q = 0; q < 60 * seg(p, 0.6, 1); q++) dot(cx - 30 + q + sh, cy + Math.sin(q * 1.4) * 5, 2, "#8a7a5a"); }
+      else if (s.variant === 4) { const f = p < 0.5 ? before : after, d = Math.sin(p * Math.PI); body(f, { col: "#ffffff", k: 1, alpha: 1 - d }); for (let i = 0; i < 120; i++) { const w = rnd(i, 1) * TAU, x = (rnd(i, 2) - 0.5) * 60, y = -rnd(i, 3) * 66; dot(cx + x + Math.cos(w + p * 3) * d * 60, gy + y + Math.sin(w + p * 3) * d * 46 - d * 14, 3, i % 3 ? "#fff3b0" : "#ffffff"); } }
       else { const f = Math.floor(p * p * 16) % 2; body(f ? after : before, { col: "#ffffff", k: 1 }); ring(cx, cy, 46 - p * 20, 46 - p * 20, "#ffffff", 2); }
     } else { show(); burst(22, ["#ffffff", "#fff3b0", s.color], 74); glitter(5, ["#ffffff", "#fff3b0"]); }
     veil("#ffffff", a >= 0 ? 0.9 * (1 - seg(a, 0, 0.3)) : seg(u, R - 0.12, R) * 0.9);

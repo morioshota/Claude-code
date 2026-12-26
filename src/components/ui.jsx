@@ -215,7 +215,7 @@ function FxTrace({ kind, size, delay }) {
   if (kind === "niji") return (
     // 頭の上にかかる小さな虹(5色の弧)。体の後ろ(zIndex 0)。⚠ 出しっぱなしは印象が強すぎた(オーナー指摘)——
     // ふだんは何も無く、ときどき(約9秒に1回・2秒ほど)ふわっとかかって消える
-    <svg className="kzTrRainbow" viewBox="0 0 100 56" style={{ ...abs, zIndex: 0, left: "-6%", top: "-16%", width: "112%", overflow: "visible", animationDelay: d() }}>
+    <svg className="kzTrRainbow" viewBox="0 0 100 56" style={{ ...abs, zIndex: 0, left: "-10%", bottom: "38%", width: "120%", overflow: "visible", animationDelay: d() }}>
       {["#f87171", "#fbbf24", "#4ade80", "#60a5fa", "#c084fc"].map((c, i) => (
         <path key={c} d={`M${6 + i * 5},56 A${44 - i * 5},${44 - i * 5} 0 0 1 ${94 - i * 5},56`} fill="none" stroke={c} strokeWidth="5" strokeOpacity="0.85" />
       ))}
@@ -229,6 +229,44 @@ function FxTrace({ kind, size, delay }) {
         </svg>
       ))}
     </>
+  );
+  /* ---- 2026-12末 追加の14種類 ---- */
+  const H = Math.max(48, size), px = (w, h) => ({ width: w * u, height: h * u });
+  // ふる・のぼる・はじける物(同じ動きの使い回し)。items = [左の位置%, ずらす秒, 大きさ, 絵]
+  const move = (cls, items, w, vb, extra = {}) => items.map(([left, k, s2, art], i) => (
+    <svg key={i} className={cls} viewBox={vb} {...px(w * s2, w * s2)} style={{ ...abs, left: `${left}%`, overflow: "visible", animationDelay: d(k), "--fall": `${H * 1.05}px`, "--rise": `${H * 0.72}px`, ...extra, ...(extra.dx ? { "--dx": `${extra.dx[i] * u}px` } : {}) }}>{art}</svg>
+  ));
+  // うしろ(足もと)に ときどき ふわっと現れて消える物
+  const show = (vb, style, art) => <svg className="kzTrRainbow" viewBox={vb} style={{ ...abs, zIndex: 0, overflow: "visible", animationDelay: d(), ...style }}>{art}</svg>;
+  const spin = (sec, cx, cy, art, rev) => <g>{art}<animateTransform attributeName="transform" type="rotate" from={`${rev ? 360 : 0} ${cx} ${cy}`} to={`${rev ? 0 : 360} ${cx} ${cy}`} dur={`${sec}s`} repeatCount="indefinite" /></g>;
+  if (kind === "hanabi") return [[-16, -14, 0, 1.1, "#ff7b7b", "#ffe26b"], [78, -22, 1.3, 1.25, "#7fd4ff", "#ffffff"], [84, 34, 2.5, 0.85, "#c77dff", "#ffd166"]].map(([l, t2, k, s2, a, b], i) => (
+    <svg key={i} className="kzTrBurst" viewBox="-20 -20 40 40" {...px(44 * s2, 44 * s2)} style={{ ...abs, left: `${l}%`, top: `${t2}%`, overflow: "visible", animationDelay: d(k) }}>
+      {Array.from({ length: 12 }, (_, j) => <g key={j} transform={`rotate(${j * 30})`}><path d="M0,-6 L0,-14" stroke={j % 2 ? a : b} strokeWidth="1.8" strokeLinecap="round" /><circle cx="0" cy="-17.5" r="1.7" fill={j % 2 ? b : a} /></g>)}
+    </svg>
+  ));
+  if (kind === "yuki") { const f = <g stroke="#eaf6ff" strokeWidth="1.3" strokeLinecap="round" fill="none">{[0, 60, 120].map((q) => <path key={q} transform={`rotate(${q} 8 8)`} d="M8,1 L8,15 M5.6,2.8 L8,5 L10.4,2.8 M5.6,13.2 L8,11 L10.4,13.2" />)}</g>; return move("kzTrPetal", [[0, 0, 1.1, f], [46, 1.7, 0.8, f], [84, 3.2, 1, f]], 19, "0 0 16 16", { top: "-12%", filter: "drop-shadow(0 0 2px #7fc8ff)" }); }
+  if (kind === "momiji") { const L = (c) => <path d="M8,0 L9.6,4 L13,2.6 L12,6 L16,7 L12.4,9 L13.4,12 L9.4,10.8 L8.6,16 L7.4,16 L6.6,10.8 L2.6,12 L3.6,9 L0,7 L4,6 L3,2.6 L6.4,4 Z" fill={c} stroke="#7a2412" strokeWidth=".7" />; return move("kzTrPetal", [[0, 0, 1, L("#e5482f")], [44, 1.6, 0.85, L("#ffb52e")], [82, 3.1, 1.05, L("#f0701f")]], 17, "0 0 16 16", { top: "-10%" }); }
+  if (kind === "onpu") { const N = (c, two) => <g fill={c} stroke="#17131f" strokeWidth=".6"><ellipse cx="4" cy="13" rx="3.2" ry="2.4" /><path d={two ? "M6,13 L6,2 L15,1 L15,11 L13.4,11 L13.4,4.4 L7.6,5 L7.6,13 Z" : "M6,13 L6,1 C10,2 12,4 11,8 C10,5.6 8.6,5 7.6,5 L7.6,13 Z"} />{two && <ellipse cx="11.6" cy="11.4" rx="3" ry="2.3" />}</g>; return move("kzTrBubble", [[-4, 0, 1, N("#ff8fcf", true)], [48, 1.5, 0.85, N("#7fdcff")], [84, 2.9, 1, N("#ffe26b", true)]], 19, "0 0 16 16", { bottom: "4%" }); }
+  if (kind === "kusudama") return move("kzTrPetal", [[-2, 0, 1, "#ff7b7b"], [20, 2.4, 0.9, "#ffe26b"], [42, 1.1, 1, "#7fd4ff"], [64, 3.4, 0.9, "#8ff0a4"], [86, 0.6, 1.05, "#d29bff"]].map(([l, k, s2, c], i) => [l, k, s2, i % 2 ? <path key="p" d="M1,2 q3,3 0,6 q-2,3 1,6" fill="none" stroke={c} strokeWidth="2.4" strokeLinecap="round" /> : <rect key="p" x="1" y="4" width="9" height="6" fill={c} />]), 12, "0 0 12 16", { top: "-12%" });
+  if (kind === "uzushio") return (<>
+    <svg className="kzTrWave" viewBox="0 0 120 20" style={{ ...abs, left: "-14%", bottom: "-9%", width: "128%", overflow: "visible", animationDelay: d() }}><path d="M0,10 q7.5,-9 15,0 t15,0 t15,0 t15,0 t15,0 t15,0 t15,0 t15,0" fill="none" stroke="#7fd4ff" strokeWidth="4" strokeLinecap="round" /><path d="M6,16 q7.5,-8 15,0 t15,0 t15,0 t15,0 t15,0 t15,0 t15,0" fill="none" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" /></svg>
+    {move("kzTrPop", [[4, 0, 1], [48, 1.2, 0.8], [84, 2.2, 1]].map((x) => [...x, <path key="p" d="M5,0 C9,6 10,8 10,10.5 A5,5 0 0 1 0,10.5 C0,8 1,6 5,0 Z" fill="#7fd4ff" stroke="#e6f7ff" strokeWidth="1" />]), 11, "0 0 10 16", { bottom: "0%", dx: [-14, 8, 14] })}
+  </>);
+  if (kind === "takara") { const G = (a, b) => <g><path d="M3,2 L13,2 L16,6.4 L8,15 L0,6.4 Z" fill={a} stroke="#1a1020" strokeWidth="1" /><path d="M8,15 L16,6.4 L10.6,6.4 Z" fill={b} /><path d="M3,2 L5.4,6.4 L0,6.4 Z M6,3 L9,3 L8,6 Z" fill="#ffffffcc" /></g>; return move("kzTrPop", [[8, 0, 1, G("#ff5d7a", "#a81e44")], [40, 0.9, 1.1, G("#4fc3ff", "#1d63b8")], [72, 1.9, 0.95, G("#5de07a", "#1c7f45")], [50, 2.8, 0.9, G("#ffd166", "#b8801f")]], 17, "0 0 16 16", { bottom: "0%", dx: [-22, 10, 22, -10] }); }
+  if (kind === "ginga") return show("0 0 120 120", { left: "-32%", bottom: "-34%", width: "164%" }, <g transform="translate(60 60) scale(1 .72) translate(-60 -60)">{spin(14, 60, 60, [0, 120, 240].map((q) => <g key={q} transform={`rotate(${q} 60 60)`}>{Array.from({ length: 16 }, (_, j) => { const w = j * 0.24, r = 10 + j * 3; return <circle key={j} cx={60 + Math.cos(w) * r} cy={60 + Math.sin(w) * r} r={3.4 - j * 0.12} fill={["#ffd9f2", "#ff9ed8", "#9db7ff", "#7fe6ff"][j % 4]} />; })}</g>))}<circle cx="60" cy="60" r="12" fill="#fff3c4" opacity=".7" /></g>);
+  if (kind === "gorai") return show("0 0 120 120", { left: "-26%", bottom: "-20%", width: "152%" }, <>{spin(40, 60, 60, Array.from({ length: 12 }, (_, j) => <path key={j} transform={`rotate(${j * 30} 60 60)`} d="M56,20 L64,20 L70,-4 L50,-4 Z" fill={j % 2 ? "#ffd166" : "#ff8a5c"} opacity=".75" />))}<circle cx="60" cy="60" r="38" fill="#ff5a3c" /><circle cx="60" cy="60" r="32" fill="#ff8a4c" /></>);
+  if (kind === "tokei") return show("0 0 120 120", { left: "-20%", bottom: "-18%", width: "140%" }, <><circle cx="60" cy="60" r="55" fill="#1c2348" stroke="#ffd166" strokeWidth="6" />{Array.from({ length: 12 }, (_, j) => <rect key={j} transform={`rotate(${j * 30} 60 60)`} x={j % 3 ? 59 : 57.5} y="11" width={j % 3 ? 2 : 5} height={j % 3 ? 6 : 9} fill="#fff3c4" />)}{spin(6, 60, 60, <rect x="58" y="18" width="4" height="46" fill="#fff3c4" />)}{spin(30, 60, 60, <rect x="57" y="32" width="6" height="32" fill="#ffd166" />)}<circle cx="60" cy="60" r="5" fill="#ffd166" /></>);
+  if (kind === "mahou") return show("0 0 120 44", { left: "-24%", bottom: "-16%", width: "148%" }, <g transform="translate(60 22) scale(1 .34)" fill="none">{[["#c77dff", 56, 3], ["#c77dff", 47, 1.6], ["#7fe6ff", 24, 2]].map(([c, r, w]) => <circle key={r} r={r} stroke={c} strokeWidth={w} />)}{spin(9, 0, 0, <><path d="M0,-47 L40.7,23.5 L-40.7,23.5 Z M0,47 L40.7,-23.5 L-40.7,-23.5 Z" stroke="#7fe6ff" strokeWidth="2.4" />{Array.from({ length: 12 }, (_, j) => <circle key={j} cx={Math.cos(j * 0.5236) * 51.5} cy={Math.sin(j * 0.5236) * 51.5} r="2.6" fill="#ffffff" />)}</>)}</g>);
+  if (kind === "houou") { const cols = ["#ff5d5d", "#ff9d3d", "#ffe04a", "#5de07a", "#4fc3ff", "#8b7dff", "#d08bff"]; return show("0 0 160 110", { left: "-46%", bottom: "-16%", width: "192%" }, [-1, 1].map((f) => <g key={f} transform={`translate(80 62) scale(${f} 1)`}>{cols.map((c, j) => <g key={c} transform={`rotate(${-68 + j * 17})`}><path d={`M6,0 C24,-9 ${62 - j * 3},-8 ${74 - j * 4},0 C${62 - j * 3},7 24,8 6,0 Z`} fill="#ff8f3d" stroke="#8a2a10" strokeWidth=".8" /><path d={`M${50 - j * 3},-4.4 C${60 - j * 3},-5 ${68 - j * 4},-3 ${74 - j * 4},0 C${68 - j * 4},3 ${60 - j * 3},4.6 ${50 - j * 3},4.6 Z`} fill={c} /></g>)}</g>)); }
+  if (kind === "tenkuu") return (<>
+    {show("0 0 100 130", { left: "-6%", bottom: "-4%", width: "112%" }, <><path d="M34,0 L66,0 L98,130 L2,130 Z" fill="#fff6c8" opacity=".5" /><path d="M44,0 L56,0 L74,130 L26,130 Z" fill="#ffffff" opacity=".55" /></>)}
+    {move("kzTrPetal", [[4, 0, 1], [70, 2.4, 0.9]].map((x) => [...x, <path key="p" d="M1,15 C1,8 5,1 14,0 C14,7 10,12 3,13 L1,16 Z" fill="#ffffff" stroke="#b9c6e8" strokeWidth=".8" />]), 17, "0 0 16 16", { top: "-14%" })}
+  </>);
+  if (kind === "ryujin") return (
+    <svg className="kzTrFly" viewBox="0 0 90 30" style={{ ...abs, left: "-6%", top: "-22%", width: "112%", overflow: "visible", animationDelay: d() }}>
+      <path d="M84,16 q-7,-11 -15,-2 t-15,1 t-15,-1 t-15,1" fill="none" stroke="#0e3b2a" strokeWidth="9.6" strokeLinecap="round" /><path d="M84,16 q-7,-11 -15,-2 t-15,1 t-15,-1 t-15,1" fill="none" stroke="#3dbb7c" strokeWidth="7" strokeLinecap="round" /><path d="M84,17.6 q-7,-11 -15,-2 t-15,1 t-15,-1 t-15,1" fill="none" stroke="#e9f2b0" strokeWidth="2" strokeDasharray="3 2.4" />
+      <g stroke="#0e3b2a" strokeWidth="1"><path d="M27,2 L24,9 M20,0 L19,9" stroke="#ffd166" strokeWidth="2.6" strokeLinecap="round" /><path d="M30,8 C24,5 14,7 9,12 L1,14 L4,19 L12,20 L10,23 L20,24 C28,23 32,18 30,8 Z" fill="#3dbb7c" /><path d="M3,17.5 L14,19" stroke="#ffffff" strokeWidth="1.6" /><circle cx="17" cy="12.6" r="2.2" fill="#ffffff" /><circle cx="16.4" cy="12.8" r="1.1" fill="#17131f" stroke="none" /></g>
+    </svg>
   );
   return null;
 }
