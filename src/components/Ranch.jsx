@@ -1594,4 +1594,4 @@ function RanchView({ stocks, activity, onSelect, quotes: quotesProp }) {
 }
 
 // buildingCanvas / conditionOf は見た目の検証(スクショ比較)で使うため公開している
-export { dayPhase, PHASE_INFO, seasonOf, isRainyToday, RanchView, buildingCanvas, conditionOf };
+export { dayPhase, PHASE_INFO, seasonOf, isRainyToday, RanchView, buildingCanvas, conditionOf, boostOf, drawFire };

@@ -756,9 +756,10 @@ export default function KabuDex() {
         @keyframes kzEvoBox { 0%{opacity:0; transform:scale(.7)} 7%{opacity:1; transform:scale(1.04)} 12%{transform:scale(1)} 90%{opacity:1; transform:scale(1)} 100%{opacity:0; transform:scale(1)} }
         @keyframes kzStageIn { 0%{opacity:0} 100%{opacity:1} }
         @keyframes kzStageRise { 0%{opacity:0; transform:translateY(14px)} 100%{opacity:1; transform:none} }
-        @keyframes kzStageCore { 0%{transform:scale(.2); opacity:0} 70%{opacity:.9} 100%{transform:scale(1.5); opacity:1} }
-        .kzEvoCharge { animation: kzEvoCharge 1.3s ease-in forwards; }
-        @keyframes kzEvoCharge { 0%{transform:translateX(0); filter:brightness(1)} 15%{transform:translateX(-2px)} 30%{transform:translateX(2px)} 45%{transform:translateX(-3px); filter:brightness(1.6)} 60%{transform:translateX(3px)} 75%{transform:translateX(-4px) scale(1.04); filter:brightness(3) saturate(.4)} 90%{transform:translateX(4px) scale(1.08)} 100%{transform:scale(1.14); filter:brightness(9) saturate(0)} }
+        .kzEvoSlam { animation: kzEvoSlam .42s cubic-bezier(.2,1.5,.4,1); }
+        @keyframes kzEvoSlam { 0%{opacity:0; transform:scale(2.6)} 60%{opacity:1; transform:scale(.94)} 100%{transform:scale(1)} }
+        .kzEvoSay { animation: kzEvoSay .22s ease-out; }
+        @keyframes kzEvoSay { 0%{opacity:0; transform:scale(1.25)} 100%{opacity:1; transform:scale(1)} }
         .kzEvoReveal { animation: kzEvoReveal .5s ease-out; }
         @keyframes kzEvoReveal { 0%{filter:brightness(8) saturate(0); transform:scale(1.12)} 100%{filter:brightness(1); transform:scale(1)} }
         .kzFlipIn { animation: kzFlipIn .38s ease-out; transform-origin: 50% 50%; }
@@ -879,7 +880,7 @@ export default function KabuDex() {
         .kzSecFx5::before { opacity: .90; filter: drop-shadow(0 0 5px var(--kzSecCol,#ffd166)); }
         /* ステージ5は内側にも淡い光をまとう */
         .kzSecFx5 { box-shadow: inset 0 0 22px rgba(255,209,102,.09); }
-        body.kz-shake { animation: kzShake .55s ease; }
+        .kz-shake { animation: kzShake .55s ease; }
         @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
         ::placeholder { color: #4a5170; }
       `}</style>

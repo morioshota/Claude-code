@@ -53,6 +53,21 @@ const SFX = {
   flip:     [[440, 0, .04, "triangle", .07], [330, .04, .04, "triangle", .06], [660, .09, .07, "triangle", .07]], // カードを裏返す
   close:    [[660, 0, .03, "triangle", .05], [440, .035, .05, "triangle", .05]],                 // とじる
   charge:   [[196, 0, .12, "sawtooth", .05], [233, .12, .12, "sawtooth", .06], [277, .24, .12, "sawtooth", .07], [330, .36, .12, "sawtooth", .08], [392, .48, .14, "sawtooth", .09]], // 進化のため
+  // 2026-12末 進化の場面(evoScenes.js の時刻に合わせて鳴らす)。拍が進むほど高く=期待が高まる
+  evBeat0:  [[98, 0, .12, "triangle", .16], [196, .02, .1, "triangle", .07]],
+  evBeat1:  [[131, 0, .12, "triangle", .16], [392, .02, .14, "triangle", .07]],
+  evBeat2:  [[165, 0, .12, "triangle", .16], [587, .02, .1, "triangle", .08], [784, .1, .16, "triangle", .08]],
+  evBeat3:  [[196, 0, .12, "triangle", .16], [784, .02, .08, "triangle", .09], [988, .09, .08, "triangle", .09], [1319, .16, .22, "triangle", .09]],
+  evCharge: [[262, 0, .09, "sawtooth", .04], [330, .09, .09, "sawtooth", .05], [392, .18, .09, "sawtooth", .05], [523, .27, .09, "sawtooth", .06], [659, .36, .09, "sawtooth", .06], [784, .45, .12, "sawtooth", .07]],
+  evHush:   [[55, 0, .5, "triangle", .14]],
+  evWind:   [[880, 0, .12, "triangle", .03], [988, .1, .12, "triangle", .035], [1175, .2, .12, "triangle", .035], [1319, .3, .2, "triangle", .03]],
+  evFall:   [[1760, 0, .1, "triangle", .05], [1568, .12, .1, "triangle", .055], [1319, .24, .1, "triangle", .06], [1047, .36, .1, "triangle", .065], [784, .48, .1, "triangle", .07], [523, .6, .1, "triangle", .08], [330, .72, .2, "triangle", .09]],
+  evBoom:   [[65, 0, .32, "sawtooth", .14], [49, .05, .4, "square", .08], [98, 0, .1, "square", .1]],
+  evThunder: [[1200, 0, .03, "sawtooth", .08], [210, .03, .06, "sawtooth", .12], [90, .08, .12, "square", .1], [55, .16, .3, "sawtooth", .1]],
+  evBubble: [[523, 0, .05, "sine", .08], [784, .06, .05, "sine", .08], [1047, .14, .07, "sine", .07]],
+  evPop:    [[1568, 0, .03, "square", .08], [2093, .03, .05, "sine", .1]],
+  evKnock:  [[82, 0, .1, "square", .14], [62, .06, .16, "triangle", .16]],
+  ...Object.fromEntries([523, 587, 659, 784, 880, 1047, 1319].map((f, i) => [`evRb${i}`, [[f, 0, .16, "triangle", .1], [f * 2, .03, .14, "triangle", .05]]])), // 虹が1色ずつかかる音
   dexFound: [[784, 0, .06, "triangle"], [988, .07, .06, "triangle"], [1319, .14, .16, "triangle"]], // 新しい種族と出会った
 };
 

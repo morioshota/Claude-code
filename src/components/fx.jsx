@@ -9,6 +9,9 @@ import { TYPES, STAGES } from "../data/constants.js";
 import { EVO_KINDS, EVO_FX } from "../data/evolution.js";
 import { currentEvoOf } from "../lib/reborn.js";
 import { sceneUrl } from "../lib/scenery.js";
+import { buildPixels } from "../lib/sprites.js";
+import { hashStr } from "../lib/util.js";
+import { drawEvo, planOf, captionOf } from "./evoScenes.js";
 import { sfx } from "../lib/sound.js";
 
 const reduced = () =>
@@ -74,52 +77,15 @@ export const flashScreen = (color = "rgba(255,255,255,.55)") => {
   anim.onfinish = () => el.remove();
 };
 
-/* 画面シェイク(bodyにクラスを付けて外す) */
+/* 画面シェイク。⚠ body をゆらすと、transform のせいで中の position:fixed(全画面の場面・下のタブ)が
+   ページ全体を基準に置き直され、一瞬 大きくずれる。進化の場面があるときは、その絵だけをゆらす */
 export const shakeScreen = () => {
   if (reduced()) return;
-  document.body.classList.remove("kz-shake");
-  void document.body.offsetWidth; // アニメ再トリガー
-  document.body.classList.add("kz-shake");
-  setTimeout(() => document.body.classList.remove("kz-shake"), 600);
-};
-
-/* 演出の種類ごとの粒(2026-11)。mode: fall=上から舞い落ちる / rise=下からのぼる / streak=斜めに流れる / pop=中央からはじける */
-export const burstParticles = (n, { chars, colors = ["#ffffff"], mode = "fall", size = [12, 22], dur = [1600, 2600] }) => {
-  if (reduced()) return;
-  const layer = document.getElementById("kz-fx-layer");
-  if (!layer) return;
-  const W = window.innerWidth, H = window.innerHeight;
-  for (let i = 0; i < n; i++) {
-    const el = document.createElement("div");
-    el.textContent = chars[i % chars.length];
-    const fs = size[0] + Math.random() * (size[1] - size[0]);
-    el.style.cssText = `position:absolute;left:0;top:0;font-size:${fs}px;color:${colors[i % colors.length]};pointer-events:none;text-shadow:0 0 8px ${colors[i % colors.length]};`;
-    layer.appendChild(el);
-    let from, to;
-    if (mode === "rise") {
-      const x = Math.random() * W; from = `translate(${x}px,${H + 20}px) scale(.6)`; to = `translate(${x + (Math.random() - 0.5) * 120}px,${H * (0.1 + Math.random() * 0.4)}px) scale(1.2)`;
-    } else if (mode === "streak") {
-      const x = Math.random() * W * 0.9 + W * 0.2, y = Math.random() * H * 0.4 - 40; from = `translate(${x}px,${y}px) rotate(-35deg)`; to = `translate(${x - W * 0.6}px,${y + H * 0.45}px) rotate(-35deg)`;
-    } else if (mode === "pop") {
-      const a = Math.random() * Math.PI * 2, d = 80 + Math.random() * 220; from = `translate(${W / 2}px,${H * 0.45}px) scale(.3)`; to = `translate(${W / 2 + Math.cos(a) * d}px,${H * 0.45 + Math.sin(a) * d}px) scale(1.2)`;
-    } else {
-      const x = Math.random() * W; from = `translate(${x}px,-30px) rotate(0deg)`; to = `translate(${x + (Math.random() - 0.5) * 220}px,${H * (0.6 + Math.random() * 0.5)}px) rotate(${(Math.random() - 0.5) * 540}deg)`;
-    }
-    const anim = el.animate([{ transform: from, opacity: 0 }, { opacity: 1, offset: 0.12 }, { transform: to, opacity: 0 }],
-      { duration: dur[0] + Math.random() * (dur[1] - dur[0]), easing: mode === "streak" ? "cubic-bezier(.3,0,.8,.6)" : "ease-out", delay: Math.random() * 700 });
-    anim.onfinish = () => el.remove();
-  }
-};
-
-/* 種類ごとの演出(セレモニーの「新しい姿」が出た瞬間に呼ぶ) */
-const KIND_FX = {
-  kirari: () => burstStars(8),
-  ryusei: () => { burstParticles(14, { chars: ["✦", "★"], colors: ["#fde68a", "#ffffff", "#bae6fd"], mode: "streak", size: [14, 24], dur: [900, 1500] }); setTimeout(() => burstParticles(10, { chars: ["✦"], colors: ["#ffffff", "#fde68a"], mode: "streak", dur: [900, 1400] }), 900); },
-  sakura: () => { burstParticles(46, { chars: ["❀", "✿", "•"], colors: ["#fbcfe8", "#f9a8d4", "#fff1f2"], mode: "fall", size: [12, 22], dur: [2400, 3800] }); },
-  inazuma: () => { flashScreen("rgba(253,224,71,.55)"); shakeScreen(); setTimeout(() => flashScreen("rgba(255,255,255,.6)"), 260); burstParticles(10, { chars: ["⚡"], colors: ["#fde047"], mode: "pop", size: [20, 34], dur: [600, 1000] }); },
-  shabon: () => { burstParticles(30, { chars: ["○", "◯", "°"], colors: ["#a5f3fc", "#e9d5ff", "#bfdbfe", "#ffffff"], mode: "rise", size: [14, 30], dur: [2400, 3800] }); },
-  niji: () => { shakeScreen(); burstConfetti(140); burstStars(20); setTimeout(() => { burstConfetti(80); burstStars(14); }, 1200); },
-  ougon: () => { shakeScreen(); flashScreen("rgba(255,209,102,.7)"); burstParticles(60, { chars: ["✦", "◆", "★"], colors: ["#ffd166", "#fde68a", "#f59e0b", "#fff7d6"], mode: "fall", size: [10, 20], dur: [1800, 3200] }); burstParticles(16, { chars: ["✦"], colors: ["#ffd166"], mode: "pop", dur: [800, 1300] }); },
+  const el = document.querySelector("[data-evo]") || document.body;
+  el.classList.remove("kz-shake");
+  void el.offsetWidth; // アニメ再トリガー
+  el.classList.add("kz-shake");
+  setTimeout(() => el.classList.remove("kz-shake"), 600);
 };
 
 /* パーティクルの受け皿(KabuDex直下に1つだけ置く) */
@@ -129,88 +95,104 @@ export function FxLayer() {
 
 /* ============ 進化セレモニー(演出ガチャ: 通常70% / レア25% / 超レア5%) ============ */
 
-const PRE_MS = 1300; // 進化まえの「ため」の長さ
-const TIER_STYLE = {
-  normal: { dur: 2600, label: "", border: "linear-gradient(120deg,#f0abfc,#ffd166,#4ade80,#60a5fa,#f0abfc)" },
-  rare:   { dur: 3600, label: "★ レア演出 ★", border: "linear-gradient(120deg,#ffd166,#fff7d6,#ffd166,#f59e0b,#ffd166)" },
-  ultra:  { dur: 5200, label: "🌈 超レア演出!! 🌈", border: "linear-gradient(120deg,#f87171,#ffd166,#4ade80,#60a5fa,#c084fc,#f87171)" },
-};
-
 /* 銘柄を「そのステージだったころの姿」にする(表示用の仮の銘柄。保存データは触らない) */
 export const atStage = (stock, no) => ({ ...stock, noteCount: 0, logs: new Array(Math.max(0, STAGES[Math.max(0, no - 1)].min - 1)).fill({ date: "", text: "" }) });
 
 const mono = "'DotGothic16', ui-monospace, monospace";
 /* 全画面の舞台(2026-12): タイプの風景の中に、クリーチャーを大きく立たせる。進化・色違い・とくべつ・★で共通。
    以前は詳細画面の文字の上に小さな箱が出るだけだった。押すと閉じる(canClose のとき) */
-function Stage({ stock, glow = "#ffffff", canClose = true, onDone, rays = false, raysBg, top, bottom, children }) {
+function Stage({ stock, glow = "#ffffff", canClose = true, onDone, rays = false, canvas, foot, top, bottom, children }) {
   const t = TYPES[stock.type] || TYPES.metal;
   return (
     <div data-stage role="dialog" onClick={canClose ? onDone : undefined} style={{ position: "fixed", inset: 0, zIndex: 150, background: "#05070f", overflow: "hidden", animation: "kzStageIn .25s ease", cursor: "pointer", touchAction: "none" }}>
       <div style={{ position: "absolute", left: 0, right: 0, top: "50%", height: "max(75vw, 62vh)", transform: "translateY(-66%)", backgroundImage: `url(${sceneUrl(stock.type)})`, backgroundSize: "cover", backgroundPosition: "center bottom", imageRendering: "pixelated", opacity: 0.62, WebkitMaskImage: "linear-gradient(transparent, #000 22%, #000 74%, transparent)", maskImage: "linear-gradient(transparent, #000 22%, #000 74%, transparent)" }} />
-      {rays && <div style={{ position: "absolute", left: "50%", top: "44%", width: 900, height: 900, margin: "-450px 0 0 -450px", borderRadius: "50%", background: raysBg || `repeating-conic-gradient(${glow}38 0 9deg, transparent 9deg 22deg)`, WebkitMaskImage: "radial-gradient(circle, #000 10%, transparent 62%)", maskImage: "radial-gradient(circle, #000 10%, transparent 62%)", animation: "kzSpin 26s linear infinite" }} />}
+      {rays && <div style={{ position: "absolute", left: "50%", top: "44%", width: 900, height: 900, margin: "-450px 0 0 -450px", borderRadius: "50%", background: `repeating-conic-gradient(${glow}38 0 9deg, transparent 9deg 22deg)`, WebkitMaskImage: "radial-gradient(circle, #000 10%, transparent 62%)", maskImage: "radial-gradient(circle, #000 10%, transparent 62%)", animation: "kzSpin 26s linear infinite" }} />}
       <div style={{ position: "absolute", inset: 0, background: `radial-gradient(46% 30% at 50% 44%, ${t.color}40, transparent 75%), linear-gradient(rgba(5,7,15,.72), transparent 26%, transparent 58%, rgba(5,7,15,.94) 80%)` }} />
+      {canvas}
       <div style={{ position: "absolute", left: 16, right: 16, top: "calc(env(safe-area-inset-top, 0px) + 9vh)", textAlign: "center", fontFamily: mono }}>{top}</div>
       <div style={{ position: "absolute", left: 0, right: 0, top: "56%", transform: "translateY(-100%)", display: "flex", justifyContent: "center", alignItems: "flex-end" }}>{children}</div>
       <div style={{ position: "absolute", left: 16, right: 16, top: "61%", textAlign: "center", fontFamily: mono }}>{bottom}</div>
       {canClose && <div style={{ position: "absolute", left: 0, right: 0, bottom: "calc(env(safe-area-inset-bottom, 0px) + 18px)", textAlign: "center", fontSize: 11, color: "#8b93b8" }}>タップでとじる</div>}
+      {foot}
     </div>
   );
 }
 
+/* 絵の格子 → 1マス1pxの canvas */
+const artOf = (stock) => {
+  const { grid, w, h } = buildPixels(stock, false), cv = document.createElement("canvas");
+  cv.width = w; cv.height = h;
+  const g = cv.getContext("2d");
+  grid.forEach((row, y) => row.forEach((c, x) => { if (c) { g.fillStyle = c; g.fillRect(x, y, 1, 1); } }));
+  return cv;
+};
+
+/* 進化(演出ガチャ: 通常70% / レア25% / 超レア5%)。場面そのものは evoScenes.js(種類ごとに別の流れ) */
 export function EvoCeremony({ evo, onDone }) {
   // evo: { stock, stage, tier, kind, replay }
-  const doneRef = useRef(false);
+  const doneRef = useRef(false), cvRef = useRef(null), jumpRef = useRef(0);
   const finish = () => { if (!doneRef.current) { doneRef.current = true; onDone(); } };
-  const style = TIER_STYLE[evo.tier] || TIER_STYLE.normal;
-  // 演出の種類(2026-11)。古い呼び出し(種類なし)は階級の代表で
+  // 古い呼び出し(種類なし)は階級の代表で
   const kind = EVO_FX[evo.kind] ? evo.kind : evo.tier === "ultra" ? "niji" : evo.tier === "rare" ? "ryusei" : "kirari";
-  const fx = EVO_FX[kind];
-  const label = evo.tier === "ultra" ? `${fx.icon} 超レア演出「${fx.name}」!! ${fx.icon}` : evo.tier === "rare" ? `★ レア演出「${fx.name}」 ★` : "";
-  // 2段構え(2026-11): ①進化まえの姿がふるえて光をためる「おや…？」→ ②白く光って新しい姿が現れる
-  const [phase, setPhase] = useState("before");
+  const fx = EVO_FX[kind], tier = fx.tier, plan = planOf(kind, tier);
+  const [after, setAfter] = useState(false);
+  const [say, setSay] = useState("");
   const beforeStock = atStage(evo.stock, evo.stage.no - 1);
 
   useEffect(() => {
-    sfx("charge");
-    const t1 = setTimeout(() => {
-      setPhase("after");
-      sfx(evo.tier === "ultra" ? "evoUltra" : evo.tier === "rare" ? "evoRare" : "evo");
-      flashScreen(evo.tier === "ultra" ? "rgba(255,209,102,.6)" : "rgba(255,255,255,.55)");
-      (KIND_FX[kind] || KIND_FX.kirari)();
-    }, PRE_MS);
-    const t2 = setTimeout(finish, PRE_MS + style.dur + 2400); // 押さなければ自動で閉じる
-    return () => { clearTimeout(t1); clearTimeout(t2); };
+    const cv = cvRef.current, g = cv.getContext("2d"), t0 = performance.now(), calm = reduced();
+    const art = { before: artOf(beforeStock), after: artOf(evo.stock) };
+    const big = Math.max(art.before.width, art.after.width);
+    const scene = { g, ...art, kind, tier, color: (TYPES[evo.stock.type] || TYPES.metal).color, z: big > 46 ? 104 / big : 3, variant: hashStr(`${evo.stock.code || evo.stock.name}:${evo.stage.no}:evo`) % 3 };
+    let raf = 0, cue = 0, shown = false, last = null;
+    const fit = () => { // 1ドット=2px(大きい画面では3px)。足もとは画面の56%(風景の地面)
+      const d = window.innerHeight > 1000 ? 3 : 2;
+      cv.width = Math.ceil(window.innerWidth / d); cv.height = Math.ceil(window.innerHeight / d);
+      Object.assign(scene, { W: cv.width, H: cv.height, cx: Math.round(cv.width / 2), gy: Math.round(cv.height * 0.56) });
+    };
+    fit(); window.addEventListener("resize", fit);
+    const loop = () => {
+      const t = calm ? plan.reveal + 3 : (performance.now() - t0) / 1000 + jumpRef.current;
+      while (cue < plan.cues.length && plan.cues[cue][0] <= t) { const [at, name, shake] = plan.cues[cue++]; if (t - at < 0.25) { sfx(name); if (shake) shakeScreen(); } }
+      const text = captionOf(tier, plan, t, evo.stock.name);
+      if (text !== last) { last = text; setSay(text); }
+      if (!shown && t >= plan.reveal) { shown = true; setAfter(true); }
+      drawEvo(scene, t, plan);
+      if (t > plan.reveal + { normal: 6, rare: 8, ultra: 11 }[tier]) { finish(); return; } // 押さなければ自動で閉じる
+      if (!calm) raf = requestAnimationFrame(loop);
+    };
+    loop();
+    return () => { cancelAnimationFrame(raf); window.removeEventListener("resize", fit); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const skip = (e) => { e.stopPropagation(); jumpRef.current += plan.reveal; };
   const t = TYPES[evo.stock.type] || TYPES.metal;
   const kindName = evo.stock.special ? null : (EVO_KINDS[currentEvoOf(evo.stock)] || {}).name || null;
-  const after = phase === "after";
-  const glow = evo.tier === "normal" ? "#ffffff" : "#ffd166";
+  const ultra = tier === "ultra";
 
   return (
-    <Stage stock={evo.stock} glow={glow} canClose={after} onDone={finish} rays={after}
-      raysBg={evo.tier === "ultra" && kind !== "ougon" ? "repeating-conic-gradient(#f8717150 0 12deg, #ffd16650 12deg 24deg, #4ade8050 24deg 36deg, #60a5fa50 36deg 48deg, #c084fc50 48deg 60deg)" : undefined}
+    <Stage stock={evo.stock} canClose={after} onDone={finish}
+      canvas={<canvas ref={cvRef} data-evo={kind} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", imageRendering: "pixelated" }} />}
+      foot={!after && <button onClick={skip} style={{ position: "absolute", right: 14, bottom: "calc(env(safe-area-inset-bottom, 0px) + 14px)", appearance: "none", border: "1px solid rgba(255,255,255,.2)", background: "rgba(5,7,15,.5)", color: "#aab2d5", borderRadius: 999, padding: "7px 14px", fontSize: 11, cursor: "pointer" }}>スキップ ≫</button>}
       top={after
-        ? <div className="kzEvoReveal">{label && <div style={{ fontSize: evo.tier === "ultra" ? 17 : 14, color: "#ffd166", marginBottom: 6 }}>{label}</div>}<div style={{ fontSize: 30, color: "#ffffff", letterSpacing: 6, textShadow: `0 0 18px ${t.color}, 0 3px 0 rgba(0,0,0,.5)` }}>シンカ！</div></div>
-        : <div style={{ fontSize: 16, color: "#eef1ff" }}>おや…？<br />{evo.stock.name} のようすが…</div>}
+        ? <div className="kzEvoSlam">
+            {tier !== "normal" && <div style={{ fontSize: ultra ? 17 : 14, marginBottom: 6, fontWeight: 700, ...(ultra ? { color: "transparent", backgroundImage: kind === "ougon" ? "linear-gradient(90deg,#f59e0b,#fff3c4,#ffd166,#fff3c4,#f59e0b)" : "linear-gradient(90deg,#ff7b7b,#ffd166,#7dee9a,#7fd4ff,#d29bff,#ff7b7b)", WebkitBackgroundClip: "text", backgroundClip: "text" } : { color: "#ffd166" }) }}>{ultra ? `★★★ 超レア「${fx.name}」 ★★★` : `★ レア「${fx.name}」 ★`}</div>}
+            <div style={{ fontSize: ultra ? 38 : 30, color: "#ffffff", letterSpacing: 6, textShadow: `0 0 18px ${ultra ? "#ffd166" : t.color}, 0 3px 0 rgba(0,0,0,.6)` }}>シンカ！</div>
+          </div>
+        : <div key={say} className="kzEvoSay" style={{ fontSize: say.length < 12 ? 20 : 16, color: "#eef1ff", whiteSpace: "pre-line", lineHeight: 1.6, textShadow: "0 2px 0 rgba(0,0,0,.6)" }}>{say}</div>}
       bottom={after && (
-        <div style={{ animation: "kzStageRise .5s ease .25s both" }}>
+        <div style={{ animation: "kzStageRise .5s ease .25s both", textShadow: "0 1px 3px #000, 0 0 8px #000" }}>
           <div style={{ fontSize: 18, color: "#f2f4ff", lineHeight: 1.6 }}>{evo.stock.name} は<br /><span style={{ color: evo.stage.no >= 4 ? "#ffd166" : t.color }}>ST{evo.stage.no}「{evo.stage.name}」</span>になった！</div>
-          <div data-before-after style={{ display: "inline-flex", alignItems: "flex-end", gap: 12, marginTop: 12, padding: "8px 16px", borderRadius: 12, background: "rgba(10,13,28,.72)", border: "1px solid rgba(255,255,255,.12)" }}>
+          <div data-before-after style={{ display: "inline-flex", alignItems: "flex-end", gap: 12, marginTop: 12, padding: "8px 16px", borderRadius: 12, background: "rgba(10,13,28,.82)", border: "1px solid rgba(255,255,255,.12)" }}>
             {[[beforeStock, "まえ"], null, [evo.stock, "いま"]].map((x) => (x ? <span key={x[1]} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4, fontSize: 10, color: "#aab2d5" }}><Creature stock={x[0]} size={46} shadow={false} />{x[1]}</span> : <span key="a" style={{ color: "#8b93b8", paddingBottom: 26 }}>▶</span>))}
           </div>
-          <div style={{ fontSize: 12, color: "#c7cdec", marginTop: 10, lineHeight: 1.7 }}>
+          <div style={{ fontSize: 12, color: "#dfe4ff", marginTop: 10, lineHeight: 1.7 }}>
             {kindName && <div>かざり：<span style={{ color: t.color }}>{kindName}</span>{evo.stage.no > 2 ? " が育った" : " が付いた"}</div>}
             {fx.trace && <div style={{ fontSize: 11 }}>{fx.icon} なごり：{fx.trace}</div>}
-            {evo.replay && <div style={{ fontSize: 10.5, color: "#8b93b8" }}>（思い出の再生です。記録は変わりません）</div>}
+            {evo.replay && <div style={{ fontSize: 10.5, color: "#aab2d5" }}>（思い出の再生です。記録は変わりません）</div>}
           </div>
         </div>
-      )}>
-      {!after && <div style={{ position: "absolute", left: "50%", top: "50%", width: 190, height: 190, margin: "-95px 0 0 -95px", borderRadius: "50%", background: `radial-gradient(circle, #ffffffcc, ${t.color}66 45%, transparent 70%)`, animation: `kzStageCore ${PRE_MS}ms ease-in forwards` }} />}
-      {after
-        ? <div className="kzEvoReveal" style={{ filter: `drop-shadow(0 0 16px ${t.color})` }}><Creature stock={evo.stock} size={176} live /></div>
-        : <div className="kzEvoCharge" style={{ position: "relative" }}><Creature stock={beforeStock} size={146} /></div>}
-    </Stage>
+      )} />
   );
 }
 

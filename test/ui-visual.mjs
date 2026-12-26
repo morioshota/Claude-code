@@ -23,6 +23,25 @@ await runAll([
     await page.locator("[data-overlay]").waitFor();
     assert.deepEqual(page.errors, []);
   }],
+  ["卒業写真の家は、リリースしたときの状態で写る", async () => {
+    const sold = (i, sellPrice, x = {}) => makeStock(i, { type: "build", name: `家${i}`, status: "sold", soldAt: "2026-06-01", avgPrice: 1000, sellPrice, noteCount: 4, ...x });
+    const page = await openApp({ stocks: [sold(0, 1500), sold(1, 950), sold(2, 900), sold(3, "")] });
+    await openTab(page, "アルバム");
+    for (const [i, h] of [[0, "normal"], [1, "shabby"], [2, "burning"], [3, "normal"]]) { const ph = page.locator("[data-photo]", { has: page.getByAltText(`家${i}の卒業写真`) }); await page.getByText(new RegExp(`^家${i}`)).first().scrollIntoViewIfNeeded(); await ph.waitFor(); assert.equal(await ph.getAttribute("data-house"), h); }
+    await page.getByText("（+50.0%）").first().waitFor(); await page.getByText("にげるライン超え").first().waitFor();
+    assert.deepEqual(page.errors, []);
+  }],
+  ["進化の場面: 7種類とも最後まで流れ、スキップもできる", async () => {
+    for (const [kind, tier] of [["kirari", "normal"], ["ryusei", "rare"], ["sakura", "rare"], ["inazuma", "rare"], ["shabon", "rare"], ["niji", "ultra"], ["ougon", "ultra"]]) {
+      const page = await openApp({ stocks: [makeStock(0, { name: "育つ会社", noteCount: 3, evoFxBest: tier, evoFxLog: [{ stage: 2, kind, date: "2026-12-01" }] })] });
+      await openCard(page, "育つ会社"); await page.getByTitle("カードを裏返す").click(); await page.locator('[data-grow="2"]').click();
+      const st = page.locator("[data-stage]"); await st.locator(`[data-evo="${kind}"]`).waitFor();
+      await st.getByRole("button", { name: /スキップ/ }).click(); await st.locator("[data-before-after]").waitFor();
+      const px = await st.locator("canvas").evaluate((c) => { const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; });
+      assert.ok(px > 500, kind);
+      await st.click({ position: { x: 20, y: 20 } }); assert.equal(await st.count(), 0); assert.deepEqual(page.errors, []); await page.close();
+    }
+  }],
   ["🚨にげるライン・👀ねらいめラインは、お知らせを開かなくても上に出る", async () => {
     const page = await openApp({ stocks: [makeStock(0, { name: "超過の会社", avgPrice: 2000 }), makeStock(1, { name: "指値の会社", status: "watch", shares: "", avgPrice: "", plan: { step: "designed", entries: [{ label: "打診", price: 1060 }] } })] });
     await page.getByText("にげるラインを超えた銘柄が1件").waitFor();

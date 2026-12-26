@@ -43,9 +43,9 @@ const STATUSES = {
    Lv = 1 + クイックメモ数 + 調査記録数×3 なので、調査記録の目安は
    ST2=1件 / ST3=2〜4件 / ST4=5〜8件 / ST5=9件〜 */
 const STAGES = [
-  { min: 1,  no: 1, name: "ハッケン",  desc: "見つけたばかり",       iconSize: 32 },
-  { min: 4,  no: 2, name: "カンサツ",  desc: "観察がすすんでいる",   iconSize: 40 },
-  { min: 8,  no: 3, name: "カイメイ",  desc: "生態がかなり判明",     iconSize: 46 },
+  { min: 1,  no: 1, name: "ルーキー",  desc: "見つけたばかり",       iconSize: 32 },
+  { min: 4,  no: 2, name: "レギュラー",  desc: "観察がすすんでいる",   iconSize: 40 },
+  { min: 8,  no: 3, name: "エース",  desc: "生態がかなり判明",     iconSize: 46 },
   { min: 15, no: 4, name: "マスター",  desc: "生態を知り尽くした",   iconSize: 52 },
   { min: 26, no: 5, name: "デンセツ",  desc: "語り継がれる研究成果", iconSize: 58 },
 ];
