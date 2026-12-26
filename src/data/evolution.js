@@ -89,6 +89,14 @@ export const evoFxOf = (stock) => {
   return kinds[h % kinds.length];
 };
 
+/* 🎞もう一度見るときの演出。そのステージの記録(evoFxLog。2026-11-14から保存)があればそれを、
+   無い進化は、その子に残っている なごり の演出で再生する(どのステージで引いたかは分からないため。無ければ通常) */
+export const replayFxOf = (stock, stageNo) => {
+  const log = (Array.isArray(stock.evoFxLog) ? stock.evoFxLog : []).find((x) => Number(x.stage) === stageNo && EVO_FX[x.kind]);
+  const kind = log ? log.kind : evoFxOf(stock) || "kirari";
+  return { kind, tier: EVO_FX[kind].tier, logged: !!log };
+};
+
 /* 進化のときに引いた結果を銘柄に書き込む(演出の履歴・最高の階級・なごり) */
 export const applyEvoFxRoll = (stock, roll, stageNo, date) => {
   const curTier = stock.evoFxBest;

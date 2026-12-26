@@ -42,6 +42,14 @@ await runAll([
       await st.click({ position: { x: 20, y: 20 } }); assert.equal(await st.count(), 0); assert.deepEqual(page.errors, []); await page.close();
     }
   }],
+  ["記録の無い昔の進化は、残っている なごり の演出で再生する", async () => {
+    const page = await openApp({ stocks: [makeStock(0, { name: "昔から居る会社", noteCount: 9, evoFxBest: "ultra", evoFx: "niji", evoFxLog: [{ stage: 5, kind: "sakura", date: "2026-12-01" }] })] });
+    await openCard(page, "昔から居る会社"); await page.getByTitle("カードを裏返す").click();
+    assert.deepEqual(await page.locator("[data-fx]").evaluateAll((l) => l.map((e) => e.dataset.fx)), ["niji", "niji", "niji", "sakura"]);
+    await page.getByText("2026年11月14日より前の進化").waitFor();
+    await page.locator('[data-grow="3"]').click(); await page.locator('[data-stage] [data-evo="niji"]').waitFor();
+    assert.deepEqual(page.errors, []);
+  }],
   ["🚨にげるライン・👀ねらいめラインは、お知らせを開かなくても上に出る", async () => {
     const page = await openApp({ stocks: [makeStock(0, { name: "超過の会社", avgPrice: 2000 }), makeStock(1, { name: "指値の会社", status: "watch", shares: "", avgPrice: "", plan: { step: "designed", entries: [{ label: "打診", price: 1060 }] } })] });
     await page.getByText("にげるラインを超えた銘柄が1件").waitFor();

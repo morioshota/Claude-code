@@ -1,6 +1,6 @@
 // 進化演出の種類と なごり(node test/evofx.test.mjs)
 import assert from "node:assert/strict";
-import { rollEvoFx, applyEvoFxRoll, evoFxOf, EVO_FX } from "../src/data/evolution.js";
+import { replayFxOf, rollEvoFx, applyEvoFxRoll, evoFxOf, EVO_FX } from "../src/data/evolution.js";
 
 // 階級の確率は従来どおり(通常70/レア25/超レア5)、種類は階級の中から
 const n = 200000, cnt = { normal: 0, rare: 0, ultra: 0 }, kinds = {};
@@ -23,6 +23,10 @@ assert.equal(evoFxOf(old), evoFxOf({ ...old })); assert.equal(EVO_FX[evoFxOf(old
 assert.equal(EVO_FX[evoFxOf({ code: "NVDA", evoFxBest: "ultra" })].tier, "ultra");
 // 古いデータの子がレアをもう一度引いても、いまの なごり は変わらない
 assert.equal(applyEvoFxRoll(old, { tier: "rare", kind: "inazuma" }, 3, "x").evoFx, evoFxOf(old));
+// もう一度見るとき: 記録があるステージはその演出、記録が無い昔の進化は なごり の演出、なごりも無ければ通常
+const mix = { code: "1", evoFx: "niji", evoFxBest: "ultra", evoFxLog: [{ stage: 4, kind: "kirari" }] };
+assert.deepEqual([2, 3, 4].map((n) => replayFxOf(mix, n).kind), ["niji", "niji", "kirari"]); assert.equal(replayFxOf(mix, 2).tier, "ultra");
+assert.equal(replayFxOf(old, 3).kind, evoFxOf(old)); assert.equal(replayFxOf({ code: "1" }, 2).kind, "kirari");
 console.log("evofx: ok");
 
 // 草カレンダーの連続日数(日付の計算が時差でずれないこと)

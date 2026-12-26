@@ -15,7 +15,7 @@ import { Creature, RarityBadge, TypeChip, StatusBadge, Gauge, btnStyle, Overlay,
 import { TYPES, RARITIES, STAGES } from "../data/constants.js";
 import { starsOf, nextStarIn, STAR_STEP, calcLevel, calcCP, stageOf, rarityOf, urFxOf, freshInfo, speciesIndexOf } from "../lib/stock.js";
 import { SPECIES_POOL } from "../data/species.js";
-import { EVO_KINDS, EVO_FX, EVO_FX_TIER_NAME, evoFxOf } from "../data/evolution.js";
+import { EVO_KINDS, EVO_FX, EVO_FX_TIER_NAME, replayFxOf, evoFxOf } from "../data/evolution.js";
 import { currentEvoOf } from "../lib/reborn.js";
 import { sfx } from "../lib/sound.js";
 import { sceneUrl } from "../lib/scenery.js";
@@ -172,16 +172,19 @@ function CardBack({ stock, notes, t, stage, lv, fresh, onReplay }) {
           <div style={{ fontFamily: "'DotGothic16', monospace", fontSize: 11, color: "#c7cdec", marginBottom: 6 }}>🎞 育った姿{stage.no >= 2 ? "（タップで進化の場面をもう一度）" : ""}</div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0,1fr))", gap: 5 }}>
             {STAGES.map((x) => {
-              const got = x.no <= stage.no, log = fxLog.find((y) => y.stage === x.no);
-              const play = got && x.no >= 2 ? () => onReplay({ stock: atStage(stock, x.no), stage: x, tier: (log && EVO_FX[log.kind] && EVO_FX[log.kind].tier) || "normal", kind: log && log.kind, replay: true }) : undefined;
+              const got = x.no <= stage.no, rep = replayFxOf(stock, x.no);
+              const play = got && x.no >= 2 ? () => onReplay({ stock: atStage(stock, x.no), stage: x, tier: rep.tier, kind: rep.kind, replay: true }) : undefined;
               return (
                 <button key={x.no} data-grow={x.no} disabled={!play} onClick={play} style={{ appearance: "none", font: "inherit", color: "inherit", padding: "6px 2px 4px", borderRadius: 9, border: `1px solid ${got ? `${t.color}66` : "#252b48"}`, background: "rgba(10,13,28,.6)", cursor: play ? "pointer" : "default", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", gap: 3, minHeight: 74 }}>
                   {got ? <Creature stock={atStage(stock, x.no)} size={44} shadow={false} /> : <span style={{ fontSize: 18, color: "#3f4666" }}>？</span>}
                   <span style={{ fontSize: 9.5, color: got ? "#c7cdec" : "#5b6284" }}>{x.name}</span>
+                  {/* どの演出が流れるか(押す前に分かるように) */}
+                  <span data-fx={play ? rep.kind : undefined} title={play ? EVO_FX[rep.kind].name : undefined} style={{ fontSize: 11, lineHeight: 1, height: 12 }}>{play ? EVO_FX[rep.kind].icon : ""}</span>
                 </button>
               );
             })}
           </div>
+          {stage.no >= 2 && STAGES.some((x) => x.no >= 2 && x.no <= stage.no && !replayFxOf(stock, x.no).logged) && <div style={{ fontSize: 9.5, color: "#5b6284", marginTop: 5 }}>2026年11月14日より前の進化は、どの演出だったかの記録が無いので、{trace ? "いま残っている なごり の演出" : "通常の演出"}で再生します</div>}
         </div>
       )}
       <div style={{ fontSize: 9.5, color: "#5b6284", marginTop: 6 }}>研究の積み重ねの記録です。銘柄の良し悪しとは関係ありません</div>
