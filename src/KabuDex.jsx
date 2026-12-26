@@ -596,7 +596,7 @@ export default function KabuDex() {
   const aimList = stocks.filter((s) => aimMap[s.id]).sort((a, b) => (aimMap[a.id].state === "hit" ? 0 : 1) - (aimMap[b.id].state === "hit" ? 0 : 1) || aimMap[a.id].dist - aimMap[b.id].dist);
   // 📌 次に見る日・エントリー設計の期限(7日以内・過ぎたもの)
   const dueList = dueReviews(stocks, 7);
-  const noticeN = aimList.length + dueList.length + (due.length ? 1 : 0) + (backupStale ? 1 : 0) + (staleCount ? 1 : 0);
+  const noticeN = dueList.length + (due.length ? 1 : 0) + (backupStale ? 1 : 0) + (staleCount ? 1 : 0);
   const actDays = (activity && activity.days) || {};
   const todayCount = actDays[today()] || 0;
   const streakNow = streaks(actDays).current;
@@ -945,20 +945,6 @@ export default function KabuDex() {
           </div>
         )}
 
-        {/* お知らせ と あしあと: ふだんは1行。押すと下に開く。🚨にげるラインの超過だけは、上にいつも出す */}
-        {view === "dex" && (
-          <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 8, marginBottom: 8 }}>
-            {[["notice", noticeN ? `🔔 お知らせ ${noticeN}件` : "🔔 お知らせなし", noticeN ? "#fcd34d" : "#6b7394"],
-              ["heat", `🌱 今日の研究 ${todayCount}回${streakNow > 1 ? `・🔥${streakNow}日` : ""}`, todayCount ? "#4ade80" : "#8b93b8"]].map(([k, label, c]) => (
-              <button key={k} aria-expanded={topOpen === k} onClick={() => setTopOpen(topOpen === k ? null : k)} style={{ all: "unset", cursor: "pointer", boxSizing: "border-box", display: "flex", justifyContent: "space-between", gap: 4, border: `1.5px solid ${topOpen === k ? c : "#252b48"}`, background: "#0e1122", borderRadius: 11, padding: "8px 11px", fontSize: 11.5, color: c, fontWeight: 700, whiteSpace: "nowrap" }}>
-                <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{label}</span><span style={{ color: "#5b6284" }}>{topOpen === k ? "▲" : "▼"}</span>
-              </button>
-            ))}
-          </div>
-        )}
-        {view === "dex" && topOpen === "heat" && activity && <Heatmap activity={activity} />}
-        {view === "dex" && topOpen === "notice" && (<>
-          {staleCount > 0 && <div style={{ background: "#0e1122", border: "1.5px solid #252b48", borderRadius: 12, padding: "9px 14px", marginBottom: 12, fontSize: 12, color: "#fca5a5" }}>🥀 90日以上調査していない銘柄が{staleCount}件あります（記録が風化中）</div>}
         {/* 👀 ねらいめライン: ウォッチ中の銘柄が、自分で決めた指値に近づいた(5%以内)/届いた。事実のみ・推奨しない */}
         {aimList.length > 0 && (
           <div style={{ background: "#0d2522", border: `1.5px solid ${AIM_COLOR}66`, borderRadius: 12, padding: "10px 14px", marginBottom: 12 }}>
@@ -978,6 +964,20 @@ export default function KabuDex() {
           </div>
         )}
 
+        {/* お知らせ と あしあと: ふだんは1行。押すと下に開く。🚨にげるラインと👀ねらいめラインは、上にいつも出す(オーナー指定) */}
+        {view === "dex" && (
+          <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 8, marginBottom: 8 }}>
+            {[["notice", noticeN ? `🔔 お知らせ ${noticeN}件` : "🔔 お知らせなし", noticeN ? "#fcd34d" : "#6b7394"],
+              ["heat", `🌱 今日の研究 ${todayCount}回${streakNow > 1 ? `・🔥${streakNow}日` : ""}`, todayCount ? "#4ade80" : "#8b93b8"]].map(([k, label, c]) => (
+              <button key={k} aria-expanded={topOpen === k} onClick={() => setTopOpen(topOpen === k ? null : k)} style={{ all: "unset", cursor: "pointer", boxSizing: "border-box", display: "flex", justifyContent: "space-between", gap: 4, border: `1.5px solid ${topOpen === k ? c : "#252b48"}`, background: "#0e1122", borderRadius: 11, padding: "8px 11px", fontSize: 11.5, color: c, fontWeight: 700, whiteSpace: "nowrap" }}>
+                <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{label}</span><span style={{ color: "#5b6284" }}>{topOpen === k ? "▲" : "▼"}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        {view === "dex" && topOpen === "heat" && activity && <Heatmap activity={activity} />}
+        {view === "dex" && topOpen === "notice" && (<>
+          {staleCount > 0 && <div style={{ background: "#0e1122", border: "1.5px solid #252b48", borderRadius: 12, padding: "9px 14px", marginBottom: 12, fontSize: 12, color: "#fca5a5" }}>🥀 90日以上調査していない銘柄が{staleCount}件あります（記録が風化中）</div>}
         {/* 📌 次に見る日(🧭つぎの一手に自分で記録した予定)。7日以内・期日を過ぎたもの。事実の表示のみ */}
         {dueList.length > 0 && (
           <div style={{ background: "#0f1d2b", border: "1.5px solid #7dd3fc55", borderRadius: 12, padding: "10px 14px", marginBottom: 12 }}>
