@@ -1,6 +1,7 @@
 /* ☁️ 同期の設定(バックアップ画面の一番上)。しくみは lib/sync.js / api/sync.js */
 import { useState, useEffect } from "react";
 import { btnStyle } from "./ui.jsx";
+import { WidgetPanel } from "./WidgetPanel.jsx";
 import {
   serverStatus, prepareRegistration, finishRegistration, prepareLogin, finishLogin,
   syncNow, stopSync, getSyncState, onSyncState, deviceName,
@@ -155,6 +156,7 @@ export function SyncPanel() {
             パスキーを登録した端末：{srv.devices.map((d) => `${d.name}（${String(d.createdAt).slice(0, 10)}）`).join("・")}
           </div>
         )}
+        <WidgetPanel />
       </>
     );
   }

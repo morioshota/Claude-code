@@ -9,10 +9,8 @@ import { hashStr, mulberry32 } from "./util.js";
 export const SCENE_W = 96, SCENE_H = 72;
 const GY = 54; // 地面の始まり
 
-export const scenePhase = (d = new Date()) => {
-  const h = d.getHours() + d.getMinutes() / 60;
-  return h >= 7 && h < 16.5 ? "day" : (h >= 5 && h < 7) || (h >= 16.5 && h < 19) ? "dusk" : "night";
-};
+export const phaseOfHour = (h) => (h >= 7 && h < 16.5 ? "day" : (h >= 5 && h < 7) || (h >= 16.5 && h < 19) ? "dusk" : "night");
+export const scenePhase = (d = new Date()) => phaseOfHour(d.getHours() + d.getMinutes() / 60);
 
 const hex = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
 const css = (c) => `rgb(${c.map((v) => Math.max(0, Math.min(255, Math.round(v)))).join(",")})`;
@@ -27,8 +25,7 @@ const SKY = {
 /* 時間帯の光。物の色にこれを掛ける(遠い物ほど空の色に寄せる=空気の遠近) */
 const LIGHT = { day: [1, 1, 1], dusk: [0.95, 0.68, 0.66], night: [0.42, 0.48, 0.74] };
 
-function painter(type, phase) {
-  const cv = document.createElement("canvas");
+function painter(type, phase, cv = document.createElement("canvas")) {
   cv.width = SCENE_W; cv.height = SCENE_H;
   const g = cv.getContext("2d");
   const rng = mulberry32(hashStr(`scene:${type}`));
@@ -258,6 +255,21 @@ export function sceneCanvas(type, phase = scenePhase()) {
     cache.set(key, { cv, url: "" });
   }
   return cache.get(key).cv;
+}
+/* 画面の無い所(サーバーのウィジェット用の絵=api/widget.js)で使う。[r,g,b] を左上から順に並べた配列。
+   風景は四角形の塗り(fillRect)だけで描いているので、それだけを受ける小さな代わりのキャンバスで足りる */
+export function scenePixels(type, phase) {
+  const px = Array(SCENE_W * SCENE_H).fill([0, 0, 0]);
+  const g = {
+    fillStyle: "#000000",
+    fillRect(x, y, w, h) {
+      const c = g.fillStyle[0] === "#" ? hex(g.fillStyle) : g.fillStyle.match(/\d+/g).slice(0, 3).map(Number);
+      for (let j = Math.max(0, y); j < Math.min(SCENE_H, y + h); j++) for (let i = Math.max(0, x); i < Math.min(SCENE_W, x + w); i++) px[j * SCENE_W + i] = c;
+    },
+  };
+  const t = SCENES[type] ? type : "metal";
+  SCENES[t](painter(t, phase, { getContext: () => g }).P);
+  return px;
 }
 export function sceneUrl(type, phase = scenePhase()) {
   const cv = sceneCanvas(type, phase);

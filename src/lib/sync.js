@@ -324,6 +324,8 @@ export function initSync(applied) {
 
 /* ---- ログインまわり ---- */
 export const serverStatus = () => api("status");
+/* 📱 ウィジェットの「見るだけの鍵」。op: status / issue(作る) / revoke(止める) */
+export const widgetKey = (op) => api("widget-key", { op });
 
 /* ⚠ Safari は「ボタンを押した直後」でないと Face ID を出さない。通信をはさむと断られることがあるので、
    チャレンジは先に取っておき(prepare*)、ボタンの中では Face ID を呼ぶだけにする(finish*)。チャレンジの有効期限は5分 */

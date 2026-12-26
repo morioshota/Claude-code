@@ -1,0 +1,75 @@
+/* 📱 ウィジェット: 鍵・中身・絵・Scriptableのコード   node test/widget.test.mjs */
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import { mockRedis } from "./sync-mock.mjs";
+process.env.SYNC_SETUP_CODE = "x";
+const { default: sync, __setRedis } = await import("../api/sync.js");
+const { default: widget } = await import("../api/widget.js");
+const { widgetData, noticesOf, mascotOf } = await import("../src/lib/widgetData.js");
+const { widgetScript } = await import("../src/lib/widgetScript.js");
+
+const redis = mockRedis(); __setRedis(redis);
+const call = async (h, url, { method = "GET", headers = {}, body } = {}) => {
+  const out = { status: 200, body: "" };
+  await h({ url, method, headers: { host: "localhost", ...headers }, body }, { set statusCode(v) { out.status = v; }, setHeader() {}, end(b) { out.body = b; } });
+  return { status: out.status, json: JSON.parse(out.body) };
+};
+const exp = String(Date.now() + 80 * 864e5);
+redis.m.set("kd:secret", "s");
+const cookie = `kd_s=${exp}.${crypto.createHmac("sha256", "s").update(exp).digest("base64url")}`;
+const key = (op, logged = true) => call(sync, "/api/sync?a=widget-key", { method: "POST", headers: logged ? { cookie } : {}, body: { op } });
+const get = (k) => call(widget, "/api/widget", { headers: k ? { authorization: `Bearer ${k}` } : {} });
+
+const D = "2026-12-24";
+const st = (id, x = {}) => ({ id, no: 1, name: `会社${id}`, code: "1301", type: "build", status: "hold", shares: 100, avgPrice: 1000, buyDate: "2026-01-05", logs: [], noteCount: 3, bullets: ["ひみつの強気材料"], hypothesis: "ひみつの仮説", ...x });
+const q = (close, prev, currency = "JPY", date = D) => ({ close, prevClose: prev, currency, date, time: "15:30:00" });
+let n = 0; const t = async (name, f) => { await f(); n++; console.log("✓", name); };
+
+await t("鍵: ログインしないと作れない・鍵が無い/違うと読めない", async () => {
+  assert.equal((await key("issue", false)).status, 401);
+  assert.equal((await get()).status, 401);
+  assert.equal((await get("kdw_wrong")).status, 401);
+});
+await t("鍵: 作ると読める。鍵そのものは保存しない。作り直す・止めると前の鍵は使えない", async () => {
+  redis.m.set("kd:doc", JSON.stringify({ stocks: [st("a"), st("b", { code: "VOO", type: "basket", shares: 2, avgPrice: 100 })] }));
+  globalThis.fetch = async (u) => { const s = decodeURIComponent(u); const fx = s.includes("JPY=X"), us = s.includes("VOO");
+    return { ok: true, status: 200, json: async () => ({ chart: { result: [{ meta: { regularMarketPrice: fx ? 150 : us ? 110 : 1100, chartPreviousClose: us ? 100 : 1050, currency: us ? "USD" : "JPY", regularMarketTime: Date.parse(`${D}T06:30:00Z`) / 1000, gmtoffset: 32400 } }] } }) }; };
+  const k = (await key("issue")).json.key;
+  assert.ok(![...redis.m.values()].some((v) => v.includes(k)));
+  const r = await get(k);
+  assert.equal(r.status, 200);
+  assert.equal(r.json.value, "¥143,000"); // 110,000円 ＋ 220ドル×150
+  assert.ok(!JSON.stringify({ ...r.json, bg: "" }).includes("ひみつ")); // 図鑑の中身は返さない
+  const png = Buffer.from(r.json.bg, "base64");
+  assert.equal(png.subarray(1, 4).toString(), "PNG"); assert.equal(png.readUInt32BE(16), 1014); assert.ok(png.length < 300e3, `${png.length}`);
+  assert.equal((await call(sync, "/api/sync?a=pull", { method: "POST", headers: { authorization: `Bearer ${k}` }, body: {} })).status, 401); // この鍵では図鑑本体は読めない
+  const k2 = (await key("issue")).json.key;
+  assert.equal((await get(k)).status, 401); assert.equal((await get(k2)).status, 200);
+  await key("revoke"); assert.equal((await get(k2)).status, 401);
+  assert.equal((await key("status")).json.createdAt, null);
+});
+await t("数字: 円とドル・レートなし・株価の未取得・前の取引日・保有なし", async () => {
+  const S = [st("a"), st("b", { shares: 1, avgPrice: 100 })], Q = { a: q(1100, 1050), b: q(90, 100, "USD") };
+  const d = widgetData(S, Q, 150, D);
+  assert.equal(d.value, "¥123,500"); assert.equal(d.title, "保有資産");
+  assert.deepEqual(d.rows.map((r) => [r.label, r.main]), [["今日", "+¥3,500"], ["含み損益", "+¥8,500"]]);
+  assert.equal(widgetData(S, Q, null, D).title, "保有資産（円の株だけ）");
+  assert.equal(widgetData(S, { a: Q.a }, 150, D).title, "保有資産（1銘柄 未取得）");
+  const old = widgetData(S, Q, 150, "2026-12-26"); assert.equal(old.rows[0].label, "12/24"); assert.equal(old.time, "12/24 15:30");
+  assert.equal(widgetData([st("a")], { a: q(900, 950) }, null, D).rows[0].main, "-¥5,000");
+  assert.equal(widgetData([st("w", { status: "watch" })], {}, null, D).value, "保有の記録なし");
+});
+await t("お知らせ: 事実だけ・大事な順に2つまで・売買を勧める言葉なし", async () => {
+  const S = [st("a"), st("c", { status: "watch", plan: { entries: [{ label: "打診", price: 1000 }] } }), st("e", { earnings: [{ date: "2026-12-27" }] })];
+  const N = (s, Q) => noticesOf(s, Q, D).map((x) => x.text);
+  assert.deepEqual(N(S, { a: q(900, 950), c: q(990, 1000), e: q(1100, 1100) }), ["⚠️ ライン超過 1件", "👀 ねらいめ到達 1件"]);
+  assert.deepEqual(N([S[2]], { e: q(1100, 1100) }), ["🗓 会社e 決算まで3日"]);
+  assert.deepEqual(N([st("a")], { a: q(1100, 1100) }), ["お知らせなし"]);
+});
+await t("日替わりの1匹: その日のうちは同じ・次の日は交代・とくべつキャラは後回し", async () => {
+  const S = [st("a", { code: "1301" }), st("b", { code: "1302" }), st("s", { code: "1303", special: "x" })];
+  assert.equal(mascotOf(S, D).id, mascotOf(S, D).id);
+  assert.deepEqual([...new Set(["2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27"].map((d) => mascotOf(S, d).id))].sort(), ["a", "b"]);
+});
+await t("コード: 文法が正しい", () => { new (Object.getPrototypeOf(async () => {}).constructor)(widgetScript("https://example.com", "kdw_a")); });
+console.log(`${n}件 OK`);

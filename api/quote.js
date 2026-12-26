@@ -27,18 +27,8 @@ const localDateTime = (unixSec, gmtoffsetSec) => {
   return { date: iso.slice(0, 10), time: iso.slice(11, 16) };
 };
 
-export default async function handler(req, res) {
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
-  if (req.method === "OPTIONS") { res.statusCode = 204; res.end(); return; }
-  if (req.method !== "GET") return send(res, 405, { error: "GETのみ" });
-
-  const url = new URL(req.url, "http://localhost");
-  const symbol = String(url.searchParams.get("symbol") || "").trim();
-  if (!SYMBOL_RE.test(symbol)) {
-    return send(res, 400, { error: "symbolが不正です（例: 7203.T / RKLB）" });
-  }
-
+/* 1銘柄の参考株価。{ status, body }（api/widget.js からも使う） */
+export async function quoteOf(symbol) {
   try {
     const upstream = await fetch(
       `${YF_BASE}/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=1d`,
@@ -51,24 +41,20 @@ export default async function handler(req, res) {
       }
     );
     if (upstream.status === 404) {
-      return send(res, 404, { error: "この銘柄の株価データが見つかりません", symbol });
+      return { status: 404, body: { error: "この銘柄の株価データが見つかりません", symbol } };
     }
-    if (!upstream.ok) return send(res, 502, { error: `取得失敗 (${upstream.status})` });
+    if (!upstream.ok) return { status: 502, body: { error: `取得失敗 (${upstream.status})` } };
 
     const data = await upstream.json();
     const result = data && data.chart && Array.isArray(data.chart.result) ? data.chart.result[0] : null;
     const meta = result && result.meta ? result.meta : null;
     const price = meta && (meta.regularMarketPrice ?? meta.previousClose);
     if (!meta || typeof price !== "number") {
-      return send(res, 404, { error: "この銘柄の株価データが見つかりません", symbol });
+      return { status: 404, body: { error: "この銘柄の株価データが見つかりません", symbol } };
     }
 
     const { date, time } = localDateTime(meta.regularMarketTime || Math.floor(Date.now() / 1000), meta.gmtoffset);
-    // Vercelエッジで10分キャッシュ(全ユーザー共有)。取得回数を抑える。
-    // 「きょう」タブの更新(_=時刻つき)は1分だけにして、なるべく新しい値を返す
-    const fresh = url.searchParams.has("_");
-    res.setHeader("Cache-Control", fresh ? "public, s-maxage=60" : "public, s-maxage=600, stale-while-revalidate=1800");
-    return send(res, 200, {
+    return { status: 200, body: {
       symbol: meta.symbol || symbol,
       close: price,
       // 前の取引日の終値(きょうの損益=「きょう」タブ用。事実の差を出すだけで騰落の判定はしない)
@@ -77,8 +63,30 @@ export default async function handler(req, res) {
       date,
       time,
       source: "Yahoo Finance（遅延）",
-    });
+    } };
   } catch (e) {
-    return send(res, 502, { error: "株価サーバーへの接続に失敗しました" });
+    return { status: 502, body: { error: "株価サーバーへの接続に失敗しました" } };
   }
+}
+
+export default async function handler(req, res) {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
+  if (req.method === "OPTIONS") { res.statusCode = 204; res.end(); return; }
+  if (req.method !== "GET") return send(res, 405, { error: "GETのみ" });
+
+  const url = new URL(req.url, "http://localhost");
+  const symbol = String(url.searchParams.get("symbol") || "").trim();
+  if (!SYMBOL_RE.test(symbol)) {
+    return send(res, 400, { error: "symbolが不正です（例: 7203.T / RKLB）" });
+  }
+
+  const out = await quoteOf(symbol);
+  if (out.status === 200) {
+    // Vercelエッジで10分キャッシュ(全ユーザー共有)。取得回数を抑える。
+    // 「きょう」タブの更新(_=時刻つき)は1分だけにして、なるべく新しい値を返す
+    const fresh = url.searchParams.has("_");
+    res.setHeader("Cache-Control", fresh ? "public, s-maxage=60" : "public, s-maxage=600, stale-while-revalidate=1800");
+  }
+  return send(res, out.status, out.body);
 }

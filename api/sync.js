@@ -11,6 +11,7 @@
  *   kd:notes:{id}     … 銘柄ごとの生態調査記録(大きいので分けて置き、変わったものだけやり取りする)
  *   kd:creds          … 登録したパスキーの一覧
  *   kd:chal:{nonce}   … 登録/ログインのチャレンジ(5分で消える)
+ *   kd:wkey           … ホーム画面ウィジェットの「見るだけの鍵」のハッシュ(api/widget.js)。鍵そのものは保存しない
  *   kd:secret         … セッション署名の鍵
  * 書き込みは「読んだ版番号のままなら書く」を Lua で1回にまとめる(2台が同時に書いても壊れない)。
  * ⚠ とくべつパック(著作権のある絵)は同期しない。クライアントが送らない。
@@ -61,7 +62,7 @@ export function makeRedis(url, token) {
 
 let redisImpl = null;
 export const __setRedis = (r) => { redisImpl = r; }; // テスト用(ローカルの疑似Redis)
-const R = () => redisImpl || (RURL && RTOK ? (redisImpl = makeRedis(RURL, RTOK)) : null);
+export const R = () => redisImpl || (RURL && RTOK ? (redisImpl = makeRedis(RURL, RTOK)) : null);
 
 const send = (res, status, body, headers = {}) => {
   res.statusCode = status;
@@ -109,6 +110,15 @@ const sessionCookie = async (req, r) => {
   const exp = String(Date.now() + SESSION_DAYS * 86400e3);
   const secure = originOf(req).origin.startsWith("https") ? "; Secure" : "";
   return `${COOKIE}=${exp}.${sign(await secretOf(r), exp)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}${secure}`;
+};
+
+/* ---- ウィジェットの「見るだけの鍵」。1本だけ有効で、作り直すと前の鍵は使えなくなる ---- */
+const keyHash = (k) => crypto.createHash("sha256").update(String(k)).digest("hex");
+const wkeyOf = async (r) => { try { return JSON.parse((await r.get("kd:wkey")) || "null"); } catch (e) { return null; } };
+export const widgetKeyOk = async (req, r) => {
+  const key = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
+  const saved = await wkeyOf(r);
+  return !!key && !!(saved && saved.hash) && safeEq(keyHash(key), saved.hash);
 };
 
 const credsOf = async (r) => { try { return JSON.parse((await r.get("kd:creds")) || "[]"); } catch (e) { return []; } };
@@ -196,6 +206,17 @@ export default async function handler(req, res) {
     /* ---- ここから先はログインが必要 ---- */
     if (!(await isLoggedIn(req, r))) return send(res, 401, { error: "ログインが必要です" });
 
+    if (a === "widget-key") {
+      if (req.method !== "POST") return send(res, 405, { error: "POSTのみ" });
+      if (body.op === "issue") {
+        const key = `kdw_${crypto.randomBytes(24).toString("base64url")}`, createdAt = new Date().toISOString();
+        await r.set("kd:wkey", JSON.stringify({ hash: keyHash(key), createdAt }));
+        return send(res, 200, { key, createdAt }); // 鍵を見せるのはこの1回だけ
+      }
+      if (body.op === "revoke") { await r.set("kd:wkey", "null"); return send(res, 200, { createdAt: null }); }
+      const k = await wkeyOf(r);
+      return send(res, 200, { createdAt: (k && k.createdAt) || null });
+    }
     if (a === "pull") {
       // 使っているあいだはセッションを延ばす(残り60日を切ったら90日に戻す)=ふだん使いでFace IDは出てこない
       const exp = Number(cookieOf(req, COOKIE).split(".")[0] || 0);
