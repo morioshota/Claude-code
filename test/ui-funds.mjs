@@ -33,7 +33,7 @@ await runAll([
     await page.mouse.click(bx.x + bx.width * 0.3, bx.y + 60); await page.locator("[data-day-bar]").getByText("の状態").waitFor(); const then = await list.innerText(); assert.notEqual(then, now); assert.match(then, /この月の積立/); assert.doesNotMatch(then, /米国株式\(S&P500\)/); await shot(page, "f4");
     await page.locator("[data-day-bar]").getByRole("button", { name: "最新に戻す" }).click(); assert.equal(await list.innerText(), now);
     // 大樹・記録のたたみ方
-    await page.getByLabel("大樹に話しかける").click(); await page.getByRole("button", { name: /大樹の成長記録/ }).click(); await page.getByText("枝に小鳥が巣をつくった").waitFor(); assert.ok(await overflowX(page) <= 0);
+    await page.locator("[data-tree-glow]").waitFor({ state: "attached" }); await page.getByText("✨ 評価額の最高を更新中").waitFor(); await page.getByLabel("大樹に話しかける").click(); await page.getByRole("button", { name: /大樹の成長記録/ }).click(); await page.getByText("枝に小鳥が巣をつくった").waitFor(); assert.ok(await overflowX(page) <= 0);
     await page.getByRole("button", { name: /すべて見る/ }).click(); assert.equal(await page.locator("[data-tx-year]").count(), 2); await page.locator('[data-tx-year="2025"]').click(); await page.locator('[data-tx-year="2025"]').scrollIntoViewIfNeeded(); await page.locator("[data-tx-fold]").click(); assert.equal(await page.locator("[data-tx]").count(), 5);
     // 全体と図鑑の上
     await page.locator('[data-asset-tab="all"]').click(); await page.locator("[data-total-view]").getByText("■ 🌳 積立").waitFor(); await page.locator("[data-chart-read]").waitFor(); await page.getByText("🇺🇸 米国株", { exact: true }).waitFor(); await shot(page, "f3");

@@ -27,7 +27,7 @@ import { dueForCheck } from "./TriggerCheck.jsx";
 import { renderBuilding, renderTree, renderFence } from "./buildArt.js";
 import { createCinema, drawCallouts, cinemaSaved, saveCinema } from "./ranchCinema.js";
 import { guardianTalk } from "../lib/guardian.js";
-import { renderGuardian } from "./guardianTree.js";
+import { renderGuardian, drawTreeGlow } from "./guardianTree.js";
 import { aimStateOf, aimTextOf } from "../lib/aim.js";
 import { cry, startAmbience, stopAmbience } from "../lib/sound.js";
 import { useUsdJpy } from "../lib/fx.js";
@@ -563,7 +563,7 @@ function bubblePool(stock, mood, phase, events) {
 /* ================= メインの牧場キャンバス ================= */
 
 function RanchKairo({ stocks, quotes, onSelect, guardian = null, onTree }) {
-  const bigTree = guardian; // 🌳積立の大樹(続けた月数だけで育つ。損益は関係しない)
+  const bigTree = guardian; // 🌳積立の大樹(評価額の最高と続けた月数で育つ。下がっても縮まない。lib/guardian.js)
   const onTreeRef = useRef(onTree); onTreeRef.current = onTree;
   const guardRef = useRef(guardian); guardRef.current = guardian;
   const wrapRef = useRef(null);
@@ -1158,6 +1158,7 @@ function RanchKairo({ stocks, quotes, onSelect, guardian = null, onTree }) {
       const burning = []; // 炎のあかり(夜のグロー用)
       const callouts = []; // 注釈ラベル(研究所・森)
       const lamps = []; // 夜に窓のあかりが地面を照らす位置(シネマ時)
+      let treeGlow = null; // 大樹のきらめき(夜の暗さ・ぼかしのあとに描く)
       const nameTags = []; // クリーチャーの名札(最後に描く)
       let labelRects = []; // 研究所などの札が占めている場所(名札はここを避ける)
       sprites.forEach((sp) => {
@@ -1203,6 +1204,7 @@ function RanchKairo({ stocks, quotes, onSelect, guardian = null, onTree }) {
           ctx.drawImage(sp.cv, Math.round(scr.x - sp.ax * z), Math.round(scr.y - sp.ay * z), dw, dh);
           if (sp.kind === "fundtree") {
             const H = fundTree.H * z;
+            if (guardRef.current && guardRef.current.glow) { treeGlow = [Math.round(scr.x - sp.ax * z), Math.round(scr.y - sp.ay * z), z]; drawTreeGlow(ctx, fundTree, ...treeGlow, reduced ? null : now, "leaf"); } // 評価額が最高のあいだ
             hitRects.unshift({ x: scr.x - H * 0.3, y: scr.y - H * 0.95, w: H * 0.6, h: H * 0.98, id: "__fundtree", low: true });
             treeScr = { x: scr.x, y: scr.y - H * 0.42 };
             callouts.push({ x: scr.x, y: scr.y - H * 0.97, title: "積立の大樹", sub: `${guardRef.current ? guardRef.current.months : 0}か月`, accent: "#5eead4" });
@@ -1293,6 +1295,7 @@ function RanchKairo({ stocks, quotes, onSelect, guardian = null, onTree }) {
       /* HD-2D風の仕上げ。天気のつぶや吹き出しより前(=それらはぼかさない) */
       if (cinemaRef.current) {
         cinema.apply(ctx, canvas, { cw, chh, dpr, phase, rainy, now, reduced, skyHex: P.sky[1] });
+        if (treeGlow) drawTreeGlow(ctx, fundTree, ...treeGlow, reduced ? null : now, "star");
         if (watchers.length > 0) {
           const f = toScreen(ox + isoX((forest.i0 + forest.i1) / 2, forest.j0 + 1), oy + isoY((forest.i0 + forest.i1) / 2, forest.j0 + 1));
           callouts.push({ x: f.x, y: f.y, title: "やせいの森", sub: `ウォッチ ${watchers.length}匹`, accent: "#86efac" });
@@ -1305,6 +1308,7 @@ function RanchKairo({ stocks, quotes, onSelect, guardian = null, onTree }) {
       /* クリーチャーの名札: 手前の子から、足もと→頭の上の順に空いている所へ。どちらも埋まっていれば出さない。
          歩いて重なったときにパッと消えないよう、濃さをなめらかに変える */
       const taken = [...labelRects];
+      if (treeGlow && !cinemaRef.current) drawTreeGlow(ctx, fundTree, ...treeGlow, reduced ? null : now, "star");
       nameTags.sort((a, b) => b.y - a.y).forEach((t) => {
         const w = Math.round(t.tw2), x = Math.round(t.x - w / 2);
         const free = (y) => !taken.some((r) => x < r.x + r.w + 2 && x + w + 2 > r.x && y < r.y + r.h + 1 && y + 14 > r.y);

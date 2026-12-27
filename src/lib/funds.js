@@ -215,7 +215,7 @@ export function fundSummary(stateIn, px, today) {
   const months = new Set(tx.filter((t) => t.kind === "buy" && t.how === "tsumitate").map((t) => ym(t.date)));
   const value = sum("value");
   return { items, value, cost: sum("cost"), pnl: sum("pnl"), invested: flow.in, gain: value - flow.in, realized: flow.realized, date,
-    dayPnl: items.filter((x) => x.date === date).reduce((a, x) => a + x.dayPnl, 0), months: months.size, peakIn: flow.peak || 0, moves: new Set(tx.filter((t) => t.kind === "sell").map((t) => ym(t.date))).size, short: [...flow.short], noPrice, tx, since: tx.length ? tx[0].date : "" };
+    dayPnl: items.filter((x) => x.date === date).reduce((a, x) => a + x.dayPnl, 0), months: months.size, monthsOld: [...months].filter((m) => m <= "2026-12").length, peakIn: flow.peak || 0, moves: new Set(tx.filter((t) => t.kind === "sell").map((t) => ym(t.date))).size, short: [...flow.short], noPrice, tx, since: tx.length ? tx[0].date : "" };
 }
 
 /* ある日の状態(グラフをなぞったとき)。値段も取引も、その日までのものだけで計算する */
@@ -241,6 +241,13 @@ export function fundHistory(stateIn, px, today, since = "", max = 260) {
     Object.entries(h).forEach(([f, p]) => { cost += p.cost; if (p.units > 0) { const n = navAt(prices[f], date); value += n ? (p.units * n) / 10000 : p.cost; } });
     return { date, value, cost, invested: flow.in };
   });
+}
+
+/* 評価額がいちばん高かった日(🌳大樹の育ちに使う)。毎日の基準価額から数え直すので、保存しない。atPeak=いまがその最高(同じ値も含む) */
+export function peakOf(state, px, today) {
+  const l = fundHistory(state, px, today, "", Infinity), last = l[l.length - 1]; if (!last || !(last.value > 0)) return { peakValue: 0, peakDate: "", atPeak: false };
+  const best = l.reduce((a, p) => (p.value > a.value + 0.5 ? p : a), l[0]);
+  return { peakValue: best.value, peakDate: best.date, atPeak: last.value >= best.value - 0.5 };
 }
 
 /* ---------- 手の記録 ---------- */

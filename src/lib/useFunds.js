@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { storage } from "./storage.js";
 import { today } from "./util.js";
-import { FUNDS_KEY, normFunds, fundSummary } from "./funds.js";
+import { FUNDS_KEY, normFunds, fundSummary, peakOf } from "./funds.js";
 
 const TTL = 3600e3, pk = (id) => `kabu-fundpx:${id}`;
 const read = (id) => { try { return JSON.parse(localStorage.getItem(pk(id)) || "null"); } catch (e) { return null; } };
@@ -38,7 +38,7 @@ export function useFunds(version) {
   }, [sig, n]); // eslint-disable-line react-hooks/exhaustive-deps
   const ready = !!funds && ids.every((id) => px[id]);
   const day = today();
-  const sum = useMemo(() => (funds ? fundSummary(funds, px, day) : null), [funds, px, day]);
+  const sum = useMemo(() => (funds ? { ...fundSummary(funds, px, day), ...peakOf(funds, px, day), priced: ready } : null), [funds, px, day, ready]);
   // 保存に失敗したら画面の内容も変えない(不変条件4と同じ考え方)
   const save = async (next) => { const v = normFunds(next); await storage.set(FUNDS_KEY, JSON.stringify(v)); setFunds(v); };
   return { funds, px, sum, ready, save, reload: () => setN((x) => x + 1), setFunds };

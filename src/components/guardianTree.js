@@ -15,7 +15,7 @@ export function renderGuardian(g, season, closed = false) {
   if (cache.has(key)) return cache.get(key);
   const H = g.height, has = g.has, rng = mulberry32(77123), snow = season.key === "winter";
   const W = Math.ceil(H * 1.24) + 40, h = Math.ceil(H * 1.06) + 34, ax = W >> 1, ay = h - 24;
-  const buf = new Uint8ClampedArray(W * h * 4);
+  const buf = new Uint8ClampedArray(W * h * 4), leaf = new Uint8Array(W * h);
   const put = (x, y, c, a = 255) => { x = Math.round(x) + ax; y = Math.round(y) + ay; if (x < 0 || y < 0 || x >= W || y >= h) return; const o = (y * W + x) * 4; if (a < 255 && buf[o + 3]) { for (let k = 0; k < 3; k++) buf[o + k] += (c[k] - buf[o + k]) * (a / 255); return; } buf[o] = c[0]; buf[o + 1] = c[1]; buf[o + 2] = c[2]; buf[o + 3] = a; };
   const each = (cx, cy, rx, ry, fn) => { for (let y = Math.floor(cy - ry); y <= cy + ry; y++) for (let x = Math.floor(cx - rx); x <= cx + rx; x++) { const u = (x - cx) / rx, v = (y - cy) / ry, d = u * u + v * v; if (d <= 1) fn(x, y, u, v, d); } };
   const oval = (cx, cy, rx, ry, c) => each(cx, cy, Math.max(0.6, rx), Math.max(0.6, ry), (x, y) => put(x, y, c));
@@ -54,9 +54,10 @@ export function renderGuardian(g, season, closed = false) {
       if (snow && -v + (cell - 0.5) * 0.35 > 0.55) c = t > 2 ? SNOW : mix(SNOW, hex("#b9cde8"), 0.55);
       else if (season.key === "spring" && cell > 0.8) c = hex(cell > 0.9 ? "#ffd3e2" : "#ff9fc0");
       else if (has.gold && n2(Math.floor(px / 3) * 3, Math.floor(py / 3) + 9) > 0.93) c = hex("#ffd75e");
-      put(px, py, c);
+      put(px, py, c); { const o = (Math.round(py) + ay) * W + Math.round(px) + ax; if (o >= 0 && o < W * h) leaf[o] = 1 + t; }
     });
   });
+  const leaves = buf.slice(); // 葉を描き終えたところ(光らせるのは、最後まで葉のまま見えている点だけ)
   if (H > 60) for (let y = -H * 0.47; y < -H * 0.4; y++) for (let x = -bw; x < bw; x++) { const o = ((Math.round(y) + ay) * W + Math.round(x) + ax) * 4; if (Math.abs(x) < half(0.85) - 1 && buf[o + 3] && y > -H * 0.45) put(x, y, bark[0], 80); } // 葉の落とす影
 
   /* ---- 実(持っているファンドの種類で色が変わる) ---- */
@@ -107,8 +108,43 @@ export function renderGuardian(g, season, closed = false) {
 
   const cv = document.createElement("canvas"); cv.width = W; cv.height = h;
   cv.getContext("2d").putImageData(new ImageData(buf, W, h), 0, 0);
-  const out = { cv, anchorX: ax, anchorY: ay, H, nest };
+  /* 最高値のあいだの光: 葉だけを明るい金色にした1枚(sheen。帯の形に切って流す)と、きらめきを置く所(stars) */
+  const lit = new Uint8ClampedArray(W * h * 4), spot = [], gold = [hex("#d9b23c"), hex("#f2d457"), hex("#fff09a"), hex("#fffbe0")];
+  for (let o = 0; o < W * h; o++) if (leaf[o] && [0, 1, 2].every((q) => buf[o * 4 + q] === leaves[o * 4 + q])) { const c = gold[leaf[o] - 1]; lit[o * 4] = c[0]; lit[o * 4 + 1] = c[1]; lit[o * 4 + 2] = c[2]; lit[o * 4 + 3] = 255; if (leaf[o] > 2) spot.push(o); }
+  const sheen = document.createElement("canvas"); sheen.width = W; sheen.height = h; sheen.getContext("2d").putImageData(new ImageData(lit, W, h), 0, 0);
+  const r2 = mulberry32(4242), stars = []; for (let t = 0; t < 600 && spot.length && stars.length < 34; t++) { const o = spot[Math.floor(r2() * spot.length)], x = o % W, y = Math.floor(o / W); if (stars.every((q) => Math.hypot(q.x - x, q.y - y) > H * 0.075)) stars.push({ x, y, at: r2(), big: r2() > 0.6 }); }
+  const out = { cv, anchorX: ax, anchorY: ay, H, nest, sheen, stars };
   if (cache.size > 24) cache.clear();
   cache.set(key, out);
   return out;
+}
+
+/* 評価額が最高のあいだの、葉のきらきら。①こずえを包む光 ②葉の上をななめに流れる金色の光の帯 ③あちこちでまたたく星 ④葉から舞いあがる光のつぶ
+   now=null は動かさない(動きを減らす設定)。part="leaf"(①②) / "star"(③④)。牧場では星を夜の暗さ・ぼかしのあとに描く */
+const tmp = typeof document === "undefined" ? null : document.createElement("canvas");
+export function drawTreeGlow(ctx, tree, x, y, z, now, part = "") {
+  const { sheen, stars } = tree, W = sheen.width, h = sheen.height, cx0 = x + tree.anchorX * z, cy0 = y + (tree.anchorY - tree.H * 0.66) * z;
+  ctx.save();
+  if (part !== "star") {
+    ctx.globalAlpha = 0.34; ctx.drawImage(sheen, x, y, W * z, h * z); ctx.globalAlpha = 1; // 葉ぜんたいを明るく
+    if (now !== null) {
+      if (tmp.width !== W || tmp.height !== h) { tmp.width = W; tmp.height = h; }
+      const c = tmp.getContext("2d"), t = (now % 2800) / 2800, bw = W * 0.36, p = -bw + (W + h * 0.45 + bw * 2) * t;
+      c.globalCompositeOperation = "copy"; c.drawImage(sheen, 0, 0); c.globalCompositeOperation = "destination-in";
+      const g = c.createLinearGradient(p - bw, 0, p + bw * 0.9, h * 0.45); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(0.5, "rgba(0,0,0,1)"); g.addColorStop(1, "rgba(0,0,0,0)");
+      c.fillStyle = g; c.fillRect(0, 0, W, h); ctx.drawImage(tmp, x, y, W * z, h * z);
+    }
+    const R = tree.H * 0.68 * z, k = now === null ? 0.22 : 0.2 + 0.07 * Math.sin(now / 700), g = ctx.createRadialGradient(cx0, cy0, R * 0.15, cx0, cy0, R);
+    g.addColorStop(0, `rgba(255,226,120,${k})`); g.addColorStop(0.6, `rgba(255,214,90,${k * 0.6})`); g.addColorStop(1, "rgba(255,214,90,0)"); ctx.fillStyle = g; ctx.fillRect(cx0 - R, cy0 - R, R * 2, R * 2);
+  }
+  if (part !== "leaf") {
+    const u = Math.max(1, Math.round(z * Math.max(1, tree.H / 210)));
+    const star = (cx, cy, n, a) => { // 4方向にのびる光。中心ほど白い
+      ctx.globalAlpha = a * 0.4; ctx.fillStyle = "#ffd84a"; const b = Math.max(1, Math.round(n * 0.45)); ctx.fillRect(cx - b * u, cy - b * u, (b * 2 + 1) * u, (b * 2 + 1) * u);
+      ctx.globalAlpha = a; for (let q = n; q >= 0; q--) { ctx.fillStyle = q > n * 0.6 ? "#ffd84a" : q > n * 0.3 ? "#fff3a8" : "#ffffff"; [[q, 0], [-q, 0], [0, q], [0, -q]].forEach(([i, j]) => ctx.fillRect(cx + i * u, cy + j * u, u, u)); }
+    };
+    stars.forEach((s) => { const a = now === null ? 0.7 : Math.max(0, Math.sin(((now / (s.big ? 1800 : 1250) + s.at) % 1) * Math.PI * 2)); if (a > 0.08) star(Math.round(x + s.x * z), Math.round(y + s.y * z), Math.max(1, Math.round((s.big ? 7 : 4) * a)), Math.min(1, a * 1.4)); });
+    if (now !== null) stars.forEach((s, i) => { if (i % 2) return; const t = (now / 3600 + s.at) % 1, a = Math.sin(t * Math.PI); ctx.globalAlpha = a; ctx.fillStyle = i % 4 ? "#fff6c4" : "#ffd84a"; const px = x + (s.x + Math.sin(t * 6 + i) * 5) * z, py = y + s.y * z - t * tree.H * 0.3 * z; ctx.fillRect(Math.round(px), Math.round(py), 2 * u, 2 * u); });
+  }
+  ctx.restore();
 }

@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import { TYPES } from "../data/constants.js";
 import { Fit, Help, btnStyle } from "./ui.jsx";
 import { Box, Row, Big, DayBar, SmallBtn, FoldBtn, REGION_ICON } from "./parts.jsx";
-import { renderGuardian } from "./guardianTree.js";
+import { renderGuardian, drawTreeGlow } from "./guardianTree.js";
 import { guardianFrom, guardianTalk, FRUIT_STEP } from "../lib/guardian.js";
 import { sceneUrl } from "../lib/scenery.js";
 import { seasonOf } from "./Ranch.jsx";
@@ -143,27 +143,42 @@ export function TotalView({ stocks, quotes, fund, onFund }) {
 /* ================= 積立 ================= */
 /* 大樹の枠: いまの姿・つぎの変化・これまでの変化。タップでひとこと */
 const SEEN = "kabu-tree-seen";
+/* 評価額が最高のあいだの、葉のきらきら(牧場と同じ絵)。画面の外・ほかの画面のときは止める */
+function TreeGlow({ tree, z }) {
+  const ref = useRef(null), W = tree.cv.width, H = tree.cv.height;
+  useEffect(() => {
+    const el = ref.current, ctx = el.getContext("2d"), calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches; let raf = 0, on = true, last = 0;
+    const draw = (now) => { if (!calm && on) raf = requestAnimationFrame(draw); if (now - last < 60) return; last = now; ctx.clearRect(0, 0, W, H); drawTreeGlow(ctx, tree, 0, 0, 1, calm ? null : now); };
+    const go = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); }; go();
+    const io = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver(([e]) => { on = e.isIntersecting; if (on) go(); }); if (io) io.observe(el);
+    return () => { on = false; cancelAnimationFrame(raf); if (io) io.disconnect(); };
+  }, [tree, W, H]);
+  return <canvas ref={ref} data-tree-glow width={W} height={H} style={{ position: "absolute", left: "50%", bottom: 0, width: Math.round(W * z), height: Math.round(H * z), transform: "translateX(-50%)", imageRendering: "pixelated", pointerEvents: "none" }} />;
+}
+
 function GuardianBox({ g, sum }) {
   const [say, setSay] = useState(""), [open, setOpen] = useState(false);
   const [fresh] = useState(() => { try { const old = JSON.parse(localStorage.getItem(SEEN) || "null"); return old ? g.got.filter((x) => !old.includes(x.key)).map((x) => x.key) : []; } catch (e) { return []; } }); // 前に見たときから増えたもの
   const keys = g.got.map((x) => x.key).join();
-  useEffect(() => { try { localStorage.setItem(SEEN, JSON.stringify(keys.split(","))); } catch (e) { /* 表示だけ */ } }, [keys]);
+  useEffect(() => { if (sum.priced) try { localStorage.setItem(SEEN, JSON.stringify(keys.split(","))); } catch (e) { /* 表示だけ */ } }, [keys, sum.priced]);
   const season = seasonOf(new Date().getMonth() + 1);
-  const pic = useMemo(() => { const r = renderGuardian(g, season); return { src: r.cv.toDataURL(), w: r.cv.width, h: r.cv.height }; }, [g.height, g.fruits, g.gold, g.moves, g.regions.join(), keys, season.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pic = useMemo(() => { const r = renderGuardian(g, season); return { tree: r, src: r.cv.toDataURL(), w: r.cv.width, h: r.cv.height }; }, [g.height, g.fruits, g.gold, g.moves, g.regions.join(), keys, season.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const z = Math.min(1.5, 235 / pic.h), talk = () => { const l = guardianTalk(g, { funds: g.regions.length, since: sum.since }).filter((x) => x !== say); setSay(l[Math.floor(Math.random() * l.length)]); };
   return (
     <Box title="🌳 積立の大樹" color={MINT} data-guardian extra={<span style={{ fontSize: 12, fontWeight: 700, color: "#f2f4ff" }}>{Math.floor(g.months / 12) ? `${Math.floor(g.months / 12)}年` : ""}{g.months % 12 ? `${g.months % 12}か月` : ""}</span>}>
       <button onClick={talk} aria-label="大樹に話しかける" style={{ appearance: "none", padding: 0, cursor: "pointer", width: "100%", height: 262, position: "relative", overflow: "hidden", borderRadius: 14, border: "1px solid #2a3050", display: "flex", alignItems: "flex-end", justifyContent: "center", backgroundImage: `url(${sceneUrl("life")})`, backgroundSize: "cover", backgroundPosition: "50% 100%", imageRendering: "pixelated" }}>
         <img alt={`積立の大樹（${g.months}か月）`} src={pic.src} width={Math.round(pic.w * z)} height={Math.round(pic.h * z)} style={{ imageRendering: "pixelated", display: "block", maxWidth: "none", flexShrink: 0 }} />
+        {g.glow && <TreeGlow tree={pic.tree} z={z} />}
         <span style={{ position: "absolute", left: 10, right: 10, top: 8, display: "flex", justifyContent: "center" }}><span style={{ background: "#fffef2", color: "#2b2416", border: "1.5px solid #6b5a36", borderRadius: 10, padding: "4px 10px", fontSize: 12, fontWeight: 700 }}>{say || "（タップで 話しかける）"}</span></span>
       </button>
+      {sum.peakValue > 0 && <div data-tree-peak style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "0 8px", fontSize: 12, marginTop: 8 }}><span style={{ color: g.glow ? GOLD : GRAY, fontWeight: 700 }}>{g.glow ? "✨ 評価額の最高を更新中" : "評価額の最高"}</span><span style={{ color: "#f2f4ff" }}>{yen(sum.peakValue)}<span style={{ color: "#8b93b8" }}>（{md(sum.peakDate)}）</span></span></div>}
       {g.next.map((x) => <div key={x.key} data-tree-next={x.by} style={{ marginTop: 9 }}>
         <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "0 8px", fontSize: 12 }}><span style={{ color: GRAY }}>つぎ：{x.icon} {x.name}</span><span style={{ color: "#8b93b8" }}>{x.left}</span></div>
         <div style={{ height: 7, borderRadius: 4, background: "#1b2140", overflow: "hidden", marginTop: 3 }}><i style={{ display: "block", height: "100%", width: `${Math.min(100, x.rate * 100)}%`, background: x.by === "months" ? MINT : GOLD }} /></div>
       </div>)}
       <FoldBtn open={open} close="大樹の成長記録をたたむ" onClick={() => setOpen(!open)} label={<>大樹の成長記録（{g.got.length}）{fresh.length > 0 && <b style={{ marginLeft: 6, color: "#2a1a00", background: GOLD, borderRadius: 6, padding: "1px 6px", fontSize: 10.5 }}>NEW {fresh.length}</b>}</>} />
       {open && [...g.got].reverse().map((x) => <div key={x.key} style={{ display: "grid", gridTemplateColumns: "26px minmax(0,1fr)", gap: 6, padding: "6px 0", borderTop: "1px solid #2a3050", fontSize: 12 }}><span style={{ fontSize: 18 }}>{x.icon}</span><span><b style={{ color: "#f2f4ff" }}>{x.name}</b>{fresh.includes(x.key) && <b style={{ color: GOLD }}> NEW</b>}<br /><span style={{ color: "#8b93b8" }}>{x.text}</span></span></div>)}
-      <Help label="大樹の育ち方">背の高さは、積み立てた月数で毎月のびます。くだものは入れたお金{Math.round(FRUIT_STEP / 1e4)}万円ごとに1つ、100万円ごとに金の実。実と花の色は持っているファンドの種類、きのこはリバランスした月の数です。評価額や損益では変わらず、相場が下がっても枯れません。遊びのしるしなので、金額を増やすほど良いという意味ではありません。</Help>
+      <Help label="大樹の育ち方">背の高さと、くだもの・ブランコなどの飾りは、これまででいちばん高かった評価額で育ちます。評価額が下がっても縮んだり減ったりせず、前の最高をこえると、また育ちはじめます。最高を更新しているあいだは、葉がきらきら光ります。鳥の巣やしめ縄などは、積み立てた月数でふえます。くだものは{Math.round(FRUIT_STEP / 1e4)}万円ごとに1つ、100万円ごとに金の実。実と花の色は持っているファンドの種類、きのこはリバランスした月の数です。入れたお金のほうが多い時期は、そちらで数えます。遊びのしるしなので、金額を増やすほど良いという意味ではありません。</Help>
     </Box>
   );
 }
@@ -290,7 +305,7 @@ export function FundsView({ fund }) {
       </div>)}
       {view.realized !== 0 && <Row label={past ? "この日までに確定した損益" : "これまでに確定した損益"} color={sign(view.realized)}>{yen(view.realized, true)}</Row>}
     </Box>}
-    {guard && <GuardianBox g={guard} sum={sum} />}
+    {guard && <GuardianBox key={sum.priced ? "p" : "w"} g={guard} sum={sum} />}
     <Box title={has ? "✏️ 記録する" : "🌳 積立をはじめて登録する"} color={MINT}>
       {!has && <div style={{ ...small, fontSize: 12, marginBottom: 8 }}>楽天証券の取引履歴のCSVを読みこむと、過去の積立・リバランス・金額の変更をまとめて再現します。CSVが無くても、今の口数から始められます。</div>}
       <input ref={file} type="file" multiple accept=".csv,text/csv,text/plain,application/vnd.ms-excel" aria-label="取引履歴のCSV" onChange={onFile} style={{ display: "none" }} />
