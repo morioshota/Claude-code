@@ -8,11 +8,12 @@ import { summarize } from "../lib/portfolio.js";
 import { daySummary, dayTotalJpy, fmtDayPct } from "../lib/daily.js";
 import { useUsdJpy, sumJpy } from "../lib/fx.js";
 import { totalAssets } from "../lib/assets.js";
+import { ymd } from "../lib/util.js";
 
 const PLUS = "#7dd3fc", MINUS = "#c4b5fd";
 const mono = "'DotGothic16', ui-monospace, monospace";
 
-/* 折りたたんだときの表(💼保有資産・💰通算損益で共用)。1列目は大きく、2・3列目は色つき＋小さい％。▼か、行き先の無い数字を押すと開く */
+/* 折りたたんだときの表(💼保有資産・💰始めてからの損益で共用)。1列目は大きく、2・3列目は色つき＋小さい％。▼か、行き先の無い数字を押すと開く */
 export function FoldRows({ top, heads, rows, onOpen, label, empty, note }) {
   return (
     <div data-fold style={{ borderRadius: 12, padding: "8px 12px 7px", marginBottom: 8, background: "#0e1122", border: "1.5px solid #252b48" }}>
@@ -56,9 +57,9 @@ export function PortfolioSummary({ stocks, quotes, onOpen, onOpenToday, fund, on
     </div>
   );
   if (held === 0) return top ? <div style={{ borderRadius: 12, padding: "8px 12px 2px", marginBottom: 8, background: "#0e1122", border: "1.5px solid #252b48" }}>{top}</div> : null;
-  // ふだんは通貨ごとに1行(時価・含み損益・今日)。▼で従来のくわしい表示
+  // ふだんは通貨ごとに1行(評価額・含み損益・今日)。▼で従来のくわしい表示
   if (!open) return (
-    <FoldRows top={top} onOpen={() => setOpen(true)} label="保有資産をくわしく" heads={[top ? "💼 個別株の時価" : "💼 時価（参考）", "含み損益・取得額比", "📅 今日"]}
+    <FoldRows top={top} onOpen={() => setOpen(true)} label="保有資産をくわしく" heads={[top ? "💼 個別株の評価額" : "💼 評価額（参考）", "含み損益・取得額比", "📅 今日"]}
       empty={list.length ? "" : "参考株価を取得中…"}
       rows={list.map((c) => { const d = days[c.currency]; return { key: c.currency, cells: [
         { main: fmtMoney(c.value, c.currency), onClick: onOpen },
@@ -121,7 +122,7 @@ export function PortfolioSummary({ stocks, quotes, onOpen, onOpenToday, fund, on
               <div style={{ fontSize: 10.5, color: "#8b93b8" }}>{combDay.dates} の値動き</div>
             </div>
           )}
-          <div style={{ fontSize: 9.5, color: "#5b6284" }}>1ドル＝{fx.rate.toFixed(2)}円（{fx.date} {fx.time}・遅延）で換算。取得額も今のレートで換算した目安です</div>
+          <div style={{ fontSize: 9.5, color: "#5b6284" }}>1ドル＝{fx.rate.toFixed(2)}円（{ymd(fx.date)} {fx.time}・遅延）で換算。取得額も今のレートで換算した目安です</div>
         </div>
       )}
       <div style={{ fontSize: 9.5, color: "#5b6284", marginTop: 6 }}>

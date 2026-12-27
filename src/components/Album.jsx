@@ -1,6 +1,6 @@
 /* 卒業アルバム(殿堂):
    リリース(売却)した銘柄を「売買の記録＋学んだこと」つきで保存する投資日記。
-   実現損益・保有期間・保有中の値幅・売却後の値動きは**事実として**並べる(2026-09オーナー依頼)。
+   確定した損益・保有期間・保有中の値幅・売却後の値動きは**事実として**並べる(2026-09オーナー依頼)。
    ただし良し悪しの判定・色分け・「売らなければ良かった」等の評価文言は出さない——
    学びを言葉にするのはオーナー自身(lesson)。 */
 
@@ -72,7 +72,7 @@ export function SaleFields({ f, set, jp }) {
   );
 }
 
-/* 実現損益などの事実のまとめ(アルバム・詳細画面で共用) */
+/* 確定した損益などの事実のまとめ(アルバム・詳細画面で共用) */
 export function TradeSummary({ stock, compact = false }) {
   const t = tradeOf(stock);
   const cur = t.currency;
@@ -85,7 +85,7 @@ export function TradeSummary({ stock, compact = false }) {
   return (
     <div className="kzGlassPanel" style={{ padding: compact ? "10px 12px" : "12px 14px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
-        <span style={{ fontFamily: mono, fontSize: 10.5, color: "#8b93b8", letterSpacing: 1.5 }}>💴 実現損益</span>
+        <span style={{ fontFamily: mono, fontSize: 10.5, color: "#8b93b8", letterSpacing: 1.5 }}>💴 確定した損益</span>
         {t.pct !== null ? (
           <span style={{ fontFamily: mono, fontSize: 20, color: "#f2f4ff", fontVariantNumeric: "tabular-nums" }}>
             {t.pnl !== null ? fmtMoney(t.pnl, cur, true) : ""}
@@ -389,7 +389,7 @@ function AlbumTotals({ grads }) {
     <SectionFx rank={PAGE_FX_RANK} color="#c084fc" className="kzGlassPanel" style={{ borderRadius: 14, padding: "10px 14px", marginBottom: 12, display: "flex", flexWrap: "wrap", gap: "6px 22px", alignItems: "baseline" }}>
       {curs.map((c) => (
         <div key={c}>
-          <div style={{ fontSize: 10, color: "#8b93b8" }}>実現損益の合計（{c === "JPY" ? "円" : "ドル"}・{by[c].n}銘柄）</div>
+          <div style={{ fontSize: 10, color: "#8b93b8" }}>確定した損益の合計（{c === "JPY" ? "円" : "ドル"}・{by[c].n}銘柄）</div>
           <div style={{ fontFamily: mono, fontSize: 18, color: "#f2f4ff", fontVariantNumeric: "tabular-nums" }}>{fmtMoney(by[c].pnl, c, true)}
             {by[c].cost > 0 && <span style={{ fontSize: 12, color: "#8b93b8" }}>（{fmtPct((by[c].pnl / by[c].cost) * 100)}）</span>}</div>
         </div>

@@ -1,9 +1,9 @@
 /* 💼 資産の推移(分析タブ)  2026-09末
-   記録にある保有情報 × 過去の終値 から、時価・投資額・含み損益の流れを再現して見せる(lib/portfolio.js)。
+   記録にある保有情報 × 過去の終値 から、評価額・投資額・含み損益の流れを再現して見せる(lib/portfolio.js)。
 
-   ・3つの見方: 「時価と投資額」「含み損益(＋と−の内訳)」「銘柄の積み上げ」
-   ・グラフをなぞる/タップすると、その日の時価・投資額・含み損益、＋と−の綱引きバー、銘柄ごとの内訳が出る
-   ・期間のはじめからの「時価の変化」を「投資額の増減(買った・売った)」と「含み損益の増減(値動き)」に分けて見せる
+   ・3つの見方: 「評価額と投資額」「含み損益(＋と−の内訳)」「銘柄の積み上げ」
+   ・グラフをなぞる/タップすると、その日の評価額・投資額・含み損益、＋と−の綱引きバー、銘柄ごとの内訳が出る
+   ・期間のはじめからの「評価額の変化」を「投資額の増減(買った・売った)」と「含み損益の増減(値動き)」に分けて見せる
    ・買った日/売った日(自分の記録)をグラフの下に印で置く
 
    方針(CLAUDE.md): 事実の表示のみ。予測・良し悪しの判定・売買推奨はしない。
@@ -19,13 +19,13 @@ import { SectionFx, PAGE_FX_RANK } from "./SectionFx.jsx";
 
 const PLUS = "#7dd3fc";   // 含み益の側
 const MINUS = "#c4b5fd";  // 含み損の側
-const GOLD = "#ffd166";   // 時価
+const GOLD = "#ffd166";   // 評価額
 const COST = "#c7cdec";   // 投資額
-const EXIT = "#a5b4fc";   // 売却で確定したぶん(含み損益→実現損益。良し悪しの色ではない)
+const EXIT = "#a5b4fc";   // 売却で確定したぶん(含み損益→確定した損益。良し悪しの色ではない)
 const mono = "'DotGothic16', ui-monospace, monospace";
 
 const MODES = [
-  { key: "value", label: "時価と取得額" },
+  { key: "value", label: "評価額と取得額" },
   { key: "total", label: "この期間の損益" }, // 含み損益＋確定した損益。買い足し・売却で段差が出ない(2026-12)
   { key: "pnl", label: "含み損益" },
   { key: "stack", label: "積み上げ" },
@@ -219,8 +219,8 @@ export function AssetHistory({ stocks, onSelect }) {
   const long = ["3y", "5y", "10y", "max"].includes(fetchKey);
   const i0 = idx === null ? n - 1 : idx;
   const P = pts[i0];
-  // 内わけの起点は表示期間のはじめの日。まだ何も持っていない日なら「0円から」になり、内わけの合計が上の時価・含み損益と一致する。
-  // ⚠ 以前は「最初に持っていた日」を起点にしていたため、その日の時価・含み損益のぶんだけ上の数字と合わなかった(オーナー指摘)
+  // 内わけの起点は表示期間のはじめの日。まだ何も持っていない日なら「0円から」になり、内わけの合計が上の評価額・含み損益と一致する。
+  // ⚠ 以前は「最初に持っていた日」を起点にしていたため、その日の評価額・含み損益のぶんだけ上の数字と合わなかった(オーナー指摘)
   const P0 = pts[0];
   const fromZero = !P0.items.length;
 
@@ -297,7 +297,7 @@ export function AssetHistory({ stocks, onSelect }) {
           const e = evAt[0];
           return (
             <span style={{ color: "#dfe4ff", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
-              {evAt.length > 1 && <b style={{ color: "#ffd166" }}>{evAt.length}件 </b>}{e.kind === "buy" ? "📥" : "📤"} {e.label}：{e.name}（{e.shares ? `${e.shares.toLocaleString()}株・` : ""}{fmtMoney(e.amount, cc)}{e.kind === "sell" && e.realized != null ? `・実現損益 ${fmtMoney(e.realized, cc, true)}` : ""}）
+              {evAt.length > 1 && <b style={{ color: "#ffd166" }}>{evAt.length}件 </b>}{e.kind === "buy" ? "📥" : "📤"} {e.label}：{e.name}（{e.shares ? `${e.shares.toLocaleString()}株・` : ""}{fmtMoney(e.amount, cc)}{e.kind === "sell" && e.realized != null ? `・確定した損益 ${fmtMoney(e.realized, cc, true)}` : ""}）
             </span>
           );
         })()}
@@ -305,16 +305,16 @@ export function AssetHistory({ stocks, onSelect }) {
     </div>
   );
 
-  /* ---- 時価の変化の内訳(期間のはじめ → いまの日) ---- */
+  /* ---- 評価額の変化の内訳(期間のはじめ → いまの日) ---- */
   // 物差しは「期間のはじめ→どの日までの変化でも、いちばん大きかった値」に固定する(銘柄ごとの棒と同じ考え方)。
   // ⚠ その日の3本の最大に合わせると、投資額が変わらなくても株価の動きで投資額の棒が伸び縮みして見えた(オーナー指摘)
   let flowMax = 1;
   pts.forEach((pt) => { const f = flowBetween(P0, pt); flowMax = Math.max(flowMax, Math.abs(f.dCost), Math.abs(f.dPnl), Math.abs(f.dRealized), Math.abs(f.dMove), Math.abs(f.dValue)); });
-  // ％の物差し(2026-11・オーナー要望で％も併記): 時価のブロックは「期間のはじめの時価」、損益のブロックは「その日の投資額」に対する割合
+  // ％の物差し(2026-11・オーナー要望で％も併記): 評価額のブロックは「期間のはじめの評価額」、損益のブロックは「その日の投資額」に対する割合
   // 💰損益は「元本(その日の投資額)に対する割合」(2026-11・オーナー指定「損益のみ元本に対した比率で、他は今のまま」)。何の％か分かるよう「元本比」と書く
-  // 2026-11 見直し(オーナー指摘「時価ブロックの％が何に対してか分からない／含み損益の％が損益ブロックと違うのはおかしい」):
-  //   ％の横に必ず物差しの名前を書く。時価の増減は「はじめの時価比」(期間のはじめの時価から何％増えたか)、
-  //   含み損益・確定損益は どちらのブロックでも同じ「取得額比」(その日の取得額＝持っている株を買った金額)
+  // 2026-11 見直し(オーナー指摘「評価額ブロックの％が何に対してか分からない／含み損益の％が損益ブロックと違うのはおかしい」):
+  //   ％の横に必ず物差しの名前を書く。評価額の増減は「はじめの評価額比」(期間のはじめの評価額から何％増えたか)、
+  //   含み損益・確定した損益は どちらのブロックでも同じ「取得額比」(その日の取得額＝持っている株を買った金額)
   const pctOf = (v, base, label = "") => (base > 0 ? `${label}${fmtPct((v / base) * 100)}` : null);
   const flowRow = (label, v, color, sub, pct) => (
     <div style={{ display: "grid", gridTemplateColumns: "108px minmax(40px,1fr) 104px", alignItems: "center", gap: 8, fontSize: 11.5 }}>
@@ -331,9 +331,9 @@ export function AssetHistory({ stocks, onSelect }) {
     </div>
   );
   /* 2つの問いに分けて、どちらも「足し算」で合うようにする(利益は＋・損は−のまま読める)。
-     ⚠ 以前は「時価の変化＝①＋②＋③」に合わせるため、確定した利益をマイナスで出していた(ややこしい＝オーナー指摘)
-       上: 時価の変化            = 投資額の増減   ＋ 含み損益の増減
-       下: 損益(株価の動きの成果) = 含み損益の増減 ＋ 確定した損益(実現損益)  (並びはオーナー指定) */
+     ⚠ 以前は「評価額の変化＝①＋②＋③」に合わせるため、確定した利益をマイナスで出していた(ややこしい＝オーナー指摘)
+       上: 評価額の変化            = 投資額の増減   ＋ 含み損益の増減
+       下: 損益(株価の動きの成果) = 含み損益の増減 ＋ 確定した損益  (並びはオーナー指定) */
   const secTitle = (t, sub) => (
     <div style={{ fontSize: 11, color: "#c7cdec", fontWeight: 700 }}>{t}<span style={{ fontWeight: 400, color: "#5b6284", fontSize: 10 }}>　{sub}</span></div>
   );
@@ -344,31 +344,31 @@ export function AssetHistory({ stocks, onSelect }) {
         🔀 {fromZero ? "保有なし（0円）" : fullDate(P0.date)} → {fullDate(P.date)} の内わけ
         <div style={{ fontSize: 10, color: "#5b6284" }}>
           {fromZero
-            ? "期間のはじめはまだ何も持っていないので、時価・含み損益は上の数字と一致します"
-            : <>期間のはじめ（{fullDate(P0.date)}）の時価 {fmtMoney(P0.value, H.currency)}・含み損益 {fmtMoney(P0.pnl, H.currency, true)} からの変化です</>}
+            ? "期間のはじめはまだ何も持っていないので、評価額・含み損益は上の数字と一致します"
+            : <>期間のはじめ（{fullDate(P0.date)}）の評価額 {fmtMoney(P0.value, H.currency)}・含み損益 {fmtMoney(P0.pnl, H.currency, true)} からの変化です</>}
         </div>
       </div>
-      {secTitle("💼 時価", "持っている株の評価額")}
-      {flowRow("取得額の増減", flow.dCost, COST, "買った・売った株の取得額", pctOf(flow.dCost, P0.value, "はじめの時価比 "))}
+      {secTitle("💼 評価額", "いまの株価×株数")}
+      {flowRow("取得額の増減", flow.dCost, COST, "買った・売った株の取得額", pctOf(flow.dCost, P0.value, "はじめの評価額比 "))}
       {flowRow("＋ 含み損益の増減", flow.dPnl, sign(flow.dPnl), null, pctOf(flow.dPnl, P.cost, "取得額比 "))}
       <div style={{ borderTop: "1px dashed #2a3050" }} />
-      {flowRow("＝ 時価の変化", flow.dValue, GOLD, null, pctOf(flow.dValue, P0.value, "はじめの時価比 "))}
+      {flowRow("＝ 評価額の変化", flow.dValue, GOLD, null, pctOf(flow.dValue, P0.value, "はじめの評価額比 "))}
       <div style={{ height: 4 }} />
       {secTitle("💰 損益", "株価の動きで増えた・減ったぶん")}
       {flowRow("含み損益の増減", flow.dPnl, sign(flow.dPnl), "持っている株の評価", pctOf(flow.dPnl, P.cost, "取得額比 "))}
-      {flowRow("＋ 確定した損益", flow.dRealized, EXIT, flow.dRealized ? "売って確定（実現損益）" : "この間の売却なし", flow.dRealized ? pctOf(flow.dRealized, P.cost, "取得額比 ") : null)}
+      {flowRow("＋ 確定した損益", flow.dRealized, EXIT, flow.dRealized ? "売って確定" : "この間の売却なし", flow.dRealized ? pctOf(flow.dRealized, P.cost, "取得額比 ") : null)}
       <div style={{ borderTop: "1px dashed #2a3050" }} />
       {flowRow("＝ 損益の合計", flow.dMove, sign(flow.dMove), null, pctOf(flow.dMove, P.cost, "取得額比 "))}
-      <Help label="時価と損益のちがい・％の見方">
-        売った株の損益は、売った時点で「確定した損益」になって手元のお金に移るので、時価（持っている株の評価額）には入りません。
-        そのため時価の変化には含み損益の増減だけが入り、損益の合計には確定したぶんも足しています。
-        <br />％の見方：「取得額比」＝その日の取得額（{fmtMoney(P.cost, H.currency)}・持っている株を買った金額）に対する割合（含み損益と同じ物差し）。「はじめの時価比」＝期間のはじめの時価{fromZero ? "（0円なので出しません）" : `（${fmtMoney(P0.value, H.currency)}）`}から何％増えた・減ったか。物差しが違うので、時価のブロックの％どうしは足し算になりません。
+      <Help label="評価額と損益のちがい・％の見方">
+        売った株の損益は、売った時点で「確定した損益」になって手元のお金に移るので、評価額（持っている株）には入りません。
+        そのため評価額の変化には含み損益の増減だけが入り、損益の合計には確定したぶんも足しています。
+        <br />％の見方：「取得額比」＝その日の取得額（{fmtMoney(P.cost, H.currency)}・持っている株を買った金額）に対する割合（含み損益と同じ物差し）。「はじめの評価額比」＝期間のはじめの評価額{fromZero ? "（0円なので出しません）" : `（${fmtMoney(P0.value, H.currency)}）`}から何％増えた・減ったか。物差しが違うので、評価額のブロックの％どうしは足し算になりません。
       </Help>
     </div>
   );
 
   /* ---- 銘柄の一覧(2026-12: 「含み損益」と「構成比」の2つの一覧を1つにまとめ、「この期間の損益」を足した) ----
-     1銘柄1段に 時価・構成比・含み損益 をいつも出し、上の切り替えで 大きい数字・棒・並び を変える。
+     1銘柄1段に 評価額・構成比・含み損益 をいつも出し、上の切り替えで 大きい数字・棒・並び を変える。
      棒の物差しは「表示期間の全部の日・全部の銘柄でいちばん大きい値」に固定する(％でも金額でも同じ)。
      ⚠ その日の最大に合わせると、いちばん大きい銘柄がどの日も右端に張り付き、日をまたいだ増減が見えなかった(オーナー指摘)
      ⚠ 含み損益の既定は％: 金額だと保有数の多い銘柄ほど長くなる(オーナーと相談して決定) */
@@ -389,7 +389,7 @@ export function AssetHistory({ stocks, onSelect }) {
       const o = (m[s.type] ||= { key: `t-${s.type}`, label: `${t.icon || ""} ${t.label || "その他"}`, color: t.color || "#8b93b8", value: 0, pnl: 0, cost: 0, n: 0 });
       o.value += it.value; o.pnl += it.pnl; o.cost += it.cost; o.n++;
     });
-    listRows = Object.values(m).map((o) => ({ ...o, w: comp(o), main: `${comp(o).toFixed(1)}%`, sub: `${o.n}銘柄・時価 ${fmtMoney(o.value, cc)}・含み損益 ${fmtMoney(o.pnl, cc, true)}（${o.cost ? fmtPct((o.pnl / o.cost) * 100) : "—"}）` }));
+    listRows = Object.values(m).map((o) => ({ ...o, w: comp(o), main: `${comp(o).toFixed(1)}%`, sub: `${o.n}銘柄・評価額 ${fmtMoney(o.value, cc)}・含み損益 ${fmtMoney(o.pnl, cc, true)}（${o.cost ? fmtPct((o.pnl / o.cost) * 100) : "—"}）` }));
   } else {
     const ids = listBy === "move" ? moves.map((m) => m.id) : P.items.map((it) => it.id);
     listRows = ids.map((id) => {
@@ -400,9 +400,9 @@ export function AssetHistory({ stocks, onSelect }) {
         main: listBy === "move" ? fmtMoney(mv, cc, true) : listBy === "pnl" ? (barBy === "pct" ? fmtPct(it.pct) : fmtMoney(it.pnl, cc, true)) : `${comp(it).toFixed(1)}%`,
         // 大きい数字に出したものは、下の行からは省く
         sub: !it ? "この期間に売却（確定した損益をふくむ）"
-          : listBy === "pnl" ? `${barBy === "pct" ? fmtMoney(it.pnl, cc, true) : fmtPct(it.pct)}・時価 ${fmtMoney(it.value, cc)}（全体の${comp(it).toFixed(1)}%）`
-          : listBy === "comp" ? `時価 ${fmtMoney(it.value, cc)}・${pnlTxt}`
-          : `時価 ${fmtMoney(it.value, cc)}（${comp(it).toFixed(1)}%）・${pnlTxt}` };
+          : listBy === "pnl" ? `${barBy === "pct" ? fmtMoney(it.pnl, cc, true) : fmtPct(it.pct)}・評価額 ${fmtMoney(it.value, cc)}（全体の${comp(it).toFixed(1)}%）`
+          : listBy === "comp" ? `評価額 ${fmtMoney(it.value, cc)}・${pnlTxt}`
+          : `評価額 ${fmtMoney(it.value, cc)}（${comp(it).toFixed(1)}%）・${pnlTxt}` };
     });
   }
   listRows.sort((a, b) => b.w - a.w);
@@ -418,7 +418,7 @@ export function AssetHistory({ stocks, onSelect }) {
       </div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, minHeight: 24, marginBottom: 6 }}>
         <span style={{ fontSize: 10.5, color: "#8b93b8" }}>
-          {listBy === "move" ? <>合計 <b style={{ color: "#f2f4ff" }}>{fmtMoney(flow.dMove, cc, true)}</b>（上の「損益の合計」と同じ）</> : listBy === "pnl" ? <>合計 <b style={{ color: "#f2f4ff" }}>{fmtMoney(P.pnl, cc, true)}</b></> : <>時価 <b style={{ color: "#f2f4ff" }}>{fmtMoney(P.value, cc)}</b> のうち</>}
+          {listBy === "move" ? <>合計 <b style={{ color: "#f2f4ff" }}>{fmtMoney(flow.dMove, cc, true)}</b>（上の「損益の合計」と同じ）</> : listBy === "pnl" ? <>合計 <b style={{ color: "#f2f4ff" }}>{fmtMoney(P.pnl, cc, true)}</b></> : <>評価額 <b style={{ color: "#f2f4ff" }}>{fmtMoney(P.value, cc)}</b> のうち</>}
         </span>
         <span style={{ display: "flex", gap: 4, flexShrink: 0 }}>
           {listBy === "pnl" && <>{miniChip(barBy === "pct", "％", () => setBar("pct"))}{miniChip(barBy === "amt", "金額", () => setBar("amt"))}</>}
@@ -455,7 +455,7 @@ export function AssetHistory({ stocks, onSelect }) {
       <Help label="一覧の見方" style={{ marginTop: 4 }}>
         この期間の損益＝含み損益の増減＋その間に確定した損益。上から、増えた金額の大きい順です（おすすめ順ではありません）。
         棒の長さは、この期間でいちばん大きかった値をいっぱいとして、どの日を選んでも同じ物差しで比べられます。
-        含み損益の％は保有数に左右されません（資産への効き方は「金額」で）。構成比は時価に占める割合の事実で、偏りの良し悪しの判定はしていません。タップで銘柄の詳細へ。
+        含み損益の％は保有数に左右されません（資産への効き方は「金額」で）。構成比は評価額に占める割合の事実で、偏りの良し悪しの判定はしていません。タップで銘柄の詳細へ。
       </Help>
     </div>
   );
@@ -550,7 +550,7 @@ export function AssetHistory({ stocks, onSelect }) {
           </div>
           {bSym !== "off" && (
             <Help label="指数との比べ方" style={{ marginTop: 3 }}>
-              期間のはじめの時価ぶんを指数で持っていたことにして、株を買った日には同じ金額を指数に足し、売った日には同じ金額を引き出した、として計算した試算です。
+              期間のはじめの評価額ぶんを指数で持っていたことにして、株を買った日には同じ金額を指数に足し、売った日には同じ金額を引き出した、として計算した試算です。
               配当・手数料・税金は、どちらにも入れていません（配当の多い株ほど、実際より低く出ます）。
             </Help>
           )}
@@ -559,10 +559,10 @@ export function AssetHistory({ stocks, onSelect }) {
       )}
       {/* 凡例 */}
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", fontSize: 10.5, color: "#8b93b8", marginTop: 6 }}>
-        {mode === "value" && <><span><b style={{ color: GOLD }}>━</b> 時価</span><span><b style={{ color: COST }}>┅</b> 取得額</span><span><b style={{ color: PLUS }}>■</b> 取得額より上（含み益）</span><span><b style={{ color: MINUS }}>■</b> 取得額より下（含み損）</span></>}
+        {mode === "value" && <><span><b style={{ color: GOLD }}>━</b> 評価額</span><span><b style={{ color: COST }}>┅</b> 取得額</span><span><b style={{ color: PLUS }}>■</b> 取得額より上（含み益）</span><span><b style={{ color: MINUS }}>■</b> 取得額より下（含み損）</span></>}
         {mode === "pnl" && <><span><b style={{ color: PLUS }}>■</b> 含み益の合計</span><span><b style={{ color: MINUS }}>■</b> 含み損の合計</span><span><b style={{ color: "#f2f4ff" }}>━</b> 差し引き</span></>}
         {mode === "total" && <span><b style={{ color: "#f2f4ff" }}>━</b> この期間の損益（含み損益の増減＋確定した損益）。期間のはじめ＝0</span>}
-        {mode === "stack" && <span>色＝銘柄のタイプ。積み上げた高さが時価の合計</span>}
+        {mode === "stack" && <span>色＝銘柄のタイプ。積み上げた高さが評価額の合計</span>}
         {H.events.length > 0 && <span>買／売＝あなたが記録した購入・買い増し・売却（タップでその日へ）</span>}
       </div>
 
@@ -576,7 +576,7 @@ export function AssetHistory({ stocks, onSelect }) {
       </div>
       <Help label="計算のしかた">
         記録した株数・平均取得単価・購入日・売却日・「📒 売買の記録」を、その日の終値に掛けて再現しています（平均取得単価は移動平均）。
-        配当は入っていません（上の💰通算損益に入ります）。為替換算はしていません。
+        配当は入っていません（上の💰始めてからの損益に入ります）。為替換算はしていません。
       </Help>
     </SectionFx>
   );

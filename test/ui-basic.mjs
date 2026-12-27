@@ -54,10 +54,10 @@ await runAll([
     await openTab(page, "分析"); await page.waitForTimeout(500);
     assert.equal(await page.locator("[data-fold]").count(), 2); await check("分析");
   }]),
-  ["分析タブの保有資産・通算損益は、押すと開いてたためる", async () => {
+  ["分析タブの保有資産・始めてからの損益は、押すと開いてたためる", async () => {
     const page = await openApp({ stocks }); await openTab(page, "分析");
-    await page.getByLabel("通算損益をくわしく").click(); await page.getByText("確定した損益（売却").waitFor();
-    await page.getByRole("button", { name: "▲ たたむ" }).click(); await page.getByLabel("通算損益をくわしく").waitFor();
+    await page.getByLabel("始めてからの損益をくわしく").click(); await page.getByText("確定した損益（売却").waitFor();
+    await page.getByRole("button", { name: "▲ たたむ" }).click(); await page.getByLabel("始めてからの損益をくわしく").waitFor();
     await page.getByLabel("保有資産をくわしく").click(); await page.getByText("含み益 ").first().waitFor();
     assert.deepEqual(page.errors, []);
   }],

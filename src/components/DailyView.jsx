@@ -10,6 +10,7 @@ import { rarityOf } from "../lib/stock.js";
 import { fetchHeldQuotes, holdingOf, fmtMoney, fmtPct } from "../lib/holdings.js";
 import { dayPnlOf, daySummary, dayTotalJpy, fmtDayPct } from "../lib/daily.js";
 import { useUsdJpy } from "../lib/fx.js";
+import { ymd } from "../lib/util.js";
 
 // 枠の光の色(今日のタブ)。銘柄ごとの行は、その銘柄のタイプ色と研究ステージで光る
 const FX_COL = "#ffd166";
@@ -92,7 +93,7 @@ export function DailyView({ stocks, onSelect, onQuotes }) {
                 <span style={{ fontSize: 13, color: "#c7cdec" }}>（{fmtDayPct(c.pct)}）</span>
               </div>
               <div style={{ fontSize: 11.5, color: "#8b93b8", marginTop: 2 }}>
-                時価 {fmtMoney(c.value, c.currency)}・含み損益（買ってから） {fmtMoney(c.total, c.currency, true)}
+                評価額 {fmtMoney(c.value, c.currency)}・含み損益（買ってから） {fmtMoney(c.total, c.currency, true)}
               </div>
               <div style={{ display: "flex", height: 9, borderRadius: 5, overflow: "hidden", marginTop: 8, background: "#1b2140" }}>
                 <div style={{ width: `${(c.up / tug) * 100}%`, background: PLUS }} />
@@ -103,7 +104,7 @@ export function DailyView({ stocks, onSelect, onQuotes }) {
                 {c.evenN > 0 && <span style={{ color: "#8b93b8" }}>±0 {c.evenN}銘柄</span>}
                 <span style={{ color: MINUS }}>− {fmtMoney(Math.abs(c.down), c.currency)}<span style={{ color: "#8b93b8" }}>（{c.downN}銘柄）</span></span>
               </div>
-              {c.comb && <div style={{ fontSize: 9.5, color: "#5b6284", marginTop: 4 }}>1ドル＝{fx.rate.toFixed(2)}円（{fx.date} {fx.time}・遅延）で換算。為替の動きによる増減は入っていません</div>}
+              {c.comb && <div style={{ fontSize: 9.5, color: "#5b6284", marginTop: 4 }}>1ドル＝{fx.rate.toFixed(2)}円（{ymd(fx.date)} {fx.time}・遅延）で換算。為替の動きによる増減は入っていません</div>}
             </div>
           );
         })}
@@ -156,7 +157,7 @@ export function DailyView({ stocks, onSelect, onQuotes }) {
                           left: d.pnl >= 0 ? "50%" : `${50 - w}%`, width: `${Math.max(w, 0.6)}%` }} />
                       </div>
                       <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10.5, color: "#8b93b8", marginTop: 5, fontVariantNumeric: "tabular-nums" }}>
-                        <span>時価 {fmtMoney(d.value, d.currency)}</span>
+                        <span>評価額 {fmtMoney(d.value, d.currency)}</span>
                         {d.total && <span>含み損益（買ってから） {fmtMoney(d.total.pnl, d.currency, true)}（{fmtPct(d.total.pct)}）</span>}
                       </div>
                     </>

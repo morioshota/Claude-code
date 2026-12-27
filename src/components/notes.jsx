@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { MdView, btnStyle, Overlay } from "./ui.jsx";
 import { MEMO_TEMPLATE } from "../data/constants.js";
-import { today, uid } from "../lib/util.js";
+import { today, uid, ymd } from "../lib/util.js";
 
 function NoteEditor({ stock, hasPrev, onSave, onCancel }) {
   const [title, setTitle] = useState("");
@@ -83,7 +83,7 @@ function NoteItem({ note, index, total, onDelete, defaultOpen = false }) {
           <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{note.title || "（無題の記録）"}</span>
           {note.ai && <span style={{ fontSize: 9.5, color: "#c084fc", border: "1px solid #c084fc66", borderRadius: 999, padding: "0 6px", flexShrink: 0 }}>🤖下書き・要検証</span>}
         </span>
-        <span style={{ fontFamily: "'DotGothic16', monospace", fontSize: 11, color: "#6b7394", flexShrink: 0, marginLeft: 8 }}>{note.date} {open ? "▲" : "▼"}</span>
+        <span style={{ fontFamily: "'DotGothic16', monospace", fontSize: 11, color: "#6b7394", flexShrink: 0, marginLeft: 8 }}>{ymd(note.date)} {open ? "▲" : "▼"}</span>
       </button>
       {open && (
         <div style={{ padding: "4px 12px 12px", borderTop: "1px dashed #262d4d" }}>

@@ -1,18 +1,18 @@
-/* 画面のテスト: 💴 配当の記録と通算損益 */
+/* 画面のテスト: 💴 配当の記録と始めてからの損益 */
 import assert from "node:assert/strict";
 import { openApp, runAll, makeStock, stored, openCard, openTab, overflowX } from "./ui-helper.mjs";
 
 const stocks = () => [makeStock(0, { name: "円の会社" }), makeStock(1, { name: "ドルの会社", code: "VOO", shares: 2 }), makeStock(2, { name: "見てるだけ", status: "watch", shares: "", avgPrice: "" })];
 const pnlText = async (page) => {
   await openTab(page, "分析");
-  await page.getByLabel("通算損益をくわしく").click();
-  const card = page.locator(".kzSecWrap", { hasText: "💰 通算損益" }).first();
+  await page.getByLabel("始めてからの損益をくわしく").click();
+  const card = page.locator(".kzSecWrap", { hasText: "💰 始めてからの損益" }).first();
   await card.locator('[data-total-dividend="JPY"]').waitFor();
   return card;
 };
 
 await runAll([
-  ["受取額を記録すると保存され、通算損益に足される", async () => {
+  ["受取額を記録すると保存され、始めてからの損益に足される", async () => {
     const page = await openApp({ stocks: stocks() });
     await openCard(page, "円の会社");
     await page.getByRole("button", { name: "受け取った配当を記録" }).click();

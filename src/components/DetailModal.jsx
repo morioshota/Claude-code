@@ -28,6 +28,7 @@ import {
 import { PlanSection } from "./PlanSection.jsx";
 import { EvoCeremony, atStage } from "./fx.jsx";
 import { EvoOdds } from "./Odds.jsx";
+import { ymd } from "../lib/util.js";
 
 /* 参考株価と保有情報(表示のみ・推奨なし)。取得できないときは株価行を出さない。
    色付けや前日比・矢印などの演出は意図的に入れない(事実の提示のみ) */
@@ -71,7 +72,7 @@ function QuoteRow({ stock, compact }) {
     <div style={{ marginTop: 12 }}>
       <div style={{ display: "grid", gridTemplateColumns: pnl ? "minmax(0,.9fr) minmax(0,1.05fr) minmax(0,1.05fr)" : "minmax(0,1fr)", gap: 7 }}>
         {quote && box("参考株価", fmtMoney(quote.close, cur), holding && `平均 ${fmtMoney(holding.avg, cur)}`, `${d} ${t}`)}
-        {pnl && box("時価", fmtMoney(pnl.value, pnl.currency), `${holding.shares.toLocaleString()}株`, `取得額 ${fmtMoney(pnl.cost, pnl.currency)}`)}
+        {pnl && box("評価額", fmtMoney(pnl.value, pnl.currency), `${holding.shares.toLocaleString()}株`, `取得額 ${fmtMoney(pnl.cost, pnl.currency)}`)}
         {pnl && box("含み損益", fmtMoney(pnl.pnl, pnl.currency, true), `取得額比 ${fmtPct(pnl.pct)}`, mood && `${mood.icon}${mood.label}`)}
       </div>
       {holding && !pnl && <div style={{ ...small, fontSize: 10.5, marginTop: 4, textAlign: "center" }}>保有 {holding.shares.toLocaleString()}株・平均 {fmtMoney(holding.avg, cur)}</div>}
@@ -234,7 +235,7 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
   };
   const removeLog = (i) => {
     const l = stock.logs[i];
-    if (!window.confirm(`${l.date || ""} のメモを消します。よろしいですか？\n「${l.text}」`)) return;
+    if (!window.confirm(`${ymd(l.date)} のメモを消します。よろしいですか？\n「${l.text}」`)) return;
     onPatch(stock.id, { logs: stock.logs.filter((_, k) => k !== i) });
     if (logEdit && logEdit.i === i) setLogEdit(null);
   };
@@ -446,7 +447,7 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
               <TradeLog stock={stock} onSave={(trades) => onSaveTrades(stock.id, trades)} />
             </SectionFx>
           )}
-          {/* 受け取った配当(💰通算損益に足す)。売ったあとに届く配当もあるので、卒業生でも記録できる */}
+          {/* 受け取った配当(💰始めてからの損益に足す)。売ったあとに届く配当もあるので、卒業生でも記録できる */}
           {onPatch && (
             <SectionFx rank={rank} color={GROUP_COL.record} style={wrapFx}>
               <DividendLog stock={stock} onSave={(dividends) => onPatch(stock.id, { dividends })} />
@@ -587,7 +588,7 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
 
           {/* 操作 */}
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            {stock.status === "watch" && <button onClick={() => onUpdate({ ...stock, status: "hold" })} style={btnStyle("#4ade80")}>⭐ ホカクした（保有へ）</button>}
+            {stock.status === "watch" && <button onClick={() => onUpdate({ ...stock, status: "hold" })} style={btnStyle("#4ade80")}>⭐ 保有にする</button>}
             {stock.status === "hold" && <button onClick={() => onUpdate({ ...stock, status: "sold" })} style={btnStyle("#9ca3af")}>🕊️ リリース（売却済みへ）</button>}
             {stock.status === "sold" && <button onClick={() => onUpdate({ ...stock, status: "watch" })} style={btnStyle("#60a5fa")}>👀 再ウォッチする</button>}
             <button onClick={() => onUpdate(stock, true)} style={btnStyle("#c084fc")}>✏️ 編集</button>

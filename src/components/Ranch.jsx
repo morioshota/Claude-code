@@ -1,6 +1,6 @@
 /* 牧場モード: カイロソフト風2Dアイソメぼくじょう(GBA級の精細ドット)
    - タイルは48×24pxの高精細アイソメ。屋根の縞・壁の板張り・窓枠までドットで描き込む
-   - 保有(ホカク済み)銘柄: 柵で囲まれた敷地+研究所+はたけ。クリーチャーは敷地内で暮らす
+   - 保有銘柄: 柵で囲まれた敷地+研究所+はたけ。クリーチャーは敷地内で暮らす
    - ウォッチ中の銘柄: 研究所なし。東側の「やせいの森」で木々のあいだを動き回る
    - 研究所は研究ステージで形が変わる: ST1テント→ST2小屋→ST3ラボ(別館+アンテナ)→ST4御殿(塔+旗)
    - 含み損益(事実)で研究所と敷地の大きさが変わる: 含み損=すこし小さく、含み益=青天井で拡大
@@ -1622,17 +1622,17 @@ function RanchView({ stocks, activity, onSelect, quotes: quotesProp, guardian = 
 
       {Object.keys(totals).length > 0 && (
         <div style={{ ...panel, marginTop: 8, display: "flex", gap: 14, flexWrap: "wrap" }}>
-          <span>💼 ほゆう</span>
+          <span>💼 保有</span>
           {Object.entries(totals).map(([cur, t]) => (
             <span key={cur}>
-              時価 {fmtMoney(t.value, cur)}（含み損益 {fmtMoney(t.pnl, cur, true)}・{fmtPct((t.pnl / (t.value - t.pnl)) * 100)}）
+              評価額 {fmtMoney(t.value, cur)}（含み損益 {fmtMoney(t.pnl, cur, true)}・{fmtPct((t.pnl / (t.value - t.pnl)) * 100)}）
             </span>
           ))}
         </div>
       )}
 
       <div style={{ fontSize: 10.5, color: "#5b6284", marginTop: 8, lineHeight: 1.7 }}>
-        ホカク済みの銘柄は柵つきの敷地でくらし、ウォッチ中の銘柄は東側「やせいの森」の木々のあいだを歩いています。
+        保有の銘柄は柵つきの敷地でくらし、ウォッチ中の銘柄は東側「やせいの森」の木々のあいだを歩いています。
         研究所は研究ステージで形が変わり（テント→小屋→ラボ→塔つき御殿）、含み損益の事実で敷地ごと大きさが変わります
         （含み益=大きく・含み損=小さめ）。<b style={{ color: "#fca5a5" }}>-3%を超える含み損はボロ家になり、
         あなたが決めた「にげるライン」を超えると家が燃えます</b>。はたけの作物は調査記録の件数で育ち、メモの日付（決算日など）が近づくと🗓が浮かびます。

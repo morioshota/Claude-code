@@ -1,4 +1,4 @@
-/* 📖 コレクション図鑑(2026-11 種族図鑑 → 2026-12末・オーナー要望で、かざり・演出・とくべつ も図鑑に)
+/* 📖 コレクション図鑑(2026-11 コレクション図鑑 → 2026-12末・オーナー要望で、かざり・演出・とくべつ も図鑑に)
    出会ったもの・引いたものは姿と名前、まだのものはシルエットと「？？？」。集計は lib/collection.js。
    押すと、そのマスのすぐ下の段にくわしい内容が開く(上に出すと、下のほうを押したときに見えない)。
    方針(CLAUDE.md): 遊びの指標で、銘柄の良し悪しとは無関係。集めるために銘柄を増やすことは勧めない */
@@ -12,6 +12,7 @@ import { SPECIES_TOTAL, UR_FX } from "../lib/stock.js";
 import { collectionOf, FX_KEYS, UR_NAMES } from "../lib/collection.js";
 import { getSpecials } from "../lib/specials.js";
 import { evoPoolFor, EVO_KINDS, EVO_KIND_KEYS, EVO_FX } from "../data/evolution.js";
+import { ymd } from "../lib/util.js";
 
 const mono = "'DotGothic16', ui-monospace, monospace";
 const MODEL = { type: "play", index: 3 }; // かざりの見本を着る子(パンダ)
@@ -144,7 +145,7 @@ export function CollectionDexModal({ stocks, onSelect, onClose }) {
       <Head color="#f0abfc" label="✨ いろちがい" n={c.shiny.length} />
       {c.shiny.length ? tiles(c.shiny.map((s) => ({ key: `s${s.id}`, got: true, color: "#f0abfc", name: s.name, face: <Creature stock={s} size={48} shadow={false} /> })), () => {
         const s = c.shiny.find((x) => `s${x.id}` === pick);
-        return (<><Title>{s.name}</Title><div style={{ ...note, marginTop: 4 }}>{s.shinyAt ? `${s.shinyAt} に当選` : "いろちがい"}（調査・メモを保存したときの抽選）</div><Owners label="くわしく" list={[s]} /></>);
+        return (<><Title>{s.name}</Title><div style={{ ...note, marginTop: 4 }}>{s.shinyAt ? `${ymd(s.shinyAt)} に当選` : "いろちがい"}（調査・メモを保存したときの抽選）</div><Owners label="くわしく" list={[s]} /></>);
       }) : <div style={note}>まだいません。調査・メモを保存したときに、まれに変わります</div>}
       {packs.length > 0 && (<>
         <Head color="#fcd34d" label="🌟 とくべつキャラ" n={packs.filter((p) => c.special.has(p.key)).length} total={packs.length} />

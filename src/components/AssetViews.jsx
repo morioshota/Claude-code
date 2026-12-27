@@ -113,7 +113,7 @@ export function TotalView({ stocks, quotes, fund, onFund }) {
     const st = h.map((x) => walk(x.points, x.currency === "USD" ? rate : 1));
     return { dates, stock: dates.map((_, j) => st.reduce((q, v) => q + v[j], 0)), fund: walk(f) };
   }, [charts, fund.funds, fund.px, rate, since]); // eslint-disable-line react-hooks/exhaustive-deps
-  // 始めてからの損益: 個別株の通算損益(含み＋確定＋配当) ＋ 積立(評価額−入れたお金)
+  // 始めてからの損益: 個別株の始めてからの損益(含み＋確定＋配当) ＋ 積立(評価額−入れたお金)
   const tl = totalsOf(stocks, quotes, day).list, life = sumJpy(Object.fromEntries(tl.map((t) => [t.currency, t.pnl])), rate || 0) + (sum ? sum.gain : 0);
   const mix = {}; const put = (r, v) => { mix[r] = (mix[r] || 0) + v; };
   stocks.forEach((s) => { const h = holdingOf(s), q = quotes[s.id]; if (h && q) put(F.regionOfStock(s), h.shares * q.close * (q.currency === "USD" ? rate || 0 : 1)); });

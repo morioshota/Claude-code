@@ -31,7 +31,7 @@ const RARITIES = [
 
 const STATUSES = {
   watch: { label: "ウォッチ中", icon: "👀", color: "#60a5fa" },
-  hold:  { label: "ホカク済み", icon: "⭐", color: "#4ade80" },
+  hold:  { label: "保有", icon: "⭐", color: "#4ade80" },
   sold:  { label: "リリース",   icon: "🕊️", color: "#9ca3af" },
 };
 
@@ -64,8 +64,8 @@ const ACHIEVEMENTS = [
   { id: "shiny1",   icon: "✨", name: "いろちがいハンター", desc: "色違いの銘柄を手に入れる（記録保存ごとに5%）" },
   { id: "ultraEvo", icon: "🌈", name: "ゴッドえんしゅつ",   desc: "超レア進化演出（5%）を引き当てる" },
   { id: "check1",   icon: "🔔", name: "てんけんたい",       desc: "トリガー点検をおこなう" },
-  { id: "species10", icon: "🔍", name: "しゅぞくウォッチャー", desc: "10種族と出会う（種族図鑑）" },
-  { id: "species30", icon: "🗺️", name: "しゅぞくはかせ",     desc: "30種族と出会う（種族図鑑）" },
+  { id: "species10", icon: "🔍", name: "しゅぞくウォッチャー", desc: "10種族と出会う（コレクション図鑑）" },
+  { id: "species30", icon: "🗺️", name: "しゅぞくはかせ",     desc: "30種族と出会う（コレクション図鑑）" },
   { id: "memo30",    icon: "📝", name: "メモま",             desc: "クイックメモを合計30件" },
   { id: "lesson1",   icon: "🎓", name: "ふりかえり上手",     desc: "卒業アルバムに「学んだこと」を残す" },
   { id: "plan1",     icon: "🧭", name: "じゅんびばんたん",   desc: "🧭つぎの一手に計画を控える" },

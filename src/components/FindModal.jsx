@@ -4,6 +4,7 @@
 import { useState, useEffect, useMemo, useRef, useDeferredValue } from "react";
 import { Creature, Overlay, FilterChip } from "./ui.jsx";
 import { FIND_KINDS, buildEntries, findEntries, snippetsOf, markParts } from "../lib/find.js";
+import { ymd } from "../lib/util.js";
 
 const mono = "'DotGothic16', ui-monospace, monospace";
 const PER_STOCK = 3; // 銘柄ごとに、はじめに見せる件数
@@ -84,7 +85,7 @@ export function FindModal({ stocks, loadAll, memo, onOpen, onClose }) {
                         <button key={e.key} onClick={() => open(e)} data-find-entry={e.kind}
                           style={{ all: "unset", cursor: "pointer", display: "block", width: "100%", boxSizing: "border-box", padding: "8px 0", borderTop: "1px dashed #262d4d" }}>
                           <div style={{ fontSize: 11, color: "#8b93b8", overflowWrap: "anywhere" }}>
-                            {e.date && <span style={{ fontFamily: mono, marginRight: 6 }}>{e.date}</span>}
+                            {e.date && <span style={{ fontFamily: mono, marginRight: 6 }}>{ymd(e.date)}</span>}
                             {(FIND_KINDS.find((k) => k.key === e.kind) || {}).icon} {e.label}
                             {e.ai && <span style={{ color: "#c084fc" }}>（🤖下書き・要検証）</span>}
                             {e.title && <span style={{ color: "#dfe4ff", fontWeight: 700 }}>　<Marked parts={markParts(e.title, terms)} /></span>}

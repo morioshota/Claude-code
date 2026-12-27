@@ -1,9 +1,9 @@
 /* 💴 受け取った配当の記録(銘柄詳細・研究タブ②記録)  2026-12・オーナー要望
-   受け取った日と受取額(税引き後)を1件ずつ記録する。合計は💰通算損益に足される(lib/dividends.js)。
+   受け取った日と受取額(税引き後)を1件ずつ記録する。合計は💰始めてからの損益に足される(lib/dividends.js)。
    方針(CLAUDE.md): 受け取った事実の記録のみ。利回りの判定・推奨はしない。研究Lv・鮮度にも関わらない */
 import { useState } from "react";
 import { btnStyle } from "./ui.jsx";
-import { today, uid } from "../lib/util.js";
+import { today, uid, ymd } from "../lib/util.js";
 import { fmtMoney } from "../lib/holdings.js";
 import { currencyOf } from "../lib/trade.js";
 import { dividendsOf, dividendTotalOf, sharesOn, netDividend } from "../lib/dividends.js";
@@ -42,7 +42,7 @@ export function DividendLog({ stock, onSave }) {
     setForm(null);
   };
   const remove = (d) => {
-    if (!window.confirm(`${d.date} の配当 ${fmtMoney(Number(d.amount), cur)} の記録を消します。よろしいですか？`)) return;
+    if (!window.confirm(`${ymd(d.date)} の配当 ${fmtMoney(Number(d.amount), cur)} の記録を消します。よろしいですか？`)) return;
     onSave(all.filter((x) => x.id !== d.id));
   };
 
@@ -96,7 +96,7 @@ export function DividendLog({ stock, onSave }) {
         <div style={{ marginTop: 6 }}>
           {(openAll ? list : list.slice(0, FOLD)).map((d) => (
             <div key={d.id} data-dividend style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 8, alignItems: "center", padding: "6px 0", borderBottom: "1px dashed #262d4d", fontSize: 12.5, color: "#dfe4ff" }}>
-              <span><span style={{ fontFamily: mono, color: "#6b7394", marginRight: 8 }}>{d.date}</span>{fmtMoney(Number(d.amount), cur)}</span>
+              <span><span style={{ fontFamily: mono, color: "#6b7394", marginRight: 8 }}>{ymd(d.date)}</span>{fmtMoney(Number(d.amount), cur)}</span>
               <span style={{ display: "flex", gap: 2 }}>
                 <button onClick={() => edit(d)} title="この配当を直す" style={{ all: "unset", cursor: "pointer", color: "#8b93b8", fontSize: 13, padding: "2px 6px" }}>✏️</button>
                 <button onClick={() => remove(d)} title="この配当を消す" style={{ all: "unset", cursor: "pointer", color: "#5b6284", fontSize: 14, padding: "2px 6px" }}>✕</button>
@@ -111,7 +111,7 @@ export function DividendLog({ stock, onSave }) {
         </div>
       )}
       <div style={{ fontSize: 10, color: "#5b6284", marginTop: 8, lineHeight: 1.6 }}>
-        ここの合計が、📊分析の「💰 通算損益」に足されます。{cur === "USD" && "ドルの銘柄はドルで記録してください（円で受け取ったときは、そのときのレートでドルに直した額）。"}
+        ここの合計が、📊分析の「💰 始めてからの損益」に足されます。{cur === "USD" && "ドルの銘柄はドルで記録してください（円で受け取ったときは、そのときのレートでドルに直した額）。"}
       </div>
     </div>
   );

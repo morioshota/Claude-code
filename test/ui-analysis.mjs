@@ -43,7 +43,7 @@ await runAll([
   }],
   ["グラフの4つの見方が描け、覚えている。幅320でもはみ出さない", async () => {
     const page = await open(320);
-    for (const m of ["この期間の損益", "含み損益", "積み上げ", "時価と取得額"]) { await page.getByRole("button", { name: m }).first().click(); await page.waitForTimeout(80); assert.ok(await overflowX(page) <= 0, m); }
+    for (const m of ["この期間の損益", "含み損益", "積み上げ", "評価額と取得額"]) { await page.getByRole("button", { name: m }).first().click(); await page.waitForTimeout(80); assert.ok(await overflowX(page) <= 0, m); }
     await page.getByRole("button", { name: "この期間の損益" }).first().click();
     assert.equal(await page.evaluate(() => localStorage.getItem("kabu-asset-mode")), "total");
     assert.deepEqual(page.errors, []);

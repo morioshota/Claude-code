@@ -73,10 +73,10 @@ function StockForm({ initial, onSave, onCancel }) {
           ))}
         </div>
 
-        {/* 保有情報(任意): 時価・含み損益の事実表示に使う。推奨表示には使わない(CLAUDE.md) */}
+        {/* 保有情報(任意): 評価額・含み損益の事実表示に使う。推奨表示には使わない(CLAUDE.md) */}
         {f.status === "hold" && (
           <div style={{ background: "#10142a", border: "1px solid #262d4d", borderRadius: 10, padding: "4px 12px 12px", marginTop: 12 }}>
-            <label style={label}>ほかく情報（任意・時価と含み損益の表示に使います）</label>
+            <label style={label}>保有情報（任意・評価額と含み損益の表示に使います）</label>
             {Array.isArray(f.trades) && f.trades.length > 0 ? (
               /* 売買の記録がある銘柄: ここで直せるのは「はじめの保有」(記録の1件目)。
                  いまの株数・平均取得単価・購入日は記録全体から自動で決まる(lib/lots.js。保存時に applyTrades) */
@@ -131,7 +131,7 @@ function StockForm({ initial, onSave, onCancel }) {
             <input style={input} type="date" value={f.buyDate || ""} onChange={(e) => set("buyDate", e.target.value || "")} />
             </>)}
             <div style={{ fontSize: 10, color: "#5b6284", marginTop: 6, lineHeight: 1.6 }}>
-              日本株は円・米国株はドルで入力。時価と含み損益は事実として表示されるだけで、売買判断の指標ではありません
+              日本株は円・米国株はドルで入力。評価額と含み損益は事実として表示されるだけで、売買判断の指標ではありません
             </div>
 
             {/* 損切りライン: オーナー自身が決めるルール。到達価格は平均取得単価から計算して見せる。
@@ -210,7 +210,7 @@ function StockForm({ initial, onSave, onCancel }) {
           </div>
         )}
 
-        {/* リリース済み: 売買の記録(実現損益の事実表示に使う)。新規にリリースする場合は卒業式で入力する */}
+        {/* リリース済み: 売買の記録(確定した損益の事実表示に使う)。新規にリリースする場合は卒業式で入力する */}
         {f.status === "sold" && initial && initial.status === "sold" && (
           <div style={{ background: "#10142a", border: "1px solid #262d4d", borderRadius: 10, padding: "4px 12px 12px", marginTop: 12 }}>
             <label style={label}>売却の記録（任意）</label>

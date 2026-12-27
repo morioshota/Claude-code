@@ -56,3 +56,6 @@ const hueShift = (hex, deg) => {
 };
 
 export { today, uid, daysSince, hashStr, mulberry32, shade, hueShift };
+
+/* 画面に出す日付は、どこでも 2026/1/28 の形にそろえる(2026-12末) */
+export const ymd = (d) => (/^\d{4}-\d\d-\d\d/.test(d || "") ? `${d.slice(0, 4)}/${+d.slice(5, 7)}/${+d.slice(8, 10)}` : d || "");

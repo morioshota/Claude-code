@@ -4,7 +4,7 @@
 
 import { useState, useEffect } from "react";
 import { Creature, TypeChip, btnStyle, Overlay } from "./ui.jsx";
-import { daysSince } from "../lib/util.js";
+import { daysSince, ymd } from "../lib/util.js";
 import { sfx } from "../lib/sound.js";
 import { burstConfetti } from "./fx.jsx";
 
@@ -77,7 +77,7 @@ export function TriggerCheckModal({ due, onAnswer, onClose }) {
               <div style={{ flex: 1 }}>
                 <div style={{ fontSize: 16, fontWeight: 800, color: "#f2f4ff" }}>{s.name} <span style={{ fontSize: 11, color: "#8b93b8", fontWeight: 400 }}>{s.code}</span></div>
                 <div style={{ marginTop: 4 }}><TypeChip typeKey={s.type} small /></div>
-                {s.lastTriggerCheck && <div style={{ fontSize: 10.5, color: "#5b6284", marginTop: 4 }}>前回の点検: {s.lastTriggerCheck}</div>}
+                {s.lastTriggerCheck && <div style={{ fontSize: 10.5, color: "#5b6284", marginTop: 4 }}>前回の点検: {ymd(s.lastTriggerCheck)}</div>}
               </div>
             </div>
 

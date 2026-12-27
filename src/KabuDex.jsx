@@ -56,7 +56,7 @@ import { today, uid, daysSince } from "./lib/util.js";
 const SORTS = [
   ["no", "図鑑No.順"], ["new", "登録が新しい順"], ["name", "名前順"], ["lv", "研究Lvが高い順"],
   ["recent", "最近調べた順"], ["stale", "ご無沙汰順"],
-  ["pnlHi", "含み損益率が高い順"], ["pnlLo", "含み損益率が低い順"], ["value", "時価が大きい順"],
+  ["pnlHi", "含み損益率が高い順"], ["pnlLo", "含み損益率が低い順"], ["value", "評価額が大きい順"],
 ];
 const sortStocks = (list, key, quotes) => {
   const pnl = (s) => pnlOf(s, quotes[s.id]);
@@ -283,7 +283,7 @@ export default function KabuDex() {
     setFormMode(null);
     recordActivity().then(setActivity);
     if (wonSpecial) { setSpecialFlash(ns); return; } // 当選時は登録の演出の代わりに特別キャラのセレモニー
-    // 🔍 はじめて出会う種族なら、ひとこと添える(種族図鑑)
+    // 🔍 はじめて出会う種族なら、ひとこと添える(コレクション図鑑)
     const newSpecies = !discoveredSpecies(stocks).has(speciesKey(ns));
     setGetFlash({ icon: "🎉", text: `${ns.name} を図鑑に登録した！${newSpecies ? "\n🔍 あたらしい種族と出会った！" : ""}` });
     sfx("get");
@@ -954,9 +954,9 @@ export default function KabuDex() {
             {/* 称号(実績バッジの数で上がる遊びの指標)。タップで実績へ */}
             <button onClick={() => setPanel("badges")} style={{ all: "unset", cursor: "pointer", fontSize: 11, color: "#ffd166", border: "1px solid #ffd16655", borderRadius: 999, padding: "1px 9px", background: "#ffd1660f" }}>🎖 {titleOf(unlockedCount).name}</button>
             <span style={{ color: "#ffd166" }} title="トレーナーLv"><span style={{ color: "#5b6284" }}>トレーナー</span>Lv{trainerLv}</span>
-            <span title="ホカク済み" style={{ color: "#4ade80" }}>⭐{holdCount}</span>
+            <span title="保有" style={{ color: "#4ade80" }}>⭐{holdCount}</span>
             <span title="ウォッチ中" style={{ color: "#60a5fa" }}>👀{watchCount}</span>
-            {/* 🔍 種族図鑑。タップで一覧へ */}
+            {/* 🔍 コレクション図鑑。タップで一覧へ */}
             <button onClick={() => setPanel("species")} aria-label="コレクション図鑑" style={{ all: "unset", cursor: "pointer", color: "#5eead4" }}>📖{coll.got}/{coll.total}<span style={{ color: "#5b6284" }}> ›</span></button>
             {syncSt.on && (
               <span onClick={() => setPanel("data")} style={{ cursor: "pointer", fontSize: 11, color: syncSt.phase === "error" || syncSt.phase === "login" ? "#fca5a5" : "#7dd3fc" }}>

@@ -1,11 +1,11 @@
-/* 💰 通算損益(分析タブの一番上・2026-11・オーナー要望)
+/* 💰 始めてからの損益(分析タブの一番上・2026-11・オーナー要望)
    始めてから合計いくら増えた・減ったか = いま持っている株の含み損益 ＋ これまでに確定した損益 ＋ 受け取った配当(2026-12・税引き後)。
    ％は平均取得額比(始めてから今日まで、平均していくら株に入れていたかに対する割合)。通貨ごと・為替換算なし。
    方針(CLAUDE.md): 事実の集計のみ。良し悪しの判定・売買の推奨はしない。＋/−は空色/薄紫(赤緑にしない) */
 import { useState } from "react";
 import { totalsOf } from "../lib/portfolio.js";
 import { dividendsByYear } from "../lib/dividends.js";
-import { today } from "../lib/util.js";
+import { today, ymd } from "../lib/util.js";
 import { useUsdJpy, sumJpy } from "../lib/fx.js";
 import { fmtMoney, fmtPct } from "../lib/holdings.js";
 import { Help } from "./ui.jsx";
@@ -34,7 +34,7 @@ export function TotalPnl({ stocks, quotes, loading }) {
   // ふだんは図鑑の上の保有資産と同じ形に折りたたむ(2026-12・オーナー要望)。開き方は端末ごとに覚える
   const fold = (v) => { setOpen(v); try { localStorage.setItem("kabu-total-open", v ? "1" : "0"); } catch (e) { /* 覚えられなくてもよい */ } };
   if (!open) return (
-    <FoldRows onOpen={() => fold(true)} label="通算損益をくわしく" heads={["💰 通算損益", "含み損益", "確定した損益＋配当"]}
+    <FoldRows onOpen={() => fold(true)} label="始めてからの損益をくわしく" heads={["💰 始めてからの損益", "含み損益", "確定した損益＋配当"]}
       rows={list.map((t) => ({ key: t.currency, cells: [
         { main: fmtMoney(t.pnl, t.currency, true), sub: t.pct !== null ? `平均取得額比 ${fmtPct(t.pct)}` : "" },
         { main: fmtMoney(t.unreal, t.currency, true), color: t.unreal >= 0 ? PLUS : MINUS },
@@ -47,7 +47,7 @@ export function TotalPnl({ stocks, quotes, loading }) {
     <SectionFx rank={PAGE_FX_RANK} color="#ffd166" className="kzGlassPanel" style={{ borderRadius: 14, padding: "12px 14px", marginBottom: 12 }}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 6 }}>
         <span style={{ flex: 1, minWidth: 0, fontSize: 12, color: "#c7cdec", fontWeight: 700 }}>
-          💰 通算損益<span style={{ fontWeight: 400, fontSize: 10.5, color: "#6b7394" }}>　始めてからの合計（含み損益＋確定した損益＋配当）</span>
+          💰 始めてからの損益<span style={{ fontWeight: 400, fontSize: 10.5, color: "#6b7394" }}>　（含み損益＋確定した損益＋配当）</span>
         </span>
         <button onClick={() => fold(false)} style={{ all: "unset", cursor: "pointer", color: "#ffd166", fontSize: 11, whiteSpace: "nowrap", padding: "4px 2px" }}>▲ たたむ</button>
       </div>
@@ -78,7 +78,7 @@ export function TotalPnl({ stocks, quotes, loading }) {
           <div style={{ fontSize: 11, color: "#8b93b8", fontVariantNumeric: "tabular-nums" }}>
             含み損益 {fmtMoney(comb.unreal, "JPY", true)}・確定した損益 {fmtMoney(comb.realized, "JPY", true)}・配当 {fmtMoney(comb.dividend, "JPY", true)}・平均取得額 {fmtMoney(comb.avgCost, "JPY")}
           </div>
-          <div style={{ fontSize: 9.5, color: "#5b6284" }}>1ドル＝{fx.rate.toFixed(2)}円（{fx.date} {fx.time}・遅延）で換算。確定した損益・配当・取得額も今のレートで換算した目安で、売買したときのレートとは違います</div>
+          <div style={{ fontSize: 9.5, color: "#5b6284" }}>1ドル＝{fx.rate.toFixed(2)}円（{ymd(fx.date)} {fx.time}・遅延）で換算。確定した損益・配当・取得額も今のレートで換算した目安で、売買したときのレートとは違います</div>
         </div>
       )}
       {Object.keys(years).length > 0 && (

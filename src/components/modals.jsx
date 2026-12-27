@@ -8,10 +8,10 @@ import { SyncPanel } from "./SyncPanel.jsx";
 import { TYPES, ACHIEVEMENTS } from "../data/constants.js";
 import { achProgress, evalAchievements, titleOf } from "../lib/stock.js";
 import { TITLES } from "../data/constants.js";
-import { today } from "../lib/util.js";
+import { today, ymd } from "../lib/util.js";
 
-/* 📊 パーティ分析: 保有銘柄のタイプの割合。2026-12に銘柄の数→時価(金額)で見るように直した。
-   以前は数だけで「✓ 偏りは大きくありません」と出し、1銘柄が時価の6割でも気づけなかった。良し悪しの判定は出さない */
+/* 📊 パーティ分析: 保有銘柄のタイプの割合。2026-12に銘柄の数→評価額(金額)で見るように直した。
+   以前は数だけで「✓ 偏りは大きくありません」と出し、1銘柄が評価額の6割でも気づけなかった。良し悪しの判定は出さない */
 function PartyModal({ stocks, quotes, onClose }) {
   const holds = stocks.filter((s) => s.status === "hold");
   const pn = holds.map((s) => ({ s, p: pnlOf(s, (quotes || {})[s.id]) }));
@@ -33,12 +33,12 @@ function PartyModal({ stocks, quotes, onClose }) {
           <button onClick={onClose} aria-label="閉じる" style={{ all: "unset", cursor: "pointer", color: "#8b93b8", fontSize: 18, padding: 4 }}>✕</button>
         </div>
         <div style={{ fontSize: 11.5, color: "#8b93b8", marginTop: 2, marginBottom: 14 }}>
-          ホカク済み（保有）{holds.length}銘柄の時価を、タイプごとに分けた割合{total > 0 && <>（合計 {fmtMoney(total, cur)}{curs.length > 1 ? "・円換算" : ""}）</>}
+          保有{holds.length}銘柄の評価額を、タイプごとに分けた割合{total > 0 && <>（合計 {fmtMoney(total, cur)}{curs.length > 1 ? "・円換算" : ""}）</>}
         </div>
         {holds.length === 0 ? (
           <div style={{ fontSize: 12.5, color: "#5b6284", textAlign: "center", padding: "20px 0" }}>保有銘柄がまだいません</div>
         ) : rows.length === 0 ? (
-          <div style={{ fontSize: 12.5, color: "#5b6284", textAlign: "center", padding: "20px 0", lineHeight: 1.8 }}>時価を出せる銘柄がありません。<br />株数と平均取得単価を入れるか、株価の取得をお待ちください</div>
+          <div style={{ fontSize: 12.5, color: "#5b6284", textAlign: "center", padding: "20px 0", lineHeight: 1.8 }}>評価額を出せる銘柄がありません。<br />株数と平均取得単価を入れるか、株価の取得をお待ちください</div>
         ) : (
           <>
             {rows.map((r) => {
@@ -60,8 +60,8 @@ function PartyModal({ stocks, quotes, onClose }) {
             })}
             {missing.length > 0 && <div style={{ fontSize: 10.5, color: "#8b93b8", lineHeight: 1.6 }}>株価などが無く、入っていない銘柄：{missing.join("・")}</div>}
             <div style={{ fontSize: 10, color: "#5b6284", marginTop: 8, lineHeight: 1.6 }}>
-              参考株価（遅延）で計算した時価の割合という事実です。良し悪しの判定や売買の推奨ではありません。
-              {curs.length > 1 && fx && <> 1ドル＝{fx.rate.toFixed(2)}円（{fx.date}・遅延）で換算しています。</>}
+              参考株価（遅延）で計算した評価額の割合という事実です。良し悪しの判定や売買の推奨ではありません。
+              {curs.length > 1 && fx && <> 1ドル＝{fx.rate.toFixed(2)}円（{ymd(fx.date)}・遅延）で換算しています。</>}
             </div>
           </>
         )}

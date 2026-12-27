@@ -43,7 +43,7 @@ import { TYPES, RARITIES } from "../data/constants.js";
 import { starsOf, calcLevel, stageOf, rarityOf, urFxOf, freshInfo } from "../lib/stock.js";
 import { sceneUrl } from "../lib/scenery.js";
 import { registerCard, setPointer, clearPointer } from "../lib/cardfx.js";
-import { hashStr } from "../lib/util.js";
+import { hashStr, ymd } from "../lib/util.js";
 import { PLAN_STEPS, nextReviewOf } from "../lib/plan.js";
 import { AIM_COLOR } from "../lib/aim.js";
 
@@ -247,7 +247,7 @@ function DexCard({ stock, onClick, stopLossState, aimState }) {
             {special && <span style={{ fontFamily: "'DotGothic16', monospace", fontSize: 9.5, color: "#ffd166", textShadow: "0 0 8px rgba(255,209,102,.6)" }}>🌟 とくべつ</span>}
             {/* 🧭 すすみぐあい(ウォッチ中)と、次に見る日が7日以内/過ぎている印 */}
             {planStep && <span title={`すすみぐあい: ${planStep.label}`} style={{ fontSize: 12 }}>{planStep.icon}</span>}
-            {review && review.days <= 7 && <span title={`次に見る日 ${review.date}`} style={{ fontSize: 12 }}>📌</span>}
+            {review && review.days <= 7 && <span title={`次に見る日 ${ymd(review.date)}`} style={{ fontSize: 12 }}>📌</span>}
           </div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <StatusBadge status={stock.status} />
