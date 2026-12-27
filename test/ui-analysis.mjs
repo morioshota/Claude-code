@@ -127,7 +127,7 @@ await runAll([
   }],
   ["期間の内わけは、ふだんは結果だけ。押すと足し算が出る", async () => {
     const page = await open(320);
-    await page.locator('[data-row="損益の合計（取得額比）"]').waitFor(); assert.equal(await page.getByText("＝ 損益の合計").count(), 0);
+    await page.locator('[data-row="損益の合計（取得額比）"]').waitFor(); assert.equal(await page.getByText("＝ 損益の合計").count(), 0); await page.getByText("含み損益の増減＋確定した損益", { exact: true }).waitFor();
     await page.getByRole("button", { name: "▼ 内わけを見る" }).last().click(); await page.getByText("＝ 損益の合計").waitFor(); assert.ok(await overflowX(page) <= 0);
   }],
 ]);
