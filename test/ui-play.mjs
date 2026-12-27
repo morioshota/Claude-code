@@ -20,7 +20,7 @@ await runAll([
   }],
   ["実績に進み具合が出て、幅320でもはみ出さない", async () => {
     const page = await openApp({ width: 320, stocks: [makeStock(0, { noteCount: 7 }), makeStock(1, { noteCount: 5 })] });
-    await page.getByRole("button", { name: /🎖 \d+\/18/ }).last().click();
+    await page.getByRole("button", { name: /🎖 実績 \d+/ }).last().click();
     assert.match(await page.locator('[data-prog="col10"]').innerText(), /2\/10銘柄（あと8）/);
     assert.match(await page.locator('[data-prog="note10"]').innerText(), /🥉[\s\S]*12\/50件（あと38）/);
     assert.ok(await overflowX(page) <= 0); assert.deepEqual(page.errors, []);

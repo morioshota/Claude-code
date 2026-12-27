@@ -51,6 +51,7 @@ import { collectionOf } from "./lib/collection.js";
 import { withRebornInit } from "./lib/reborn.js";
 import { withGraduations, archiveGraduation, isGraduateId, ownerIdOf, updateGraduate } from "./lib/graduation.js";
 import { today, uid, daysSince } from "./lib/util.js";
+import { StockTop } from "./components/StockTop.jsx";
 
 /* 図鑑の並び替え。並びは見やすさのためで、銘柄の優劣やおすすめ順ではない(CLAUDE.md) */
 const SORTS = [
@@ -590,7 +591,7 @@ export default function KabuDex() {
   if (stocks === null) {
     return (
       <div style={{ ...pageStyle, display: "flex", justifyContent: "center", alignItems: "center", minHeight: "100vh" }}>
-        <div style={{ fontFamily: "'DotGothic16', monospace", color: "#8b93b8", fontSize: 14 }}>図鑑を起動中…</div>
+        <div style={{ fontFamily: "'DotGothic16', monospace", color: "#8b93b8", fontSize: 15 }}>図鑑を起動中…</div>
       </div>
     );
   }
@@ -917,7 +918,7 @@ export default function KabuDex() {
 
       {/* ゲット・卒業などの汎用フラッシュ演出 */}
       {getFlash && (
-        <div style={{ position: "fixed", top: "40%", left: "50%", transform: "translate(-50%,-50%)", zIndex: 100, background: "#0e1122", border: "2px solid #ffd166", borderRadius: 16, padding: "18px 28px", textAlign: "center", boxShadow: "0 0 40px rgba(255,209,102,.4)", animation: "kzPop 2.4s ease forwards", pointerEvents: "none" }}>
+        <div style={{ position: "fixed", top: "40%", left: "50%", transform: "translate(-50%,-50%)", zIndex: 100, background: "#0e1122", border: "2px solid #ffd166", borderRadius: 18, padding: "18px 28px", textAlign: "center", boxShadow: "0 0 40px rgba(255,209,102,.4)", animation: "kzPop 2.4s ease forwards", pointerEvents: "none" }}>
           <div style={{ fontSize: 34 }}>{getFlash.icon}</div>
           <div style={{ fontFamily: "'DotGothic16', monospace", color: "#ffd166", fontSize: 16, marginTop: 4, whiteSpace: "pre-line" }}>{getFlash.text}</div>
         </div>
@@ -932,10 +933,10 @@ export default function KabuDex() {
       <div style={{ maxWidth: 860, margin: "0 auto", padding: "10px 12px calc(env(safe-area-inset-bottom, 0px) + 90px)" }}>
         {/* ヘッダー(2026-12: 図鑑のカードがすぐ見えるよう、題名と研究の数字だけの2行にした。
             資産・お知らせ・あしあとは下の小さな枠で、押すと開く) */}
-        <div style={{ background: "linear-gradient(135deg, #1a1040 0%, #0e1122 70%)", border: "1.5px solid #3b4470", borderRadius: 16, padding: "10px 12px", marginBottom: 8 }}>
+        <div style={{ background: "linear-gradient(135deg, #1a1040 0%, #0e1122 70%)", border: "1.5px solid #3b4470", borderRadius: 18, padding: "10px 12px", marginBottom: 8 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
             <span style={{ flex: 1, minWidth: 0, fontFamily: "'DotGothic16', monospace", fontSize: 18, color: "#f2f4ff", letterSpacing: 1, whiteSpace: "nowrap" }}>
-              📕 銘柄図鑑 <span style={{ color: "#ffd166", fontSize: 14 }}>KABU DEX</span>
+              📕 銘柄図鑑 <span style={{ color: "#ffd166", fontSize: 15 }}>KABU DEX</span>
             </span>
           <PressButton
             color="#c084fc" active={tilt} title={tilt ? "端末の傾きでカードが動きます" : "端末を傾けるとカードが動くようにする"}
@@ -952,18 +953,18 @@ export default function KabuDex() {
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: "4px 10px", flexWrap: "wrap", marginTop: 7, fontFamily: "'DotGothic16', monospace", fontSize: 12 }}>
             {/* 称号(実績バッジの数で上がる遊びの指標)。タップで実績へ */}
-            <button onClick={() => setPanel("badges")} style={{ all: "unset", cursor: "pointer", fontSize: 11, color: "#ffd166", border: "1px solid #ffd16655", borderRadius: 999, padding: "1px 9px", background: "#ffd1660f" }}>🎖 {titleOf(unlockedCount).name}</button>
-            <span style={{ color: "#ffd166" }} title="トレーナーLv"><span style={{ color: "#5b6284" }}>トレーナー</span>Lv{trainerLv}</span>
+            <button onClick={() => setPanel("badges")} style={{ all: "unset", cursor: "pointer", fontSize: 12, color: "#ffd166", border: "1px solid #ffd16655", borderRadius: 999, padding: "1px 9px", background: "#ffd1660f" }}>🎖 {titleOf(unlockedCount).name}</button>
+            <span style={{ color: "#ffd166" }} title="トレーナーLv"><span style={{ color: "#8088ad" }}>トレーナー</span>Lv{trainerLv}</span>
             <span title="保有" style={{ color: "#4ade80" }}>⭐{holdCount}</span>
             <span title="ウォッチ中" style={{ color: "#60a5fa" }}>👀{watchCount}</span>
             {/* 🔍 コレクション図鑑。タップで一覧へ */}
-            <button onClick={() => setPanel("species")} aria-label="コレクション図鑑" style={{ all: "unset", cursor: "pointer", color: "#5eead4" }}>📖{coll.got}/{coll.total}<span style={{ color: "#5b6284" }}> ›</span></button>
+            <button onClick={() => setPanel("species")} aria-label="コレクション図鑑" style={{ all: "unset", cursor: "pointer", color: "#5eead4" }}>📖{coll.got}/{coll.total}<span style={{ color: "#8088ad" }}> ›</span></button>
             {syncSt.on && (
-              <span onClick={() => setPanel("data")} style={{ cursor: "pointer", fontSize: 11, color: syncSt.phase === "error" || syncSt.phase === "login" ? "#fca5a5" : "#7dd3fc" }}>
+              <span onClick={() => setPanel("data")} style={{ cursor: "pointer", fontSize: 12, color: syncSt.phase === "error" || syncSt.phase === "login" ? "#fca5a5" : "#7dd3fc" }}>
                 {syncSt.phase === "syncing" ? "☁️…" : syncSt.phase === "login" ? "☁️要ログイン" : syncSt.phase === "error" ? "☁️エラー" : "☁️✓"}
               </span>
             )}
-            {saveState && <span style={{ fontSize: 11, color: "#8b93b8" }}>{saveState}</span>}
+            {saveState && <span style={{ fontSize: 12, color: "#8b93b8" }}>{saveState}</span>}
           </div>
         </div>
         {view === "dex" && <PortfolioSummary stocks={stocks} quotes={quotes} fund={fund.sum} onOpenTotal={() => goSeg("all")} onOpen={() => goSeg("stock")} onOpenToday={() => { setView("today"); window.scrollTo({ top: 0 }); }} />}
@@ -981,7 +982,7 @@ export default function KabuDex() {
         {/* にげるライン超過の警告(常時表示。自分で決めたラインへの到達を知らせる) */}
         {overList.length > 0 && (
           <div style={{
-            display: "flex", alignItems: "center", gap: 10, marginBottom: 12, borderRadius: 12,
+            display: "flex", alignItems: "center", gap: 10, marginBottom: 12, borderRadius: 14,
             padding: "10px 14px", border: "2px solid #f87171", position: "relative", overflow: "hidden",
             background: "#2a1414",
           }}>
@@ -990,22 +991,19 @@ export default function KabuDex() {
               background: "repeating-linear-gradient(45deg, rgba(251,146,60,.22) 0 11px, rgba(0,0,0,.30) 11px 22px)",
               backgroundSize: "31px 31px", animation: "kzHazard 1.6s linear infinite",
             }} />
-            <span style={{ fontSize: 20, zIndex: 1 }}>🚨</span>
-            <span style={{ flex: 1, fontSize: 12.5, color: "#fecaca", lineHeight: 1.6, zIndex: 1 }}>
+            <span style={{ fontSize: 22, zIndex: 1 }}>🚨</span>
+            <span style={{ flex: 1, fontSize: 13, color: "#fecaca", lineHeight: 1.6, zIndex: 1 }}>
               <b>にげるラインを超えた銘柄が{overList.length}件あります</b>
-              <span style={{ display: "block", fontSize: 11, color: "#fca5a5" }}>
+              <span style={{ display: "block", fontSize: 12, color: "#fca5a5" }}>
                 {overList.map((s) => `${s.name}（${stopLossLabelOf(s, quotes[s.id]?.currency)}）`).join("・")}
-              </span>
-              <span style={{ display: "block", fontSize: 10, color: "#b98a8a", marginTop: 2 }}>
-                あなたが決めたラインです。株価は遅延データのため、実際の判断は必ずご自身で確認してください
               </span>
             </span>
           </div>
         )}
         {nearList.length > 0 && overList.length === 0 && (
-          <div style={{ display: "flex", alignItems: "center", gap: 10, background: "#2e230e", border: "1.5px solid #fbbf2466", borderRadius: 12, padding: "10px 14px", marginBottom: 12 }}>
-            <span style={{ fontSize: 20 }}>⚠️</span>
-            <span style={{ flex: 1, fontSize: 12.5, color: "#fcd34d", lineHeight: 1.6 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, background: "#2e230e", border: "1.5px solid #fbbf2466", borderRadius: 14, padding: "10px 14px", marginBottom: 12 }}>
+            <span style={{ fontSize: 22 }}>⚠️</span>
+            <span style={{ flex: 1, fontSize: 13, color: "#fcd34d", lineHeight: 1.6 }}>
               にげるラインが近い銘柄が<b>{nearList.length}件</b>あります（{nearList.map((s) => s.name).join("・")}）
             </span>
           </div>
@@ -1013,23 +1011,25 @@ export default function KabuDex() {
 
         {/* 👀 ねらいめライン: ウォッチ中の銘柄が、自分で決めた指値に近づいた(5%以内)/届いた。事実のみ・推奨しない */}
         {aimList.length > 0 && (
-          <div style={{ background: "#0d2522", border: `1.5px solid ${AIM_COLOR}66`, borderRadius: 12, padding: "10px 14px", marginBottom: 12 }}>
-            <div style={{ fontSize: 12.5, color: AIM_COLOR, fontWeight: 700, marginBottom: 4 }}>👀 ねらいめラインに近い・到達した銘柄</div>
+          <div style={{ background: "#0d2522", border: `1.5px solid ${AIM_COLOR}66`, borderRadius: 14, padding: "10px 14px", marginBottom: 12 }}>
+            <div style={{ fontSize: 13, color: AIM_COLOR, fontWeight: 700, marginBottom: 4 }}>👀 ねらいめラインに近い・到達した銘柄</div>
             {aimList.map((s) => {
               const a = aimMap[s.id], cur = quotes[s.id] && quotes[s.id].currency;
               return (
                 <button key={s.id} onClick={() => openDetail(s.id)} style={{ all: "unset", cursor: "pointer", display: "block", fontSize: 12, color: "#ccf5ee", lineHeight: 1.7 }}>
                   {a.state === "hit" ? "🎯 " : "👀 "}<b>{s.name}</b>：{aimTextOf(a, cur)}
-                  <span style={{ color: "#7fb8ae", fontSize: 11 }}>（今 {fmtMoney(a.close, cur)}{a.state === "hit" && a.next ? `・次の${a.next.entry.label}まであと${a.next.dist.toFixed(1)}%` : ""}）</span>
+                  <span style={{ color: "#7fb8ae", fontSize: 12 }}>（今 {fmtMoney(a.close, cur)}{a.state === "hit" && a.next ? `・次の${a.next.entry.label}まであと${a.next.dist.toFixed(1)}%` : ""}）</span>
                 </button>
               );
             })}
-            <div style={{ fontSize: 10, color: "#6fa39a", marginTop: 4, lineHeight: 1.6 }}>
-              🧭つぎの一手に控えた、あなたが決めた指値までの距離です。売買の推奨ではありません。株価は遅延データのため、実際の判断は必ずご自身で確認してください。タップで詳細へ
-            </div>
           </div>
         )}
-
+        {/* 断り書きは🚨👀で1つにまとめる(2026-12末・オーナー承認)。消さないこと */}
+        {overList.length + nearList.length + aimList.length > 0 && (
+          <div data-line-note style={{ fontSize: 10.5, color: "#8088ad", lineHeight: 1.6, margin: "-5px 4px 11px" }}>
+            どれも、あなたが前もって決めたラインです。売買の推奨ではありません。株価は遅延データのため、実際の判断は必ずご自身で確認してください
+          </div>
+        )}
         </>)}
 
         {/* お知らせ と あしあと: ふだんは1行。押すと下に開く。🚨にげるラインと👀ねらいめラインは、上にいつも出す(オーナー指定) */}
@@ -1037,8 +1037,8 @@ export default function KabuDex() {
           <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 8, marginBottom: 8 }}>
             {[["notice", noticeN ? `🔔 お知らせ ${noticeN}件` : "🔔 お知らせなし", noticeN ? "#fcd34d" : "#6b7394"],
               ["heat", `${births.length ? "🎂" : wishOk ? "💮" : "🎯"} 今日の研究 ${todayCount}回${streakNow > 1 ? `・🔥${streakNow}日` : ""}`, todayCount ? "#4ade80" : "#8b93b8"]].map(([k, label, c]) => (
-              <button key={k} aria-expanded={topOpen === k} onClick={() => setTopOpen(topOpen === k ? null : k)} style={{ all: "unset", cursor: "pointer", boxSizing: "border-box", display: "flex", justifyContent: "space-between", gap: 4, border: `1.5px solid ${topOpen === k ? c : "#252b48"}`, background: "#0e1122", borderRadius: 11, padding: "8px 11px", fontSize: 11.5, color: c, fontWeight: 700, whiteSpace: "nowrap" }}>
-                <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{label}</span><span style={{ color: "#5b6284" }}>{topOpen === k ? "▲" : "▼"}</span>
+              <button key={k} aria-expanded={topOpen === k} onClick={() => setTopOpen(topOpen === k ? null : k)} style={{ all: "unset", cursor: "pointer", boxSizing: "border-box", display: "flex", justifyContent: "space-between", gap: 4, border: `1.5px solid ${topOpen === k ? c : "#252b48"}`, background: "#0e1122", borderRadius: 10, padding: "8px 11px", fontSize: 12, color: c, fontWeight: 700, whiteSpace: "nowrap" }}>
+                <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{label}</span><span style={{ color: "#8088ad" }}>{topOpen === k ? "▲" : "▼"}</span>
               </button>
             ))}
           </div>
@@ -1046,11 +1046,11 @@ export default function KabuDex() {
         {view === "dex" && topOpen === "heat" && <WishCard wish={wish} stock={wishStock} done={wishOk} stamps={stamps} births={births} onOpen={openDetail} onCheck={() => setPanel("check")} />}
         {view === "dex" && topOpen === "heat" && activity && <Heatmap activity={activity} />}
         {view === "dex" && topOpen === "notice" && (<>
-          {staleCount > 0 && <div style={{ background: "#0e1122", border: "1.5px solid #252b48", borderRadius: 12, padding: "9px 14px", marginBottom: 12, fontSize: 12, color: "#fca5a5" }}>🥀 90日以上調査していない銘柄が{staleCount}件あります（記録が風化中）</div>}
+          {staleCount > 0 && <div style={{ background: "#0e1122", border: "1.5px solid #2a3050", borderRadius: 14, padding: "9px 14px", marginBottom: 12, fontSize: 12, color: "#fca5a5" }}>🥀 90日以上調査していない銘柄が{staleCount}件あります（記録が風化中）</div>}
         {/* 📌 次に見る日(🧭つぎの一手に自分で記録した予定)。7日以内・期日を過ぎたもの。事実の表示のみ */}
         {dueList.length > 0 && (
-          <div style={{ background: "#0f1d2b", border: "1.5px solid #7dd3fc55", borderRadius: 12, padding: "10px 14px", marginBottom: 12 }}>
-            <div style={{ fontSize: 12.5, color: "#bae6fd", fontWeight: 700, marginBottom: 4 }}>📌 次に見る日が近い銘柄</div>
+          <div style={{ background: "#0f1d2b", border: "1.5px solid #7dd3fc55", borderRadius: 14, padding: "10px 14px", marginBottom: 12 }}>
+            <div style={{ fontSize: 13, color: "#bae6fd", fontWeight: 700, marginBottom: 4 }}>📌 次に見る日が近い銘柄</div>
             {dueList.map((d) => (
               <button key={d.stock.id + d.kind} onClick={() => openDetail(d.stock.id)} style={{
                 all: "unset", cursor: "pointer", display: "block", fontSize: 12, color: "#c7e7f7", lineHeight: 1.7,
@@ -1061,16 +1061,16 @@ export default function KabuDex() {
                 <b>{d.stock.name}</b>{d.text ? `：${d.text}` : ""}
               </button>
             ))}
-            <div style={{ fontSize: 10, color: "#6b8aa0", marginTop: 4 }}>あなたが事前に決めた予定と条件の控えです。タップで🧭つぎの一手へ</div>
+            <div style={{ fontSize: 10.5, color: "#6b8aa0", marginTop: 4 }}>あなたが事前に決めた予定と条件の控えです。タップで🧭つぎの一手へ</div>
           </div>
         )}
 
         {/* バックアップ催促(データ消失対策。記録があり14日以上未バックアップ/未実施のとき・1日1回) */}
         {backupStale && (
-          <div style={{ display: "flex", alignItems: "center", gap: 10, background: "#2a1414", border: "1.5px solid #f8717166", borderRadius: 12, padding: "10px 14px", marginBottom: 12 }}>
-            <span style={{ fontSize: 20 }}>💾</span>
-            <span style={{ flex: 1, fontSize: 12.5, color: "#fca5a5", lineHeight: 1.6 }}>
-              {lastBackup ? `前回のバックアップから${backupDays}日たっています。` : "まだ一度もバックアップしていません。"}
+          <div style={{ display: "flex", alignItems: "center", gap: 10, background: "#2a1414", border: "1.5px solid #f8717166", borderRadius: 14, padding: "10px 14px", marginBottom: 12 }}>
+            <span style={{ fontSize: 22 }}>💾</span>
+            <span style={{ flex: 1, fontSize: 13, color: "#fca5a5", lineHeight: 1.6 }}>
+              {lastBackup ? `前回の控えから${backupDays}日たっています。` : "まだ一度も控えを書き出していません。"}
               端末の都合でデータが消えることがあります。<b>いま書き出しておくと安心です</b>
             </span>
             <button onClick={() => setPanel("data")} style={{ all: "unset", cursor: "pointer", background: "#f87171", color: "#2a0505", fontWeight: 800, fontSize: 12, borderRadius: 8, padding: "7px 12px", whiteSpace: "nowrap" }}>書き出す</button>
@@ -1083,9 +1083,9 @@ export default function KabuDex() {
 
         {/* トリガー点検の案内(30日経過銘柄があるとき、1日1回) */}
         {due.length > 0 && (
-          <div style={{ display: "flex", alignItems: "center", gap: 10, background: "#2e230e", border: "1.5px solid #fbbf2466", borderRadius: 12, padding: "10px 14px", marginBottom: 12 }}>
-            <span style={{ fontSize: 20 }}>🔔</span>
-            <span style={{ flex: 1, fontSize: 12.5, color: "#fcd34d", lineHeight: 1.5 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, background: "#2e230e", border: "1.5px solid #fbbf2466", borderRadius: 14, padding: "10px 14px", marginBottom: 12 }}>
+            <span style={{ fontSize: 22 }}>🔔</span>
+            <span style={{ flex: 1, fontSize: 13, color: "#fcd34d", lineHeight: 1.5 }}>
               点検の時間です！ 前提のチェックが30日以上あいた銘柄が<b>{due.length}件</b>あります
             </span>
             <button onClick={() => setPanel("check")} style={{ all: "unset", cursor: "pointer", background: "#fbbf24", color: "#221a00", fontWeight: 800, fontSize: 12, borderRadius: 8, padding: "7px 12px", whiteSpace: "nowrap" }}>点検する</button>
@@ -1097,13 +1097,13 @@ export default function KabuDex() {
         )}
         </>)}
 
-        {view === "ranch" && <RanchView stocks={stocks} activity={activity} quotes={quotes} onSelect={openDetail} guardian={guardianFrom(fund.sum)} onTree={() => goSeg("fund")} />}
+        {view === "ranch" && <RanchView stocks={stocks} fund={fund.sum} activity={activity} quotes={quotes} onSelect={openDetail} guardian={guardianFrom(fund.sum)} onTree={() => goSeg("fund")} />}
         {view === "today" && <DailyView stocks={stocks} onSelect={openDetail} onQuotes={(m) => setQuotes((q) => ({ ...q, ...m }))} />}
-        {/* 分析タブにも、図鑑と同じ折りたたみの保有資産を出す(オーナー要望)。ここでは数字を押すと開くだけ */}
+        {/* 分析の3つ(全体・個別株・積立)は、上から「大きい数字→推移→内わけ」の同じ形(parts.jsx) */}
         {view === "analysis" && <AssetTabs value={seg} onChange={pickSeg} />}
         {view === "analysis" && seg === "all" && <TotalView stocks={stocks} quotes={quotes} fund={fund} onFund={() => goSeg("fund")} />}
         {view === "analysis" && seg === "fund" && <FundsView fund={fund} />}
-        {view === "analysis" && seg === "stock" && <PortfolioSummary stocks={stocks} quotes={quotes} onOpenToday={() => { setView("today"); window.scrollTo({ top: 0 }); }} />}
+        {view === "analysis" && seg === "stock" && <StockTop stocks={stocks} quotes={quotes} />}
         {view === "analysis" && seg === "stock" && <AnalysisView stocks={stocks} onSelect={(id) => openDetail(ownerIdOf(id))} />}
         {view === "album" && <AlbumView stocks={stocks} onSelect={(id) => openDetail(ownerIdOf(id))} onSaveLesson={saveLesson} onSaveTrade={saveTrade} />}
 
@@ -1113,15 +1113,15 @@ export default function KabuDex() {
         <input
           value={search} onChange={(e) => setSearch(e.target.value)}
           placeholder="🔍 名前・コードで検索"
-          style={{ width: "100%", boxSizing: "border-box", background: "#12152a", border: "1px solid #2a3050", borderRadius: 11, color: "#eef1ff", padding: "10px 12px", fontSize: 13, outline: "none", boxShadow: "inset 0 2px 6px rgba(0,0,0,.45)" }}
+          style={{ width: "100%", boxSizing: "border-box", background: "#12152a", border: "1px solid #2a3050", borderRadius: 10, color: "#eef1ff", padding: "10px 12px", fontSize: 13, outline: "none", boxShadow: "inset 0 2px 6px rgba(0,0,0,.45)" }}
         />
         {/* 📚 メモ本文などを全銘柄から探す(lib/find.js)。左の欄に打った言葉があれば、それで探し始める */}
         <PressButton title="記録をさがす" color="#4ade80" onClick={() => { findMemo.current = { q: search.trim() }; setFinding(true); }} style={{ padding: "0 10px", fontSize: 12 }}>📚 記録</PressButton>
         <PressButton color="#ffd166" filled onClick={() => { setSelectedId(null); setFormMode("add"); }} style={{ padding: "0 14px", fontSize: 13, fontWeight: 800 }}>＋ ゲット</PressButton>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0,1fr))", gap: 6, marginBottom: 10 }}>
-          {[["#60a5fa", "party", "📊 パーティ"], ["#ffd166", "badges", `🎖 ${unlockedCount}/${ACHIEVEMENTS.length}`], ["#fbbf24", "check", `🔔 点検${due.length ? ` ${due.length}` : ""}`], ["#4ade80", "data", "💾 控え"]].map(([c, k, l]) => (
-            <PressButton key={k} color={c} onClick={() => setPanel(k)} style={{ padding: "6px 2px", fontSize: 11.5 }}>{l}</PressButton>
+          {[["#60a5fa", "party", "📊 パーティ"], ["#ffd166", "badges", `🎖 実績 ${unlockedCount}`], ["#fbbf24", "check", `🔔 点検${due.length ? ` ${due.length}` : ""}`], ["#4ade80", "data", "💾 控え"]].map(([c, k, l]) => (
+            <PressButton key={k} color={c} onClick={() => setPanel(k)} style={{ padding: "6px 2px", fontSize: 12 }}>{l}</PressButton>
           ))}
         </div>
         {/* 状態の切り替え: いつも出しておき、1回押すだけで替わる(2026-12末・オーナー要望)。タイプは下の「しぼりこみ」 */}
@@ -1129,7 +1129,7 @@ export default function KabuDex() {
           {[["all", "すべて", "#eef1ff", stocks.length], ["hold", "⭐ 保有", STATUSES.hold.color, holdCount], ["watch", "👀 ウォッチ", STATUSES.watch.color, watchCount], ["sold", "🕊️ リリース", "#cbd5e1", stocks.length - holdCount - watchCount]].map(([k, label, col, n]) => {
             const on = filterStatus === k;
             return (
-              <button key={k} data-status={k} aria-pressed={on} onClick={() => setFilterStatus(k)} style={{ appearance: "none", font: "inherit", cursor: "pointer", minWidth: 0, padding: "7px 1px 6px", borderRadius: 10, border: `1.5px solid ${on ? col : "#252b48"}`, background: on ? `${col}24` : "#0e1122", color: on ? col : "#8b93b8", fontSize: 11, fontWeight: 700, lineHeight: 1.35, whiteSpace: "nowrap" }}>
+              <button key={k} data-status={k} aria-pressed={on} onClick={() => setFilterStatus(k)} style={{ appearance: "none", font: "inherit", cursor: "pointer", minWidth: 0, padding: "7px 1px 6px", borderRadius: 10, border: `1.5px solid ${on ? col : "#252b48"}`, background: on ? `${col}24` : "#0e1122", color: on ? col : "#8b93b8", fontSize: 12, fontWeight: 700, lineHeight: 1.35, whiteSpace: "nowrap" }}>
                 {label}<br /><span style={{ fontSize: 13, fontFamily: "'DotGothic16', monospace" }}>{n}</span>
               </button>
             );
@@ -1146,13 +1146,13 @@ export default function KabuDex() {
 
         {/* 並び替え */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 12 }}>
-          <button onClick={() => setFilterOpen(!filterOpen)} aria-expanded={filterOpen} style={{ all: "unset", cursor: "pointer", fontSize: 11.5, color: filterType !== "all" ? "#ffd166" : "#8b93b8" }}>
-            {filterOpen ? "▲" : "▼"} タイプでしぼる{filterType !== "all" ? `・${TYPES[filterType].label}` : ""} <span style={{ color: "#5b6284" }}>{filtered.length}匹</span>
+          <button onClick={() => setFilterOpen(!filterOpen)} aria-expanded={filterOpen} style={{ all: "unset", cursor: "pointer", fontSize: 12, color: filterType !== "all" ? "#ffd166" : "#8b93b8" }}>
+            {filterOpen ? "▲" : "▼"} タイプでしぼる{filterType !== "all" ? `・${TYPES[filterType].label}` : ""} <span style={{ color: "#8088ad" }}>{filtered.length}匹</span>
           </button>
-          <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11.5, color: "#8b93b8" }}>
+          <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "#8b93b8" }}>
             ↕ 並び
             <select value={sortKey} onChange={(e) => changeSort(e.target.value)}
-              style={{ background: "#12152a", color: "#eef1ff", border: "1px solid #2a3050", borderRadius: 9, padding: "5px 8px", fontSize: 16, outline: "none" }}>
+              style={{ background: "#12152a", color: "#eef1ff", border: "1px solid #2a3050", borderRadius: 10, padding: "5px 8px", fontSize: 16, outline: "none" }}>
               {SORTS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
             </select>
           </label>
@@ -1160,7 +1160,7 @@ export default function KabuDex() {
 
         {/* 図鑑グリッド */}
         {filtered.length === 0 ? (
-          <div style={{ textAlign: "center", padding: "50px 20px", color: "#5b6284", border: "2px dashed #2a3050", borderRadius: 16, fontSize: 13 }}>
+          <div style={{ textAlign: "center", padding: "50px 20px", color: "#8088ad", border: "2px dashed #2a3050", borderRadius: 18, fontSize: 13 }}>
             <div style={{ fontSize: 34, marginBottom: 8 }}>🌿</div>
             条件に合う銘柄がいません。<br />「＋あたらしくゲット」でリサーチ済みの銘柄を登録しよう
           </div>
@@ -1173,7 +1173,7 @@ export default function KabuDex() {
         )}
         </>)}
 
-        <div style={{ textAlign: "center", fontSize: 10.5, color: "#3f4666", marginTop: 30, lineHeight: 1.8 }}>
+        <div style={{ textAlign: "center", fontSize: 10.5, color: "#737ba0", marginTop: 30, lineHeight: 1.8 }}>
           データと調査記録はこのアカウント専用に保存され、次回も引き継がれます（テキストのみ・画像不可）。<br />
           Lv・CP・レアリティ・鮮度は研究の蓄積を表す遊びの指標で、売買推奨ではありません。AI下書きの数値は必ず検証してください。
         </div>
@@ -1184,8 +1184,8 @@ export default function KabuDex() {
         <div style={{ maxWidth: 560, margin: "0 auto", display: "grid", gridTemplateColumns: "repeat(5, minmax(0,1fr))", gap: 6 }}>
           {[["dex", "📕", "図鑑"], ["today", "📅", "今日"], ["ranch", "🏞", "牧場"], ["analysis", "📊", "分析"], ["album", "🎓", "アルバム"]].map(([k, icon, label]) => (
             <button key={k} className="kzBtn" aria-current={view === k ? "page" : undefined} onClick={() => { if (view !== k) sfx("tab"); setView(k); setAlertOpen(null); window.scrollTo({ top: 0 }); }}
-              style={{ flexDirection: "column", gap: 2, padding: "5px 0 4px", borderRadius: 11, boxShadow: "none", fontFamily: "'DotGothic16', monospace", fontSize: 10.5, color: view === k ? "#ffd166" : "#8b93b8", background: view === k ? "#ffd1661f" : "transparent" }}>
-              <span style={{ fontSize: 19, lineHeight: 1, filter: view === k ? "none" : "grayscale(.7)", opacity: view === k ? 1 : .75 }}>{icon}</span><span>{label}</span>
+              style={{ flexDirection: "column", gap: 2, padding: "5px 0 4px", borderRadius: 10, boxShadow: "none", fontFamily: "'DotGothic16', monospace", fontSize: 10.5, color: view === k ? "#ffd166" : "#8b93b8", background: view === k ? "#ffd1661f" : "transparent" }}>
+              <span style={{ fontSize: 18, lineHeight: 1, filter: view === k ? "none" : "grayscale(.7)", opacity: view === k ? 1 : .75 }}>{icon}</span><span>{label}</span>
             </button>
           ))}
         </div>

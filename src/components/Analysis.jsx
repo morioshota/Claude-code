@@ -16,6 +16,7 @@ import { earningsOf, fetchEarningsMoves, moveOf } from "../lib/earnings.js";
 import { fmtMoney, fmtPct, stopLossRuleOf } from "../lib/holdings.js";
 import { myTradesOf } from "../lib/portfolio.js";
 import { TYPES } from "../data/constants.js";
+import { SmallBtn } from "./parts.jsx";
 import {
   METRIC_GROUPS, METRIC_BY_KEY, ALL_METRIC_KEYS, RATING_LABEL, CHART_RANGES,
   fetchFundamentals, fetchChart, mergeMetrics, fmtMetric, inputHintOf, parseManual, toManualInput,
@@ -78,7 +79,7 @@ function PriceChart({ stock, color, reload }) {
     <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
       {CHART_RANGES.map((r) => (
         <button key={r.key} onClick={() => setRange(r.key)} style={{
-          all: "unset", cursor: "pointer", padding: "3px 10px", borderRadius: 7, fontSize: 11, fontWeight: 700,
+          all: "unset", cursor: "pointer", padding: "3px 10px", borderRadius: 8, fontSize: 12, fontWeight: 700,
           border: `1px solid ${range === r.key ? color : "#2a3050"}`,
           background: range === r.key ? `${color}1f` : "transparent",
           color: range === r.key ? color : "#6b7394",
@@ -91,10 +92,10 @@ function PriceChart({ stock, color, reload }) {
     return (
       <div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 8 }}>
-          <span style={{ fontFamily: "'DotGothic16', monospace", fontSize: 12, color: "#8b93b8", letterSpacing: 2 }}>株価推移</span>
+          <span style={{ fontSize: 12, color: "#8b93b8", fontWeight: 700 }}>株価推移</span>
           {rangeBar}
         </div>
-        <div style={{ height: 150, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, color: "#5b6284", border: "1px dashed #262d4d", borderRadius: 10 }}>
+        <div style={{ height: 150, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, color: "#8088ad", border: "1px dashed #262d4d", borderRadius: 10 }}>
           {state === "loading" ? "読み込み中…" : "この銘柄の株価データは取得できませんでした"}
         </div>
       </div>
@@ -173,8 +174,8 @@ function PriceChart({ stock, color, reload }) {
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 8, marginBottom: 8 }}>
         <div>
-          <div style={{ fontFamily: mono, fontSize: 11, color: "#8b93b8", letterSpacing: 2 }}>
-            株価推移 <span style={{ letterSpacing: 0, color: "#5b6284" }}>{h ? fmtDate(h[0], true) : `${fmtDate(last[0], true)} 時点`}</span>
+          <div style={{ fontSize: 12, color: "#8b93b8", fontWeight: 700 }}>
+            株価推移 <span style={{ letterSpacing: 0, color: "#8088ad" }}>{h ? fmtDate(h[0], true) : `${fmtDate(last[0], true)} 時点`}</span>
           </div>
           <div style={{ fontFamily: mono, fontSize: 22, color: "#f2f4ff", lineHeight: 1.2, fontVariantNumeric: "tabular-nums" }}>
             {fmtVal(shown[1])}
@@ -284,7 +285,7 @@ function PriceChart({ stock, color, reload }) {
         </svg>
       </div>
       {(trades.length > 0 || myLines.some((l) => !l.near)) && (
-        <div style={{ marginTop: 8, fontSize: 11.5, color: "#dfe4ff", lineHeight: 1.7, fontVariantNumeric: "tabular-nums" }}>
+        <div style={{ marginTop: 8, fontSize: 12, color: "#dfe4ff", lineHeight: 1.7, fontVariantNumeric: "tabular-nums" }}>
           {trades.slice(-4).map((t, k) => (
             <div key={k}><b style={{ color: t.kind === "buy" ? "#ffd166" : "#e2e8f0" }}>{t.kind === "buy" ? "買" : "売"}</b> <span style={{ color: "#8b93b8" }}>{fmtDate(t.date, true)}</span> {t.label} {t.shares.toLocaleString()}株 × {fmtVal(t.price)}{t.price < lo1 || t.price > hi1 ? <span style={{ fontSize: 10.5, color: "#8b93b8" }}>（値がグラフの外なので、端に表示）</span> : ""}</div>
           ))}
@@ -297,8 +298,8 @@ function PriceChart({ stock, color, reload }) {
         const fd = (d) => { const [, m, dd] = String(d).split("-"); return `${Number(m)}/${Number(dd)}`; };
         const mvText = (d) => {
           const m = moves[d], mv = moveOf(m);
-          if (!m) return <span style={{ color: "#5b6284" }}>値動きを取得中…</span>;
-          if (!mv) return <span style={{ color: "#5b6284" }}>{m.before ? "決算後の取引日がまだありません" : "前後の終値が取れませんでした"}</span>;
+          if (!m) return <span style={{ color: "#8088ad" }}>値動きを取得中…</span>;
+          if (!mv) return <span style={{ color: "#8088ad" }}>{m.before ? "決算後の取引日がまだありません" : "前後の終値が取れませんでした"}</span>;
           return (
             <>
               <span style={{ color: "#8b93b8" }}>{fd(m.before[0])}</span> {fmtVal(m.before[1])} → <span style={{ color: "#8b93b8" }}>{fd(m.after[0])}</span> {fmtVal(m.after[1])}
@@ -314,7 +315,7 @@ function PriceChart({ stock, color, reload }) {
               <span style={{ fontSize: 10.5, color: "#8b93b8" }}>決算をはさんだ値動き（前の取引日の終値 → 次の取引日の終値）</span>
               <div style={{ fontVariantNumeric: "tabular-nums" }}>{mvText(focusEarn)}</div>
             </div>
-            <button onClick={() => setShowList((v) => !v)} style={{ all: "unset", cursor: "pointer", fontSize: 11, color: "#ffd166", marginTop: 4 }}>
+            <button onClick={() => setShowList((v) => !v)} style={{ all: "unset", cursor: "pointer", fontSize: 12, color: "#ffd166", marginTop: 4 }}>
               {showList ? "▲ 一覧をとじる" : `▼ この期間の決算 ${earnIn.length}回の値動きを一覧で見る`}
             </button>
             {showList && (
@@ -324,7 +325,7 @@ function PriceChart({ stock, color, reload }) {
                   return (
                     <div key={d} onClick={() => setPick(d)} style={{ display: "grid", gridTemplateColumns: "auto 1fr auto", gap: 8, alignItems: "baseline", cursor: "pointer", padding: "4px 6px", borderRadius: 6, fontSize: 12, background: d === focusEarn ? "rgba(255,209,102,.08)" : "transparent", fontVariantNumeric: "tabular-nums" }}>
                       <span style={{ fontFamily: mono, color: "#ffd166" }}>{fmtDate(d, true)}</span>
-                      <span style={{ color: "#8b93b8", fontSize: 11, textAlign: "right" }}>{mv ? `${fmtVal(moves[d].before[1])} → ${fmtVal(moves[d].after[1])}` : "—"}</span>
+                      <span style={{ color: "#8b93b8", fontSize: 12, textAlign: "right" }}>{mv ? `${fmtVal(moves[d].before[1])} → ${fmtVal(moves[d].after[1])}` : "—"}</span>
                       <b style={{ color: "#dfe4ff", minWidth: 56, textAlign: "right" }}>{mv ? fmtPctSigned(mv.pct) : ""}</b>
                     </div>
                   );
@@ -334,8 +335,8 @@ function PriceChart({ stock, color, reload }) {
           </div>
         );
       })()}
-      <div style={{ fontSize: 10, color: "#5b6284", marginTop: 4, lineHeight: 1.6 }}>
-        {data.source}・終値ベース。グラフは事実の推移で、値上がり/値下がりの判定や売買の推奨はしていません
+      <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 4, lineHeight: 1.6 }}>
+        {data.source ? `${data.source}・` : ""}終値ベース。グラフは事実の推移で、値上がり/値下がりの判定や売買の推奨はしていません
       </div>
       <Help label="グラフの見方">
         なぞると日付と終値が出ます。「買」「売」は、あなたが記録した売買の日と値段です。撤退ライン・にげるライン・指値は、あなたが決めた値の位置です（株価は遅延データのため、実際の執行判断には使えません）。
@@ -363,17 +364,17 @@ function MetricCard({ metric, cell, currency, color }) {
   const text = cell ? fmtMetric(metric, cell.value, currency) : null;
   return (
     <div style={{
-      background: "#10142a", border: "1px solid #262d4d", borderRadius: 10,
+      background: "#10142a", border: "1px solid #2a3050", borderRadius: 10,
       padding: "9px 11px", borderLeft: `3px solid ${text ? color : "#2a3050"}`,
     }}>
-      <div style={{ fontSize: 10, color: "#8b93b8", display: "flex", alignItems: "center", gap: 5 }}>
+      <div style={{ fontSize: 10.5, color: "#8b93b8", display: "flex", alignItems: "center", gap: 5 }}>
         {metric.label}
-        {cell && cell.manual && <span style={{ fontSize: 8.5, color: "#fbbf24", border: "1px solid #fbbf2466", borderRadius: 4, padding: "0 3px" }}>手入力</span>}
+        {cell && cell.manual && <span style={{ fontSize: 10.5, color: "#fbbf24", border: "1px solid #fbbf2466", borderRadius: 4, padding: "0 3px" }}>手入力</span>}
       </div>
       <div style={{ fontFamily: "'DotGothic16', monospace", fontSize: text ? 19 : 14, color: text ? "#f2f4ff" : "#3f4666", lineHeight: 1.35, marginTop: 1 }}>
         {text || "—"}
       </div>
-      <div style={{ fontSize: 9, color: "#5b6284" }}>{metric.sub}</div>
+      <div style={{ fontSize: 10.5, color: "#8088ad" }}>{metric.sub}</div>
     </div>
   );
 }
@@ -387,7 +388,7 @@ function ManualEditor({ stock, currency, onSave, onClose }) {
     ALL_METRIC_KEYS.forEach((k) => { o[k] = toManualInput(METRIC_BY_KEY[k], cur[k]); });
     return o;
   });
-  const input = { width: "100%", boxSizing: "border-box", background: "#0b0e1d", border: "1px solid #2a3050", borderRadius: 7, color: "#eef1ff", padding: "6px 8px", fontSize: 12.5, outline: "none" };
+  const input = { width: "100%", boxSizing: "border-box", background: "#0b0e1d", border: "1px solid #2a3050", borderRadius: 8, color: "#eef1ff", padding: "6px 8px", fontSize: 13, outline: "none" };
 
   const save = () => {
     const out = {};
@@ -402,8 +403,8 @@ function ManualEditor({ stock, currency, onSave, onClose }) {
   };
 
   return (
-    <div style={{ background: "#141830", border: "1px solid #3b4470", borderRadius: 12, padding: 14, marginBottom: 12 }}>
-      <div style={{ fontFamily: "'DotGothic16', monospace", fontSize: 12, color: "#fbbf24", letterSpacing: 2, marginBottom: 4 }}>
+    <div style={{ background: "#141830", border: "1px solid #3b4470", borderRadius: 14, padding: 14, marginBottom: 12 }}>
+      <div style={{ fontSize: 12, color: "#fbbf24", fontWeight: 700, marginBottom: 4 }}>
         ✏️ 指標を手入力
       </div>
       <div style={{ fontSize: 10.5, color: "#8b93b8", lineHeight: 1.6, marginBottom: 10 }}>
@@ -412,11 +413,11 @@ function ManualEditor({ stock, currency, onSave, onClose }) {
       </div>
       {METRIC_GROUPS.map((g) => (
         <div key={g.key} style={{ marginBottom: 10 }}>
-          <div style={{ fontSize: 10.5, color: "#6b7394", marginBottom: 5 }}>{g.icon} {g.label}</div>
+          <div style={{ fontSize: 10.5, color: "#8b93b8", marginBottom: 5 }}>{g.icon} {g.label}</div>
           <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))" }}>
             {g.metrics.map((m) => (
               <div key={m.key}>
-                <label style={{ fontSize: 10, color: "#8b93b8", display: "block", marginBottom: 2 }}>
+                <label style={{ fontSize: 10.5, color: "#8b93b8", display: "block", marginBottom: 2 }}>
                   {m.label} <span style={{ color: "#4a5170" }}>{inputHintOf(m)}</span>
                 </label>
                 <input
@@ -429,7 +430,7 @@ function ManualEditor({ stock, currency, onSave, onClose }) {
         </div>
       ))}
       <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
-        <button onClick={save} style={{ all: "unset", cursor: "pointer", background: "#4ade80", color: "#052e16", fontWeight: 800, borderRadius: 9, padding: "8px 18px", fontSize: 12.5 }}>保存する</button>
+        <button onClick={save} style={{ all: "unset", cursor: "pointer", background: "#4ade80", color: "#052e16", fontWeight: 800, borderRadius: 10, padding: "8px 18px", fontSize: 13 }}>保存する</button>
         <button onClick={onClose} style={{ ...btnStyle("#8b93b8"), padding: "8px 14px", fontSize: 12 }}>やめる</button>
       </div>
     </div>
@@ -462,8 +463,8 @@ export function AnalysisPanel({ stock, onSaveFundamentals, rank = 0 }) {
   const rating = auto && auto.analystRating ? RATING_LABEL[String(auto.analystRating).toLowerCase()] || auto.analystRating : null;
   const hasMarketView = auto && (Number.isFinite(auto.targetPrice) || rating);
 
-  const section = { background: "#141830", border: "1px solid #262d4d", borderRadius: 12, padding: 14, marginBottom: 12 };
-  const head = { fontFamily: "'DotGothic16', monospace", fontSize: 12, color: "#8b93b8", letterSpacing: 2, marginBottom: 10 };
+  const section = { background: "#141830", border: "1px solid #2a3050", borderRadius: 14, padding: 14, marginBottom: 12 };
+  const head = { fontSize: 12, color: "#8b93b8", fontWeight: 700, marginBottom: 10 };
 
   return (
     <div>
@@ -491,25 +492,25 @@ export function AnalysisPanel({ stock, onSaveFundamentals, rank = 0 }) {
           <div style={{ display: "flex", gap: 20, flexWrap: "wrap" }}>
             {Number.isFinite(auto.targetPrice) && (
               <div>
-                <div style={{ fontSize: 10, color: "#8b93b8" }}>アナリスト目標株価（平均）</div>
-                <div style={{ fontFamily: "'DotGothic16', monospace", fontSize: 19, color: "#c7cdec" }}>
+                <div style={{ fontSize: 10.5, color: "#8b93b8" }}>アナリスト目標株価（平均）</div>
+                <div style={{ fontFamily: "'DotGothic16', monospace", fontSize: 18, color: "#c7cdec" }}>
                   {currency === "JPY" ? `${Math.round(auto.targetPrice).toLocaleString("ja-JP")}円` : `$${auto.targetPrice.toFixed(2)}`}
                 </div>
               </div>
             )}
             {rating && (
               <div>
-                <div style={{ fontSize: 10, color: "#8b93b8" }}>アナリスト評価</div>
-                <div style={{ fontFamily: "'DotGothic16', monospace", fontSize: 19, color: "#c7cdec" }}>
+                <div style={{ fontSize: 10.5, color: "#8b93b8" }}>アナリスト評価</div>
+                <div style={{ fontFamily: "'DotGothic16', monospace", fontSize: 18, color: "#c7cdec" }}>
                   {rating}
                   {Number.isFinite(auto.analystCount) && (
-                    <span style={{ fontSize: 11, color: "#6b7394", marginLeft: 6 }}>（{auto.analystCount}人）</span>
+                    <span style={{ fontSize: 12, color: "#8b93b8", marginLeft: 6 }}>（{auto.analystCount}人）</span>
                   )}
                 </div>
               </div>
             )}
           </div>
-          <div style={{ fontSize: 10, color: "#8b93b8", lineHeight: 1.7, marginTop: 10, background: "#0b0e1d", borderRadius: 8, padding: "8px 10px" }}>
+          <div style={{ fontSize: 10.5, color: "#8b93b8", lineHeight: 1.7, marginTop: 10, background: "#0b0e1d", borderRadius: 8, padding: "8px 10px" }}>
             ⚠️ これは<b style={{ color: "#c7cdec" }}>証券アナリストなど第三者の意見</b>であり、この図鑑からの売買推奨ではありません。
             外れることもよくあります。あなた自身の仮説と「にげるタイミング」で判断してください。
           </div>
@@ -522,21 +523,15 @@ export function AnalysisPanel({ stock, onSaveFundamentals, rank = 0 }) {
       ) : (
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 12 }}>
           <button onClick={() => setEditing(true)} style={{ ...btnStyle("#fbbf24"), padding: "7px 12px", fontSize: 12 }}>✏️ 指標を手入力</button>
-          <button
-            onClick={() => { if (!loading) setReload((n) => n + 1); }}
-            title="キャッシュを無視して取り直します"
-            style={{ ...btnStyle("#60a5fa"), padding: "7px 12px", fontSize: 12, opacity: loading ? 0.5 : 1 }}
-          >
-            {loading ? "🔄 更新中…" : "🔄 更新"}
-          </button>
-          <span style={{ fontSize: 10.5, color: "#5b6284" }}>
+          <SmallBtn disabled={loading} onClick={() => setReload((n) => n + 1)} title="キャッシュを無視して取り直します">{loading ? "🔄 取得中…" : "🔄 更新"}</SmallBtn>
+          <span style={{ fontSize: 10.5, color: "#8088ad" }}>
             {loading ? "指標を取得中…" : `${filled}/${ALL_METRIC_KEYS.length}項目を表示中${auto ? "" : "（自動取得なし・手入力のみ）"}`}
           </span>
         </div>
       )}
 
-      <div style={{ fontSize: 10, color: "#3f4666", lineHeight: 1.8 }}>
-        数値は{auto ? `${auto.source}および` : ""}あなたの手入力によるもので、遅延・誤差があります。
+      <div style={{ fontSize: 10.5, color: "#8088ad", lineHeight: 1.7 }}>
+        数値は{auto && auto.source ? `${auto.source}および` : ""}あなたの手入力によるもので、遅延・誤差があります。
         このアプリは指標の良し悪しを判定しません（割安・割高の色分けもしていません）。投資判断はご自身の責任でお願いします。
       </div>
     </div>
@@ -586,7 +581,7 @@ export function AnalysisView({ stocks, onSelect }) {
       <div>
       <TotalPnl stocks={stocks} quotes={quotes} loading={loading} />
       <AssetHistory stocks={stocks} onSelect={onSelect} />
-      <div style={{ textAlign: "center", padding: "50px 20px", color: "#5b6284", border: "2px dashed #2a3050", borderRadius: 16, fontSize: 13, lineHeight: 2 }}>
+      <div style={{ textAlign: "center", padding: "50px 20px", color: "#8088ad", border: "2px dashed #2a3050", borderRadius: 18, fontSize: 13, lineHeight: 2 }}>
         <div style={{ fontSize: 34, marginBottom: 8 }}>📊</div>
         まだ銘柄がありません。図鑑で登録すると、ここで指標を見比べられます
       </div>
@@ -607,7 +602,7 @@ export function AnalysisView({ stocks, onSelect }) {
     return cb.value - ca.value; // 大きい順(並べ替えは見比べのためで、良し悪しの評価ではない)
   });
 
-  const th = { fontSize: 11, color: "#8b93b8", fontWeight: 700, padding: "8px 6px", textAlign: "right", verticalAlign: "bottom", lineHeight: 1.4 };
+  const th = { fontSize: 12, color: "#8b93b8", fontWeight: 700, padding: "8px 6px", textAlign: "right", verticalAlign: "bottom", lineHeight: 1.4 };
   const td = { padding: "7px 6px", textAlign: "right" };
   const val = { fontWeight: 700, color: "#dfe4ff" }, none = <span style={{ fontSize: 13, color: "#3f4666" }}>—</span>;
   const isTarget = grp.key === "target";
@@ -617,26 +612,20 @@ export function AnalysisView({ stocks, onSelect }) {
       <TotalPnl stocks={stocks} quotes={quotes} loading={loading} />
       <AssetHistory stocks={stocks} onSelect={onSelect} />
       <div style={{ display: "flex", gap: 10, alignItems: "center", margin: "18px 0 8px" }}>
-        <div style={{ flex: 1, fontFamily: "'DotGothic16', monospace", fontSize: 15, color: "#f2f4ff" }}>📊 見比べ表</div>
-        <button
-          onClick={() => { if (!loading) setReload((n) => n + 1); }}
-          title="キャッシュを無視して全銘柄を取り直します"
-          style={{ ...btnStyle("#60a5fa"), padding: "7px 12px", fontSize: 12, whiteSpace: "nowrap", opacity: loading ? 0.5 : 1 }}
-        >
-          {loading ? "🔄 更新中…" : "🔄 更新"}
-        </button>
+        <div style={{ flex: 1, fontSize: 13, color: "#60a5fa", fontWeight: 700 }}>📊 見比べ表</div>
+        <SmallBtn disabled={loading} onClick={() => setReload((n) => n + 1)} title="キャッシュを無視して取り直します">{loading ? "🔄 取得中…" : "🔄 更新"}</SmallBtn>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 6, marginBottom: 8 }}>
         {COMPARE_GROUPS.map((g) => {
           const on = g.key === grp.key;
-          return <button key={g.key} aria-pressed={on} onClick={() => chooseGroup(g.key)} style={{ all: "unset", cursor: "pointer", textAlign: "center", boxSizing: "border-box", padding: "7px 2px", borderRadius: 9, fontSize: 12, fontWeight: 700, whiteSpace: "nowrap", border: `1.5px solid ${on ? "#60a5fa" : "#252b48"}`, background: on ? "#60a5fa1f" : "transparent", color: on ? "#bfdbfe" : "#8b93b8" }}>{g.label}</button>;
+          return <button key={g.key} aria-pressed={on} onClick={() => chooseGroup(g.key)} style={{ all: "unset", cursor: "pointer", textAlign: "center", boxSizing: "border-box", padding: "7px 2px", borderRadius: 10, fontSize: 12, fontWeight: 700, whiteSpace: "nowrap", border: `1.5px solid ${on ? "#60a5fa" : "#252b48"}`, background: on ? "#60a5fa1f" : "transparent", color: on ? "#bfdbfe" : "#8b93b8" }}>{g.label}</button>;
         })}
       </div>
-      <SectionFx rank={PAGE_FX_RANK} color="#60a5fa" style={{ border: "1px solid #262d4d", borderRadius: 12, background: "#10142a" }}>
+      <SectionFx rank={PAGE_FX_RANK} color="#60a5fa" style={{ border: "1px solid #2a3050", borderRadius: 14, background: "#10142a" }}>
         <table data-compare style={{ borderCollapse: "collapse", width: "100%", tableLayout: "fixed" }}>
           <colgroup><col style={{ width: "37%" }} /><col /><col /><col /></colgroup>
           <thead>
-            <tr style={{ borderBottom: "1px solid #262d4d" }}>
+            <tr style={{ borderBottom: "1px solid #2a3050" }}>
               <th style={{ ...th, textAlign: "left", paddingLeft: 10, cursor: "pointer" }} onClick={() => setSortKey("no")}>銘柄</th>
               {grp.cols.map((k) => (
                 <th key={k} style={{ ...th, cursor: "pointer", color: sortKey === k ? "#ffd166" : "#8b93b8" }} onClick={() => setSortKey(sortKey === k ? "no" : k)}>
@@ -660,8 +649,8 @@ export function AnalysisView({ stocks, onSelect }) {
                     <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
                       <Creature stock={s} size={26} shadow={false} />
                       <div style={{ minWidth: 0, flex: 1 }}>
-                        <div style={{ fontSize: 12.5, color: "#f2f4ff", fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.name}</div>
-                        <div style={{ fontSize: 9.5, color: "#5b6284" }}>{s.code}</div>
+                        <div style={{ fontSize: 13, color: "#f2f4ff", fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.name}</div>
+                        <div style={{ fontSize: 10.5, color: "#8088ad" }}>{s.code}</div>
                       </div>
                     </div>
                   </td>
@@ -671,7 +660,7 @@ export function AnalysisView({ stocks, onSelect }) {
                     return (
                       <td key={k} style={td}>
                         {txt ? <Fit max={13.5} style={val}>{txt}</Fit> : none}
-                        {txt && cell.manual && <span style={{ fontSize: 9, color: "#fbbf24" }}>手入力</span>}
+                        {txt && cell.manual && <span style={{ fontSize: 10.5, color: "#fbbf24" }}>手入力</span>}
                       </td>
                     );
                   })}
@@ -688,7 +677,7 @@ export function AnalysisView({ stocks, onSelect }) {
         </table>
       </SectionFx>
       {isTarget ? (
-        <div style={{ fontSize: 10, color: "#8b93b8", lineHeight: 1.7, marginTop: 10, background: "#0b0e1d", borderRadius: 8, padding: "8px 10px" }}>
+        <div style={{ fontSize: 10.5, color: "#8b93b8", lineHeight: 1.7, marginTop: 10, background: "#0b0e1d", borderRadius: 8, padding: "8px 10px" }}>
           ⚠️ 目標株価は<b style={{ color: "#c7cdec" }}>証券アナリストなど第三者の意見</b>（平均）で、この図鑑からの売買推奨ではありません。外れることもよくあります。
           「差」は、目標株価 − 今の参考株価（遅延）の金額と、今の株価に対する％です。
         </div>
@@ -697,7 +686,7 @@ export function AnalysisView({ stocks, onSelect }) {
           見出しをタップすると数値の大きい順に並びます（もう一度押すと図鑑No.順）。取れない指標は「—」、あなたが入れた値には「手入力」と付きます。行をタップすると銘柄の詳細が開きます。
         </Help>
       )}
-      <div style={{ fontSize: 10, color: "#6b7394", marginTop: 8, lineHeight: 1.8 }}>
+      <div style={{ fontSize: 10.5, color: "#8b93b8", marginTop: 8, lineHeight: 1.8 }}>
         並び順は数値の大小によるもので、銘柄の優劣やおすすめ順ではありません。
         指標はYahoo Financeの遅延データとあなたの手入力によるもので、誤差があります。
         このアプリは指標の良し悪しを判定しません。投資判断はご自身の責任でお願いします。

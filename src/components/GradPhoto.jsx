@@ -17,7 +17,7 @@ import { TYPES } from "../data/constants.js";
 import { calcLevel, stageOf } from "../lib/stock.js";
 import { specialsVersion } from "../lib/specials.js";
 import { daysBetween } from "../lib/trade.js";
-import { hashStr } from "../lib/util.js";
+import { hashStr, ymd } from "../lib/util.js";
 
 const W = 240, H = 170;
 const cache = new Map();
@@ -108,7 +108,7 @@ export function GradPhoto({ stock }) {
           {url && <img src={url} alt={`${stock.name}の卒業写真`} style={{ display: "block", width: "100%", height: "100%", imageRendering: "pixelated" }} />}
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontFamily: mono, fontSize: 12, color: "#5c4638", padding: "7px 14px 2px" }}>
-          <span>{stock.soldAt ? stock.soldAt.split("-").map(Number).join(".") : "日付なし"} そつぎょう</span>
+          <span>{stock.soldAt ? ymd(stock.soldAt) : "日付なし"} そつぎょう</span>
           {days !== null && <span>{days}日いっしょ</span>}
         </div>
       </div>

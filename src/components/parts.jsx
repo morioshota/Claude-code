@@ -1,0 +1,37 @@
+/* 画面をそろえるための共通の形(2026-12末・オーナー要望「UIの統一」)。
+   枠=Box / 数字の行=Row / 見ている日の帯=DayBar / 小さいボタン=SmallBtn(更新・最新に戻す・すべて見る…) / 開け閉め=FoldBtn(金の文字)。
+   新しい画面はここから組む。見出しは太字13px、大きい数字だけドット文字 */
+import { Fit } from "./ui.jsx";
+import { SectionFx, PAGE_FX_RANK } from "./SectionFx.jsx";
+import { ymd } from "../lib/util.js";
+
+export const mono = "'DotGothic16', ui-monospace, monospace";
+export const GOLD = "#ffd166", PLUS = "#7dd3fc", MINUS = "#c4b5fd", MUTED = "#8b93b8";
+export const signCol = (v) => (v >= 0 ? PLUS : MINUS); // ＋/−は空色/薄紫(赤緑にしない)
+
+export const Box = ({ title, color, children, extra, ...rest }) => (
+  <SectionFx rank={PAGE_FX_RANK} color={color} className="kzGlassPanel" style={{ borderRadius: 14, padding: "12px 14px", marginBottom: 12 }} {...rest}>
+    {title && <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, minHeight: 28, marginBottom: 6 }}><span style={{ fontSize: 13, fontWeight: 700, color }}>{title}</span>{extra}</div>}
+    {children}
+  </SectionFx>
+);
+export const Row = ({ label, children, color = "#f2f4ff" }) => (
+  <div style={{ display: "grid", gridTemplateColumns: "auto minmax(0,1fr)", gap: 8, alignItems: "baseline", fontSize: 13, marginTop: 3 }}>
+    <span style={{ color: MUTED }}>{label}</span><div data-row={label} style={{ textAlign: "right", minWidth: 0 }}><Fit max={13} style={{ color, fontWeight: 700 }}>{children}</Fit></div>
+  </div>
+);
+/* 枠のいちばん上の大きい数字 */
+export const Big = ({ label, children }) => <><div style={{ fontSize: 12, color: MUTED }}>{label}</div><Fit max={25} style={{ fontFamily: mono, color: "#f2f4ff" }}>{children}</Fit></>;
+export const SmallBtn = ({ color = GOLD, style, ...rest }) => (
+  <button {...rest} style={{ appearance: "none", font: "inherit", cursor: "pointer", flexShrink: 0, whiteSpace: "nowrap", fontSize: 12, fontWeight: 700, padding: "5px 11px", borderRadius: 999, border: `1px solid ${color}77`, background: `${color}14`, color, opacity: rest.disabled ? 0.5 : 1, ...style }} />
+);
+export const FoldBtn = ({ open, label, close = "たたむ", onClick, style, ...rest }) => (
+  <button {...rest} aria-expanded={open} onClick={(e) => { e.stopPropagation(); onClick(); }} style={{ appearance: "none", font: "inherit", border: 0, background: "none", cursor: "pointer", color: GOLD, fontSize: 12, fontWeight: 700, padding: "9px 10px 5px 0", ...style }}>{open ? <>▲ {close}</> : <>▼ {label}</>}</button>
+);
+/* 見ている日と「最新に戻す」。出し入れしても高さが変わらないように、隠すときも場所は残す */
+export const DayBar = ({ date, latest, onReset, note = "" }) => (
+  <div data-day-bar style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, minHeight: 28, marginTop: 6 }}>
+    <span style={{ fontSize: 13, color: latest ? MUTED : GOLD, fontWeight: 700 }}>📅 {ymd(date)}{latest ? "（最新）" : " の状態"}{note}</span>
+    <SmallBtn onClick={onReset} tabIndex={latest ? -1 : 0} style={{ visibility: latest ? "hidden" : "visible" }}>↩ 最新に戻す</SmallBtn>
+  </div>
+);

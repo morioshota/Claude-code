@@ -52,16 +52,16 @@ function MdView({ text }) {
       continue;
     }
     if (line.startsWith("### ")) out.push(<div key={i} style={{ fontSize: 13, fontWeight: 800, color: "#c7cdec", margin: "10px 0 2px" }}>{line.slice(4)}</div>);
-    else if (line.startsWith("## ")) out.push(<div key={i} style={{ fontSize: 13.5, fontWeight: 800, color: "#ffd166", margin: "12px 0 3px", borderLeft: "3px solid #ffd166", paddingLeft: 8 }}>{line.slice(3)}</div>);
+    else if (line.startsWith("## ")) out.push(<div key={i} style={{ fontSize: 13, fontWeight: 800, color: "#ffd166", margin: "12px 0 3px", borderLeft: "3px solid #ffd166", paddingLeft: 8 }}>{line.slice(3)}</div>);
     else if (line.startsWith("# ")) out.push(<div key={i} style={{ fontSize: 15, fontWeight: 800, color: "#f2f4ff", margin: "4px 0 6px" }}>{line.slice(2)}</div>);
     else if (/^\s*([-・*]|\d+\.)\s+/.test(line)) out.push(
-      <div key={i} style={{ fontSize: 12.5, color: "#dfe4ff", lineHeight: 1.7, paddingLeft: 14, position: "relative" }}>
-        <span style={{ position: "absolute", left: 0, color: "#6b7394" }}>▸</span>
+      <div key={i} style={{ fontSize: 13, color: "#dfe4ff", lineHeight: 1.7, paddingLeft: 14, position: "relative" }}>
+        <span style={{ position: "absolute", left: 0, color: "#8b93b8" }}>▸</span>
         {inlineBold(line.replace(/^\s*([-・*]|\d+\.)\s+/, ""), `b${i}`)}
       </div>
     );
     else if (line.trim() === "") out.push(<div key={i} style={{ height: 6 }} />);
-    else out.push(<div key={i} style={{ fontSize: 12.5, color: "#dfe4ff", lineHeight: 1.7 }}>{inlineBold(line, `p${i}`)}</div>);
+    else out.push(<div key={i} style={{ fontSize: 13, color: "#dfe4ff", lineHeight: 1.7 }}>{inlineBold(line, `p${i}`)}</div>);
     i++;
   }
   return <div>{out}</div>;
@@ -294,7 +294,7 @@ function TypeChip({ typeKey, small }) {
 
 function StatusBadge({ status }) {
   const s = STATUSES[status] || STATUSES.watch;
-  return <span style={{ display: "inline-flex", alignItems: "center", gap: 4, color: s.color, fontSize: 11, fontWeight: 700 }}>{s.icon} {s.label}</span>;
+  return <span style={{ display: "inline-flex", alignItems: "center", gap: 4, color: s.color, fontSize: 12, fontWeight: 700 }}>{s.icon} {s.label}</span>;
 }
 
 function Gauge({ value, max, color }) {
@@ -308,7 +308,7 @@ function Gauge({ value, max, color }) {
 
 const btnStyle = (color) => ({
   all: "unset", cursor: "pointer", border: `1.5px solid ${color}88`, color,
-  borderRadius: 10, padding: "8px 14px", fontSize: 12.5, fontWeight: 700,
+  borderRadius: 10, padding: "8px 14px", fontSize: 13, fontWeight: 700,
 });
 
 /* ---- 押し込めるボタン ----
@@ -376,7 +376,7 @@ function FilterChip({ active, onClick, color, children }) {
       padding: "5px 12px", borderRadius: 999,
       border: `1.5px solid ${active ? color : "#252b48"}`,
       background: active ? `${color}26` : "#ffffff08",
-      color: active ? color : "#6b7394", fontSize: 11.5, fontWeight: 700,
+      color: active ? color : "#6b7394", fontSize: 12, fontWeight: 700,
       whiteSpace: "nowrap", "--kzBtnShadow": active ? `${color}55` : "#00000066",
     }}>
       {children}
@@ -403,9 +403,9 @@ function Fit({ children, max = 15, style }) {
 function Help({ label = "見方", children, style }) {
   const [open, setOpen] = useState(false);
   return (
-    <div style={{ fontSize: 10, color: "#8b93b8", lineHeight: 1.7, ...style }}>
+    <div style={{ fontSize: 10.5, color: "#8b93b8", lineHeight: 1.7, ...style }}>
       <button onClick={(e) => { e.stopPropagation(); setOpen(!open); }} aria-expanded={open} style={{ all: "unset", cursor: "pointer", color: "#8b93b8", fontSize: 10.5, padding: "3px 0" }}>
-        <span style={{ display: "inline-block", width: 14, height: 14, lineHeight: "14px", textAlign: "center", borderRadius: "50%", border: "1px solid #4a5480", fontSize: 9.5, marginRight: 5 }}>？</span>{label}{open ? " ▲" : ""}
+        <span style={{ display: "inline-block", width: 14, height: 14, lineHeight: "14px", textAlign: "center", borderRadius: "50%", border: "1px solid #4a5480", fontSize: 10.5, marginRight: 5 }}>？</span>{label}{open ? " ▲" : ""}
       </button>
       {open && <div style={{ background: "#0b0e1d", borderRadius: 8, padding: "7px 10px", marginTop: 2 }}>{children}</div>}
     </div>

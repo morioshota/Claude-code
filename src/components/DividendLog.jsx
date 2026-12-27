@@ -2,11 +2,12 @@
    受け取った日と受取額(税引き後)を1件ずつ記録する。合計は💰始めてからの損益に足される(lib/dividends.js)。
    方針(CLAUDE.md): 受け取った事実の記録のみ。利回りの判定・推奨はしない。研究Lv・鮮度にも関わらない */
 import { useState } from "react";
-import { btnStyle } from "./ui.jsx";
+import { btnStyle, Help } from "./ui.jsx";
 import { today, uid, ymd } from "../lib/util.js";
 import { fmtMoney } from "../lib/holdings.js";
 import { currencyOf } from "../lib/trade.js";
 import { dividendsOf, dividendTotalOf, sharesOn, netDividend } from "../lib/dividends.js";
+import { FoldBtn } from "./parts.jsx";
 
 const mono = "'DotGothic16', ui-monospace, monospace";
 const FOLD = 3;
@@ -51,8 +52,8 @@ export function DividendLog({ stock, onSave }) {
   const unit = cur === "JPY" ? "円" : "ドル";
 
   return (
-    <div style={{ background: "#141830", border: "1px solid #262d4d", borderRadius: 12, padding: 14, marginBottom: 12 }}>
-      <div style={{ fontFamily: mono, fontSize: 12, color: "#4ade80", letterSpacing: 2, marginBottom: 6 }}>💴 配当の記録<span style={{ fontFamily: "inherit", fontSize: 10, color: "#5b6284", letterSpacing: 0, marginLeft: 8 }}>受け取った配当・税引き後</span></div>
+    <div style={{ background: "#141830", border: "1px solid #2a3050", borderRadius: 14, padding: 14, marginBottom: 12 }}>
+      <div style={{ fontSize: 12, color: "#4ade80", fontWeight: 700, marginBottom: 6 }}>💴 配当の記録<span style={{ fontFamily: "inherit", fontSize: 10.5, color: "#8088ad", letterSpacing: 0, marginLeft: 8 }}>受け取った配当・税引き後</span></div>
       <div style={{ fontSize: 12, color: "#c7cdec", marginBottom: 8 }}>
         {list.length ? <>受け取った合計 <b style={{ color: "#f2f4ff" }}>{fmtMoney(dividendTotalOf(stock), cur)}</b>（{list.length}回）</> : "まだ記録がありません"}
       </div>
@@ -67,7 +68,7 @@ export function DividendLog({ stock, onSave }) {
           <input id="kz-div-amount" style={input} inputMode="decimal" placeholder={cur === "JPY" ? "例: 7970" : "例: 12.34"} value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value, calc: null })} />
 
           {!form.calc ? (
-            <button onClick={() => setCalc({ per: "", shares: String(sharesOn(stock, form.date) || "") })} style={{ all: "unset", cursor: "pointer", fontSize: 11.5, color: "#7dd3fc", padding: "8px 0 2px" }}>🧮 1株あたりの配当から計算する</button>
+            <button onClick={() => setCalc({ per: "", shares: String(sharesOn(stock, form.date) || "") })} style={{ all: "unset", cursor: "pointer", fontSize: 12, color: "#7dd3fc", padding: "8px 0 2px" }}>🧮 1株あたりの配当から計算する</button>
           ) : (
             <div style={{ borderTop: "1px dashed #2a3050", marginTop: 10, paddingTop: 8 }}>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
@@ -76,15 +77,15 @@ export function DividendLog({ stock, onSave }) {
               </div>
               <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
                 {ACCOUNTS.map(([k, l]) => (
-                  <button key={k} onClick={() => changeAccount(k)} style={{ all: "unset", cursor: "pointer", fontSize: 11.5, borderRadius: 999, padding: "4px 12px", border: `1px solid ${account === k ? "#4ade80" : "#2a3050"}`, color: account === k ? "#4ade80" : "#8b93b8" }}>{l}</button>
+                  <button key={k} onClick={() => changeAccount(k)} style={{ all: "unset", cursor: "pointer", fontSize: 12, borderRadius: 999, padding: "4px 12px", border: `1px solid ${account === k ? "#4ade80" : "#2a3050"}`, color: account === k ? "#4ade80" : "#8b93b8" }}>{l}</button>
                 ))}
               </div>
-              <div style={{ fontSize: 10, color: "#5b6284", marginTop: 6, lineHeight: 1.6 }}>
+              <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 6, lineHeight: 1.6 }}>
                 計算した額が上の「受取額」に入ります。税額は目安です（特定口座 20.315%{cur === "JPY" ? "、NISA 0%" : "と米国の10%、NISAは米国の10%だけ"}）。株数は配当の権利が決まった日の株数に、金額は証券会社の明細に合わせて直してください
               </div>
             </div>
           )}
-          {err && <div style={{ fontSize: 11.5, color: "#fca5a5", marginTop: 6 }}>⚠ {err}</div>}
+          {err && <div style={{ fontSize: 12, color: "#fca5a5", marginTop: 6 }}>⚠ {err}</div>}
           <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
             <button onClick={submit} style={{ all: "unset", cursor: "pointer", background: "#4ade80", color: "#03210f", fontWeight: 800, fontSize: 12, borderRadius: 8, padding: "8px 14px" }}>{form.editId ? "直す" : "記録する"}</button>
             <button onClick={() => setForm(null)} style={{ ...btnStyle("#8b93b8"), padding: "7px 12px", fontSize: 12 }}>やめる</button>
@@ -95,24 +96,22 @@ export function DividendLog({ stock, onSave }) {
       {list.length > 0 && (
         <div style={{ marginTop: 6 }}>
           {(openAll ? list : list.slice(0, FOLD)).map((d) => (
-            <div key={d.id} data-dividend style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 8, alignItems: "center", padding: "6px 0", borderBottom: "1px dashed #262d4d", fontSize: 12.5, color: "#dfe4ff" }}>
-              <span><span style={{ fontFamily: mono, color: "#6b7394", marginRight: 8 }}>{ymd(d.date)}</span>{fmtMoney(Number(d.amount), cur)}</span>
+            <div key={d.id} data-dividend style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 8, alignItems: "center", padding: "6px 0", borderBottom: "1px dashed #262d4d", fontSize: 13, color: "#dfe4ff" }}>
+              <span><span style={{ color: "#8b93b8", fontVariantNumeric: "tabular-nums", marginRight: 8 }}>{ymd(d.date)}</span>{fmtMoney(Number(d.amount), cur)}</span>
               <span style={{ display: "flex", gap: 2 }}>
                 <button onClick={() => edit(d)} title="この配当を直す" style={{ all: "unset", cursor: "pointer", color: "#8b93b8", fontSize: 13, padding: "2px 6px" }}>✏️</button>
-                <button onClick={() => remove(d)} title="この配当を消す" style={{ all: "unset", cursor: "pointer", color: "#5b6284", fontSize: 14, padding: "2px 6px" }}>✕</button>
+                <button onClick={() => remove(d)} title="この配当を消す" style={{ all: "unset", cursor: "pointer", color: "#8088ad", fontSize: 15, padding: "2px 6px" }}>✕</button>
               </span>
             </div>
           ))}
           {list.length > FOLD && (
-            <button onClick={() => setOpenAll((v) => !v)} style={{ all: "unset", cursor: "pointer", display: "block", width: "100%", textAlign: "center", fontSize: 11.5, color: "#ffd166", padding: "7px 0 2px" }}>
-              {openAll ? "▲ たたむ（新しい3件だけ）" : `▼ すべて表示（ほか${list.length - FOLD}件・全${list.length}件）`}
-            </button>
+            <FoldBtn open={openAll} label={`すべて表示（ほか${list.length - FOLD}件・全${list.length}件）`} close="たたむ" onClick={() => setOpenAll((v) => !v)} />
           )}
         </div>
       )}
-      <div style={{ fontSize: 10, color: "#5b6284", marginTop: 8, lineHeight: 1.6 }}>
+      <Help label="配当の記録について" style={{ marginTop: 6 }}>
         ここの合計が、📊分析の「💰 始めてからの損益」に足されます。{cur === "USD" && "ドルの銘柄はドルで記録してください（円で受け取ったときは、そのときのレートでドルに直した額）。"}
-      </div>
+      </Help>
     </div>
   );
 }

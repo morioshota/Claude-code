@@ -11,7 +11,7 @@ const open = async (w) => { const page = await openApp({ stocks, width: w }); aw
 await runAll([
   ["今日の損益に、円とドルの合計(円換算)が出る。分析の保有資産の合計とも同じ・幅320でもはみ出さない", async () => {
     const page = await open(320);
-    await page.locator("[data-fold]").first().getByRole("button", { name: "保有資産をくわしく" }).click();
+    await page.locator("[data-stock-top]").getByLabel("保有資産をくわしく").click(); await page.getByText("ドルの銘柄").first().waitFor();
     const a = await page.locator("[data-comb-day]").innerText();
     assert.match(a, /\+28,000円/); // 円 (1000+100)株×20円=22,000 ＋ ドル 2株×$20×150円=6,000
     assert.match(a, /日本 12\/24・米国 12\/24/);

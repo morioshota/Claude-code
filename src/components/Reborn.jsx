@@ -39,11 +39,11 @@ export function RebornSection({ stock, onPatch }) {
   };
 
   return (
-    <div style={{ background: "#141830", border: "1px solid #3a2a55", borderRadius: 12, padding: 14, marginBottom: 12 }}>
-      <div style={{ fontFamily: mono, fontSize: 12, color: "#8b93b8", letterSpacing: 2, marginBottom: 8 }}>
-        🔮 転生<span style={{ fontFamily: "inherit", fontSize: 10, color: "#5b6284", letterSpacing: 0, marginLeft: 8 }}>調査でためたポイントで引き直す</span>
+    <div style={{ background: "#141830", border: "1px solid #3a2a55", borderRadius: 14, padding: 14, marginBottom: 12 }}>
+      <div style={{ fontSize: 12, color: "#8b93b8", fontWeight: 700, marginBottom: 8 }}>
+        🔮 転生<span style={{ fontFamily: "inherit", fontSize: 10.5, color: "#8088ad", letterSpacing: 0, marginLeft: 8 }}>調査でためたポイントで引き直す</span>
       </div>
-      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "#aab2d5", marginBottom: 3 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#aab2d5", marginBottom: 3 }}>
         <span>転生ポイント（メモ+1・調査記録+3）</span>
         <span style={{ fontFamily: mono, color: pt >= REBORN_COST ? COL : "#aab2d5" }}>{pt} / {REBORN_COST}</span>
       </div>
@@ -52,12 +52,12 @@ export function RebornSection({ stock, onPatch }) {
         {[["look", "🧬 進化を引く", "かざり"], ["fx", "🎆 演出を引く", "なごり"]].map(([k, label, sub]) => (
           <button key={k} data-reborn={k} onClick={() => start(k)} disabled={!state.ok || !!charging}
             style={{ ...btnStyle(COL), flex: "1 1 0", minWidth: 0, textAlign: "center", padding: "9px 4px", fontSize: 13, lineHeight: 1.5, whiteSpace: "nowrap", opacity: state.ok && (!charging || charging === k) ? 1 : 0.4, cursor: state.ok ? "pointer" : "default" }}>
-            {charging === k ? "🔮 ……" : label}<span style={{ display: "block", fontSize: 10, fontWeight: 400, opacity: 0.8 }}>{sub}・{REBORN_COST}ポイント</span>
+            {charging === k ? "🔮 ……" : label}<span style={{ display: "block", fontSize: 10.5, fontWeight: 400, opacity: 0.8 }}>{sub}・{REBORN_COST}ポイント</span>
           </button>
         ))}
-        <span style={{ flexBasis: "100%", fontSize: 11, color: "#8b93b8" }}>{state.ok ? `いま：${lookText(stock)}・${evoFxOf(stock) ? `なごり：${EVO_FX[evoFxOf(stock)].name}` : "なごりなし"}` : state.reason}</span>
+        <span style={{ flexBasis: "100%", fontSize: 12, color: "#8b93b8" }}>{state.ok ? `いま：${lookText(stock)}・${evoFxOf(stock) ? `なごり：${EVO_FX[evoFxOf(stock)].name}` : "なごりなし"}` : state.reason}</span>
       </div>
-      <div style={{ fontSize: 10, color: "#5b6284", marginTop: 8, lineHeight: 1.7 }}>
+      <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 8, lineHeight: 1.7 }}>
         【進化】は、種族はそのままで、進化のかざりが別の種類に変わります{hasPack ? "（25%でユニークキャラが候補に出ます）" : ""}。
         【演出】は、進化の演出を引き、レア以上なら なごり を替えられます。
         引いたあと「このまま」か「新しいほう」かを選べます。どちらを選んでもポイントは使います。
@@ -89,15 +89,15 @@ export function RebornChoice({ stock, onPatch }) {
     setTimeout(() => onPatch(stock.id, settleReborn(stock, !!look, !!fxPick), true), 250);
   };
   const card = (key, label, s, text, on, pick) => (
-    <button key={key} data-pick={key} aria-pressed={on} onClick={() => { if (!done) { pick(); sfx("tap"); } }} style={{ appearance: "none", font: "inherit", cursor: "pointer", flex: "1 1 0", minWidth: 0, textAlign: "center", border: `2px solid ${on ? COL : "#2a3050"}`, borderRadius: 12, padding: "10px 6px", background: on ? "#24163c" : "#10142a" }}>
-      <div style={{ fontSize: 11, color: on ? COL : "#8b93b8", fontWeight: 700, marginBottom: 14 }}>{on ? "✓ " : ""}{label}</div>
+    <button key={key} data-pick={key} aria-pressed={on} onClick={() => { if (!done) { pick(); sfx("tap"); } }} style={{ appearance: "none", font: "inherit", cursor: "pointer", flex: "1 1 0", minWidth: 0, textAlign: "center", border: `2px solid ${on ? COL : "#2a3050"}`, borderRadius: 14, padding: "10px 6px", background: on ? "#24163c" : "#10142a" }}>
+      <div style={{ fontSize: 12, color: on ? COL : "#8b93b8", fontWeight: 700, marginBottom: 14 }}>{on ? "✓ " : ""}{label}</div>
       <div style={{ display: "flex", justifyContent: "center", alignItems: "flex-end", minHeight: 84 }}><Creature stock={s} size={72} live /></div>
-      <div style={{ fontFamily: mono, fontSize: 11, color: "#f2f4ff", marginTop: 8, lineHeight: 1.5 }}>{text}</div>
+      <div style={{ fontFamily: mono, fontSize: 12, color: "#f2f4ff", marginTop: 8, lineHeight: 1.5 }}>{text}</div>
     </button>
   );
   const fxText = (k) => (k ? `${EVO_FX[k].icon} ${EVO_FX[k].name}（${EVO_FX_TIER_NAME[EVO_FX[k].tier]}）` : "なごりなし");
   const chosen = look ? next : nowStock;
-  const head = { fontFamily: mono, fontSize: 12.5, color: "#dfe4ff", margin: "14px 0 7px" };
+  const head = { fontSize: 13, color: "#dfe4ff", fontWeight: 700, margin: "14px 0 7px" };
   return (
     <Overlay onClose={() => {}} z={80}>
       <div style={{ background: "#0e1122", border: `2px solid ${COL}88`, borderRadius: 18, padding: 16, marginTop: 24 }}>
@@ -107,7 +107,7 @@ export function RebornChoice({ stock, onPatch }) {
           {card("look-now", "このまま", nowStock, lookText(nowStock), look === false, () => setLook(false))}
           {card("look-new", "転生先", { ...next, evoFx: stock.evoFx }, lookText(next), look === true, () => setLook(true))}
         </div>}
-        {fx && <div style={head}>{stock.name} の なごり{canFx ? "" : <span style={{ fontSize: 11, color: "#8b93b8" }}>：{fx.tier === "normal" ? "今回の演出は「きらり」（通常）でした。" : "いまと同じ演出でした。"}いまのままです</span>}</div>}
+        {fx && <div style={head}>{stock.name} の なごり{canFx ? "" : <span style={{ fontSize: 12, color: "#8b93b8" }}>：{fx.tier === "normal" ? "今回の演出は「きらり」（通常）でした。" : "いまと同じ演出でした。"}いまのままです</span>}</div>}
         {canFx && (
           <div style={{ display: "flex", gap: 10 }}>
             {card("fx-now", "このまま", { ...chosen, evoFx: cur || undefined, evoFxBest: stock.evoFxBest }, fxText(cur), fxPick === false, () => setFxPick(false))}
@@ -115,8 +115,8 @@ export function RebornChoice({ stock, onPatch }) {
           </div>
         )}
         {canFx && <div style={{ fontSize: 10.5, color: "#8b93b8", marginTop: 6, lineHeight: 1.6 }}>{fx.kind && EVO_FX[fx.kind].icon} {EVO_FX[fx.kind].trace}</div>}
-        <button onClick={decide} disabled={!ready || done} style={{ appearance: "none", border: "none", font: "inherit", width: "100%", cursor: ready ? "pointer" : "default", marginTop: 14, padding: "12px 0", borderRadius: 10, background: ready ? COL : "#2a3050", color: ready ? "#1b0b2e" : "#8b93b8", fontWeight: 800, fontSize: 13.5 }}>{nothing ? "とじる" : ready ? "これで決定" : hasLook && canFx ? "それぞれ選んでください" : "どちらかを選んでください"}</button>
-        <div style={{ fontSize: 10, color: "#5b6284", marginTop: 10, lineHeight: 1.6, textAlign: "center" }}>
+        <button onClick={decide} disabled={!ready || done} style={{ appearance: "none", border: "none", font: "inherit", width: "100%", cursor: ready ? "pointer" : "default", marginTop: 14, padding: "12px 0", borderRadius: 10, background: ready ? COL : "#2a3050", color: ready ? "#1b0b2e" : "#8b93b8", fontWeight: 800, fontSize: 13 }}>{nothing ? "とじる" : ready ? "これで決定" : hasLook && canFx ? "それぞれ選んでください" : "どちらかを選んでください"}</button>
+        <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 10, lineHeight: 1.6, textAlign: "center" }}>
           {nothing ? "" : "どちらを選んでも、"}ポイントはもう使っています。{offer.special ? "ユニークキャラの姿は、とくべつパックを読み込んだ端末でだけ見られます。" : ""}
         </div>
       </div>

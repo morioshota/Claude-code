@@ -56,10 +56,10 @@ export function Heatmap({ activity }) {
   const selN = days[sel] || 0;
 
   return (
-    <div style={{ background: "#0e1122", border: "1.5px solid #252b48", borderRadius: 14, padding: "10px 14px", marginBottom: 12 }}>
+    <div style={{ background: "#0e1122", border: "1.5px solid #2a3050", borderRadius: 14, padding: "10px 14px", marginBottom: 12 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6, marginBottom: 4 }}>
-        <span style={{ fontFamily: mono, fontSize: 11, color: "#8b93b8", letterSpacing: 2 }}>🌱 けんきゅうのあしあと</span>
-        <span style={{ fontFamily: mono, fontSize: 11, color: "#5b6284" }}>
+        <span style={{ fontFamily: mono, fontSize: 12, color: "#8b93b8", letterSpacing: 2 }}>🌱 けんきゅうのあしあと</span>
+        <span style={{ fontFamily: mono, fontSize: 12, color: "#8088ad" }}>
           {current > 0 && <span style={{ color: "#4ade80" }}>🔥 {current}日連続　</span>}
           最長 {max}日｜この13週で {total90}回
         </span>
@@ -71,9 +71,9 @@ export function Heatmap({ activity }) {
       {/* 曜日の目盛り＋マス(列＝1週間・右端が今週) */}
       <div style={{ display: "grid", gridTemplateColumns: `14px repeat(${WEEKS}, 1fr)`, columnGap: 3, rowGap: 3, alignItems: "center" }}>
         <span />
-        {months.map((m, i) => <span key={`m${i}`} style={{ fontFamily: mono, fontSize: 9.5, color: "#8b93b8", whiteSpace: "nowrap", overflow: "visible", height: 12 }}>{m}</span>)}
+        {months.map((m, i) => <span key={`m${i}`} style={{ fontFamily: mono, fontSize: 10.5, color: "#8b93b8", whiteSpace: "nowrap", overflow: "visible", height: 12 }}>{m}</span>)}
         {WD.map((w, d) => [
-          <span key={`w${d}`} style={{ fontFamily: mono, fontSize: 9.5, color: d === 0 || d === 6 ? "#5b6284" : "#8b93b8", textAlign: "center" }}>{w}</span>,
+          <span key={`w${d}`} style={{ fontFamily: mono, fontSize: 10.5, color: d === 0 || d === 6 ? "#5b6284" : "#8b93b8", textAlign: "center" }}>{w}</span>,
           ...cols.map((col, i) => {
             const c = col[d];
             if (!c) return <span key={`${i}-${d}`} />;
@@ -98,13 +98,13 @@ export function Heatmap({ activity }) {
           <b style={{ color: selN ? "#4ade80" : "#8b93b8" }}>{selN ? `研究 ${selN}回` : "まだなし"}</b>
           {picked && picked !== now && <button onClick={() => setPicked(null)} style={{ all: "unset", cursor: "pointer", marginLeft: 8, fontSize: 10.5, color: "#8b93b8", textDecoration: "underline" }}>きょうに戻す</button>}
         </span>
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 3, fontFamily: mono, fontSize: 10, color: "#8b93b8" }}>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 3, fontFamily: mono, fontSize: 10.5, color: "#8b93b8" }}>
           0回
           {LEGEND.map((n) => <span key={n} style={{ width: 10, height: 10, borderRadius: 3, background: cellColor(n), display: "inline-block" }} />)}
           5回〜
         </span>
       </div>
-      <div style={{ fontSize: 10, color: "#5b6284", marginTop: 5, lineHeight: 1.5 }}>
+      <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 5, lineHeight: 1.5 }}>
         たて＝曜日（上が日曜）・よこ＝週（右はしが今週）。マスをタップすると、その日の回数が出ます。研究の習慣の記録で、株価とは関係ありません。
       </div>
     </div>

@@ -17,7 +17,7 @@ function FxOdds() {
     const kinds = Object.keys(EVO_FX).filter((k) => EVO_FX[k].tier === t.key);
     return (
       <div key={t.key} data-odds={t.key} style={{ marginTop: 6 }}>
-        <div style={{ ...row, color: TIER_COL[t.key], fontWeight: 700, fontSize: 11.5 }}><span>{EVO_FX_TIER_NAME[t.key]}</span><span>{pct(t.rate)}</span></div>
+        <div style={{ ...row, color: TIER_COL[t.key], fontWeight: 700, fontSize: 12 }}><span>{EVO_FX_TIER_NAME[t.key]}</span><span>{pct(t.rate)}</span></div>
         <div style={{ color: "#aab2d5" }}>{kinds.map((k) => `${EVO_FX[k].icon}${EVO_FX[k].name}`).join("　")}{kinds.length > 1 ? `（${kinds.length}種類・1つあたり${pct(t.rate / kinds.length)}）` : ""}</div>
       </div>
     );
@@ -35,7 +35,7 @@ export function EvoOdds({ stock }) {
         <div style={row}><span>✨いろちがい（調査・メモの保存ごと）</span><span>{pct(SHINY_RATE)}</span></div>
         <div style={row}><span>🌟とくべつキャラ（登録したときだけ・パックのある端末）</span><span>{pct(SPECIAL_RATE)}</span></div>
       </div>
-      <div style={{ marginTop: 6, color: "#6b7394" }}>なごりは、いまより上の階級を引いたときに入れ替わります。確率は株価や売買では変わりません</div>
+      <div style={{ marginTop: 6, color: "#8b93b8" }}>なごりは、いまより上の階級を引いたときに入れ替わります。確率は株価や売買では変わりません</div>
     </Help>
   );
 }
@@ -50,7 +50,7 @@ export function RebornOdds({ stock }) {
       <div style={row}><span>かざり（{stock.special ? "10種類のどれか" : "いまのかざり以外の9種類"}）</span><span>{pct(1 - sp)}（各{pct((1 - sp) / n)}）</span></div>
       <div style={{ marginTop: 8 }}><b style={{ color: "#f2f4ff" }}>【演出】を引いたとき（{REBORN_COST}ポイント・進化するときと同じ確率）</b></div>
       <FxOdds />
-      <div style={{ marginTop: 6, color: "#6b7394" }}>レア以上なら、その なごり に替えるかを選べます。確率は株価や売買では変わりません</div>
+      <div style={{ marginTop: 6, color: "#8b93b8" }}>レア以上なら、その なごり に替えるかを選べます。確率は株価や売買では変わりません</div>
     </Help>
   );
 }

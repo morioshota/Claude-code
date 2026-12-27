@@ -26,10 +26,10 @@ export function WidgetPanel() {
     catch (e) { throw new Error("コピーできませんでした。下の枠を長押しして「すべてを選択」→「コピー」してください"); }
   });
 
-  const small = { fontSize: 11, color: "#8b93b8", lineHeight: 1.7 };
+  const small = { fontSize: 12, color: "#8b93b8", lineHeight: 1.7 };
   return (
     <div data-widget-panel style={{ marginTop: 12, paddingTop: 10, borderTop: "1px dashed #1f3a5a" }}>
-      <div style={{ fontFamily: "'DotGothic16', monospace", fontSize: 13, color: "#7dd3fc", marginBottom: 4 }}>📱 ホーム画面ウィジェット</div>
+      <div style={{ fontSize: 13, color: "#7dd3fc", fontWeight: 700, marginBottom: 4 }}>📱 ホーム画面ウィジェット</div>
       <div style={{ ...small, marginBottom: 8 }}>
         無料アプリ「Scriptable」で、保有資産とモンスターをホーム画面に出します。鍵は<b>見るだけ</b>で、分かるのは合計とお知らせ、日替わりの1匹だけです。
         {at ? <><br /><span style={{ color: "#86efac" }}>✓ 鍵があります（{new Date(at).toLocaleDateString("ja-JP")} に作成）</span></> : null}
@@ -41,7 +41,7 @@ export function WidgetPanel() {
       </div>
       {code && (
         <>
-          <textarea readOnly value={code} aria-label="ウィジェットのコード" style={{ boxSizing: "border-box", width: "100%", height: 70, marginTop: 8, background: "#12152a", border: "1px solid #2a3050", borderRadius: 8, color: "#8b93b8", fontSize: 10, padding: 8 }} />
+          <textarea readOnly value={code} aria-label="ウィジェットのコード" style={{ boxSizing: "border-box", width: "100%", height: 70, marginTop: 8, background: "#12152a", border: "1px solid #2a3050", borderRadius: 8, color: "#8b93b8", fontSize: 10.5, padding: 8 }} />
           <ol style={{ ...small, paddingLeft: 18, margin: "8px 0 0" }}>
             <li>App Store で「Scriptable」を入れる</li>
             <li>「コードをコピー」→ Scriptable の右上「＋」→ 貼り付けて「Done」</li>

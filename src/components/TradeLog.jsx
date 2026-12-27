@@ -3,12 +3,13 @@
    全部売るときは従来どおり「🕊️ リリース」(卒業式で売却単価などを記録)。
    方針(CLAUDE.md): 記録と計算は事実のみ。売買の良し悪しの判定・推奨はしない */
 import { useState, useEffect } from "react";
-import { btnStyle } from "./ui.jsx";
+import { btnStyle, Help } from "./ui.jsx";
 import { fetchQuote } from "../lib/quotes.js";
 import { fmtMoney, fmtPct } from "../lib/holdings.js";
 import { currencyOf } from "../lib/trade.js";
 import { replayTrades, initialTradesOf, hasTrades } from "../lib/lots.js";
 import { today, uid, ymd } from "../lib/util.js";
+import { FoldBtn } from "./parts.jsx";
 
 const mono = "'DotGothic16', ui-monospace, monospace";
 const FOLD = 3; // たたんだときに見せる件数(新しい順)
@@ -70,8 +71,8 @@ export function TradeLog({ stock, onSave }) {
   const kindTxt = (t) => (t.initial ? "🌱 はじめの保有" : t.kind === "buy" ? "📥 買い増し" : "📤 一部売却");
 
   return (
-    <div style={{ background: "#141830", border: "1px solid #3a3320", borderRadius: 12, padding: 14, marginBottom: 12 }}>
-      <div style={{ fontFamily: mono, fontSize: 12, color: "#ffd166", letterSpacing: 2, marginBottom: 6 }}>📒 売買の記録<span style={{ fontFamily: "inherit", fontSize: 10, color: "#5b6284", letterSpacing: 0, marginLeft: 8 }}>買い増し・一部売却</span></div>
+    <div style={{ background: "#141830", border: "1px solid #3a3320", borderRadius: 14, padding: 14, marginBottom: 12 }}>
+      <div style={{ fontSize: 12, color: "#ffd166", fontWeight: 700, marginBottom: 6 }}>📒 売買の記録<span style={{ fontFamily: "inherit", fontSize: 10.5, color: "#8088ad", letterSpacing: 0, marginLeft: 8 }}>買い増し・一部売却</span></div>
       <div style={{ fontSize: 12, color: "#c7cdec", marginBottom: 8 }}>
         いま {nowShares.toLocaleString()}株・平均取得単価 {nowShares > 0 ? fmtMoney(nowAvg, cur) : "—"}
         {Math.abs(realized) > 0 && <span style={{ color: "#8b93b8" }}>・一部売却の確定した損益 {fmtMoney(realized, cur, true)}</span>}
@@ -94,15 +95,15 @@ export function TradeLog({ stock, onSave }) {
             <div><label style={lab}>株数</label><input style={input} inputMode="decimal" placeholder="例: 100" value={form.shares} onChange={(e) => setForm({ ...form, shares: e.target.value })} /></div>
             <div><label style={lab}>単価（{cur === "JPY" ? "円" : "ドル"}）</label><input style={input} inputMode="decimal" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} /></div>
           </div>
-          {!form.editId && <div style={{ fontSize: 10, color: "#5b6284", marginTop: 4 }}>単価の初期値は参考株価（遅延）です。実際の約定単価に直してください</div>}
+          {!form.editId && <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 4 }}>単価の初期値は参考株価（遅延）です。実際の約定単価に直してください</div>}
           {preview && preview.st && (
-            <div style={{ fontSize: 11.5, color: "#dfe4ff", marginTop: 8, lineHeight: 1.7 }}>
+            <div style={{ fontSize: 12, color: "#dfe4ff", marginTop: 8, lineHeight: 1.7 }}>
               記録すると → <b>{preview.after.shares.toLocaleString()}株</b>・平均取得単価 <b>{preview.after.shares > 0 ? fmtMoney(preview.after.avg, cur) : "—"}</b>
               {form.kind === "sell" && preview.st.realized !== null && <>（この売却の確定した損益 <b>{fmtMoney(preview.st.realized, cur, true)}</b>{preview.after.avg > 0 && Number(form.price) > 0 ? `・${fmtPct((Number(form.price) / preview.after.avg - 1) * 100)}` : ""}）</>}
-              <div style={{ fontSize: 10, color: "#5b6284" }}>平均取得単価は移動平均（買うたびに平均し直し、売っても変わりません）</div>
+              <div style={{ fontSize: 10.5, color: "#8088ad" }}>平均取得単価は移動平均（買うたびに平均し直し、売っても変わりません）</div>
             </div>
           )}
-          {err && <div style={{ fontSize: 11.5, color: "#fca5a5", marginTop: 6 }}>⚠ {err}</div>}
+          {err && <div style={{ fontSize: 12, color: "#fca5a5", marginTop: 6 }}>⚠ {err}</div>}
           <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
             <button onClick={submit} style={{ all: "unset", cursor: "pointer", background: "#ffd166", color: "#221a00", fontWeight: 800, fontSize: 12, borderRadius: 8, padding: "8px 14px" }}>{form.editId ? "直す" : "記録する"}</button>
             <button onClick={() => setForm(null)} style={{ ...btnStyle("#8b93b8"), padding: "7px 12px", fontSize: 12 }}>やめる</button>
@@ -111,7 +112,7 @@ export function TradeLog({ stock, onSave }) {
       )}
 
       {timeline.length === 0 ? (
-        <div style={{ fontSize: 12, color: "#5b6284", lineHeight: 1.7 }}>
+        <div style={{ fontSize: 12, color: "#8088ad", lineHeight: 1.7 }}>
           まだ保有情報がありません。「購入を記録」か「✏️ 編集」で株数と平均取得単価を入れてください。
         </div>
       ) : (
@@ -122,7 +123,7 @@ export function TradeLog({ stock, onSave }) {
               <div key={t.id} style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 8, alignItems: "center", padding: "6px 0", borderBottom: "1px dashed #262d4d", fontSize: 12 }}>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ color: "#dfe4ff" }}>
-                    <span style={{ fontFamily: mono, color: "#6b7394", marginRight: 6 }}>{ymd(t.date) || "日付なし"}</span>
+                    <span style={{ color: "#8b93b8", fontVariantNumeric: "tabular-nums", marginRight: 6 }}>{ymd(t.date) || "日付なし"}</span>
                     {kindTxt(t)} {Number(t.shares).toLocaleString()}株 × {fmtMoney(t.price, cur)}
                   </div>
                   <div style={{ fontSize: 10.5, color: "#8b93b8" }}>
@@ -134,7 +135,7 @@ export function TradeLog({ stock, onSave }) {
                   <span style={{ display: "flex", gap: 2 }}>
                     <button onClick={() => edit(t)} title="この記録を直す" style={{ all: "unset", cursor: "pointer", color: "#8b93b8", fontSize: 13, padding: "2px 6px" }}>✏️</button>
                     {!(t.initial && !hasTrades(stock)) && (
-                      <button onClick={() => remove(t)} title="この記録を消す" style={{ all: "unset", cursor: "pointer", color: "#5b6284", fontSize: 14, padding: "2px 6px" }}>✕</button>
+                      <button onClick={() => remove(t)} title="この記録を消す" style={{ all: "unset", cursor: "pointer", color: "#8088ad", fontSize: 15, padding: "2px 6px" }}>✕</button>
                     )}
                   </span>
                 )}
@@ -142,18 +143,15 @@ export function TradeLog({ stock, onSave }) {
             );
           })}
           {timeline.length > FOLD && (
-            <button onClick={() => setOpenAll((v) => !v)}
-              style={{ all: "unset", cursor: "pointer", textAlign: "center", fontSize: 11.5, color: "#ffd166", padding: "7px 0 2px" }}>
-              {openAll ? "▲ たたむ（新しい3件だけ）" : `▼ すべて表示（ほか${timeline.length - FOLD}件・全${timeline.length}件）`}
-            </button>
+            <FoldBtn open={openAll} label={`すべて表示（ほか${timeline.length - FOLD}件・全${timeline.length}件）`} close="たたむ" onClick={() => setOpenAll((v) => !v)} />
           )}
         </div>
       )}
-      <div style={{ fontSize: 10, color: "#5b6284", marginTop: 8, lineHeight: 1.6 }}>
+      <Help label="売買の記録について" style={{ marginTop: 6 }}>
         株数・平均取得単価・購入日はこの記録から自動で計算され、💼資産の推移のグラフにも反映されます。
         {!hasTrades(stock) && timeline.length > 0 && " 最初の記録をすると、いまの保有が「はじめの保有」として残ります。"}
         全部売るときは「🕊️ リリース」から。
-      </div>
+      </Help>
     </div>
   );
 }

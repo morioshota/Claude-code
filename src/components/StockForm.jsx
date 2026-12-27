@@ -18,16 +18,16 @@ function StockForm({ initial, onSave, onCancel }) {
   const listToText = (a) => (a || []).join("\n");
   const textToList = (s) => s.split("\n").map((x) => x.trim()).filter(Boolean);
 
-  const label = { fontFamily: "'DotGothic16', monospace", fontSize: 11, color: "#8b93b8", letterSpacing: 1.5, display: "block", marginBottom: 4, marginTop: 12 };
-  const input = { width: "100%", boxSizing: "border-box", background: "#0b0e1d", border: "1px solid #2a3050", borderRadius: 8, color: "#eef1ff", padding: "9px 10px", fontSize: 13.5, outline: "none" };
+  const label = { fontSize: 12, color: "#8b93b8", fontWeight: 700, display: "block", marginBottom: 4, marginTop: 12 };
+  const input = { width: "100%", boxSizing: "border-box", background: "#0b0e1d", border: "1px solid #2a3050", borderRadius: 8, color: "#eef1ff", padding: "9px 10px", fontSize: 13, outline: "none" };
 
   return (
     <Overlay onClose={onCancel} z={60}>
       <div style={{ background: "#0e1122", border: "2px solid #3b4470", borderRadius: 18, padding: 18 }}>
-        <div style={{ fontFamily: "'DotGothic16', monospace", fontSize: 15, color: "#ffd166", marginBottom: 4 }}>
+        <div style={{ fontSize: 15, color: "#ffd166", fontWeight: 700, marginBottom: 4 }}>
           {initial ? "▶ カードを編集" : "▶ あたらしい銘柄をゲット！"}
         </div>
-        <div style={{ fontSize: 11.5, color: "#8b93b8" }}>リサーチした銘柄を図鑑に登録します</div>
+        <div style={{ fontSize: 12, color: "#8b93b8" }}>リサーチした銘柄を図鑑に登録します</div>
 
         <label style={label}>銘柄名 *</label>
         <input style={input} value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="例: 明電舎" />
@@ -50,9 +50,9 @@ function StockForm({ initial, onSave, onCancel }) {
               all: "unset", cursor: "pointer", padding: "5px 10px", borderRadius: 999,
               border: `1.5px solid ${f.type === k ? t.color : "#2a3050"}`,
               background: f.type === k ? t.dark : "transparent",
-              color: f.type === k ? t.color : "#8b93b8", fontSize: 11.5, fontWeight: 700,
+              color: f.type === k ? t.color : "#8b93b8", fontSize: 12, fontWeight: 700,
             }}>
-              {t.icon} {t.label}<span style={{ fontSize: 9, opacity: .7 }}>（{t.sub}）</span>
+              {t.icon} {t.label}<span style={{ fontSize: 10.5, opacity: .7 }}>（{t.sub}）</span>
             </button>
           ))}
         </div>
@@ -75,7 +75,7 @@ function StockForm({ initial, onSave, onCancel }) {
 
         {/* 保有情報(任意): 評価額・含み損益の事実表示に使う。推奨表示には使わない(CLAUDE.md) */}
         {f.status === "hold" && (
-          <div style={{ background: "#10142a", border: "1px solid #262d4d", borderRadius: 10, padding: "4px 12px 12px", marginTop: 12 }}>
+          <div style={{ background: "#10142a", border: "1px solid #2a3050", borderRadius: 10, padding: "4px 12px 12px", marginTop: 12 }}>
             <label style={label}>保有情報（任意・評価額と含み損益の表示に使います）</label>
             {Array.isArray(f.trades) && f.trades.length > 0 ? (
               /* 売買の記録がある銘柄: ここで直せるのは「はじめの保有」(記録の1件目)。
@@ -105,7 +105,7 @@ function StockForm({ initial, onSave, onCancel }) {
                     </div>
                     <label style={{ ...label, marginTop: 10 }}>購入日</label>
                     <input style={input} type="date" value={init ? init.date || "" : ""} onChange={(e) => setInit("date", e.target.value || "")} />
-                    <div style={{ fontSize: 11.5, color: "#c7cdec", marginTop: 8, lineHeight: 1.7 }}>
+                    <div style={{ fontSize: 12, color: "#c7cdec", marginTop: 8, lineHeight: 1.7 }}>
                       記録全体で → <b>{now.shares.toLocaleString()}株</b>・平均取得単価 <b>{now.shares > 0 ? (Math.round(now.avg * 100) / 100).toLocaleString() : "—"}</b>
                       <div style={{ fontSize: 10.5, color: "#8b93b8" }}>📒 買い増し・一部売却は銘柄詳細の「売買の記録」で追加・修正・削除できます</div>
                     </div>
@@ -130,7 +130,7 @@ function StockForm({ initial, onSave, onCancel }) {
             <label style={{ ...label, marginTop: 10 }}>購入日（任意・売却後の振り返りで保有期間に使います）</label>
             <input style={input} type="date" value={f.buyDate || ""} onChange={(e) => set("buyDate", e.target.value || "")} />
             </>)}
-            <div style={{ fontSize: 10, color: "#5b6284", marginTop: 6, lineHeight: 1.6 }}>
+            <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 6, lineHeight: 1.6 }}>
               日本株は円・米国株はドルで入力。評価額と含み損益は事実として表示されるだけで、売買判断の指標ではありません
             </div>
 
@@ -162,20 +162,20 @@ function StockForm({ initial, onSave, onCancel }) {
                 const on = f.stopLossPct === -p;
                 return (
                   <button key={p} onClick={() => set("stopLossPct", -p)} style={{
-                    all: "unset", cursor: "pointer", padding: "4px 10px", borderRadius: 999, fontSize: 11.5, fontWeight: 700,
+                    all: "unset", cursor: "pointer", padding: "4px 10px", borderRadius: 999, fontSize: 12, fontWeight: 700,
                     border: `1.5px solid ${on ? "#f87171" : "#2a3050"}`,
                     background: on ? "#f8717122" : "transparent", color: on ? "#fca5a5" : "#6b7394",
                   }}>-{p}%</button>
                 );
               })}
               <button onClick={() => set("stopLossPct", 0)} style={{
-                all: "unset", cursor: "pointer", padding: "4px 10px", borderRadius: 999, fontSize: 11.5, fontWeight: 700,
+                all: "unset", cursor: "pointer", padding: "4px 10px", borderRadius: 999, fontSize: 12, fontWeight: 700,
                 border: `1.5px solid ${f.stopLossPct === 0 ? "#8b93b8" : "#2a3050"}`,
                 background: f.stopLossPct === 0 ? "#8b93b822" : "transparent", color: f.stopLossPct === 0 ? "#c7cdec" : "#6b7394",
               }}>判定しない</button>
               <button onClick={() => set("stopLossPct", null)} style={{
-                all: "unset", cursor: "pointer", padding: "4px 10px", borderRadius: 999, fontSize: 11.5,
-                border: "1.5px solid #2a3050", color: "#6b7394",
+                all: "unset", cursor: "pointer", padding: "4px 10px", borderRadius: 999, fontSize: 12,
+                border: "1.5px solid #2a3050", color: "#8b93b8",
               }}>初期値に戻す</button>
             </div>
             {(() => {
@@ -184,26 +184,26 @@ function StockForm({ initial, onSave, onCancel }) {
               const exit = exitPriceOf(f);
               if (exit !== null) {
                 return (
-                  <div style={{ fontSize: 11.5, color: "#7dd3fc", marginTop: 6, lineHeight: 1.7 }}>
+                  <div style={{ fontSize: 12, color: "#7dd3fc", marginTop: 6, lineHeight: 1.7 }}>
                     🧭 つぎの一手に記録した撤退ライン <b>{jp ? `${Math.round(exit).toLocaleString("ja-JP")}円` : `$${exit.toFixed(2)}`}</b> を優先して使っています（ここの%は使いません）。変更は銘柄詳細の🧭つぎの一手から
                   </div>
                 );
               }
               const price = stopLossPriceOf(f);
               if (pct === null) {
-                return <div style={{ fontSize: 11, color: "#8b93b8", marginTop: 6 }}>この銘柄は にげるラインの判定をしません</div>;
+                return <div style={{ fontSize: 12, color: "#8b93b8", marginTop: 6 }}>この銘柄は にげるラインの判定をしません</div>;
               }
               if (price === null) {
-                return <div style={{ fontSize: 11, color: "#5b6284", marginTop: 6 }}>株数と平均取得単価を入れると、到達する株価が表示されます</div>;
+                return <div style={{ fontSize: 12, color: "#8088ad", marginTop: 6 }}>株数と平均取得単価を入れると、到達する株価が表示されます</div>;
               }
               return (
-                <div style={{ fontSize: 11.5, color: "#fca5a5", marginTop: 6, lineHeight: 1.7 }}>
+                <div style={{ fontSize: 12, color: "#fca5a5", marginTop: 6, lineHeight: 1.7 }}>
                   🚨 {pct}% ＝ <b>{jp ? `${Math.round(price).toLocaleString("ja-JP")}円` : `$${price.toFixed(2)}`}</b> を下回ったらライン超過として警告します
-                  {f.stopLossPct == null && <span style={{ color: "#5b6284" }}>（空欄なので共通の初期値 {DEFAULT_STOP_LOSS_PCT}% を使用）</span>}
+                  {f.stopLossPct == null && <span style={{ color: "#8088ad" }}>（空欄なので共通の初期値 {DEFAULT_STOP_LOSS_PCT}% を使用）</span>}
                 </div>
               );
             })()}
-            <div style={{ fontSize: 10, color: "#5b6284", marginTop: 4, lineHeight: 1.6 }}>
+            <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 4, lineHeight: 1.6 }}>
               空欄＝共通の初期値（{DEFAULT_STOP_LOSS_PCT}%）。マイナスは自動で付くので数字だけ入れてください。
               あなた自身が決めるルールで、アプリが売買を勧めるものではありません
             </div>
@@ -212,7 +212,7 @@ function StockForm({ initial, onSave, onCancel }) {
 
         {/* リリース済み: 売買の記録(確定した損益の事実表示に使う)。新規にリリースする場合は卒業式で入力する */}
         {f.status === "sold" && initial && initial.status === "sold" && (
-          <div style={{ background: "#10142a", border: "1px solid #262d4d", borderRadius: 10, padding: "4px 12px 12px", marginTop: 12 }}>
+          <div style={{ background: "#10142a", border: "1px solid #2a3050", borderRadius: 10, padding: "4px 12px 12px", marginTop: 12 }}>
             <label style={label}>売却の記録（任意）</label>
             <SaleFields f={f} set={set} jp={/^[0-9]/.test(String(f.code || ""))} />
             <div style={{ marginTop: 10 }}><TradeSummary stock={f} compact /></div>
@@ -242,7 +242,7 @@ function StockForm({ initial, onSave, onCancel }) {
               all: "unset", cursor: "pointer", flex: 1, textAlign: "center",
               background: f.name.trim() && f.code.trim() ? "#ffd166" : "#3a3f5c",
               color: f.name.trim() && f.code.trim() ? "#221a00" : "#6b7394",
-              fontWeight: 800, borderRadius: 10, padding: "11px 0", fontSize: 14,
+              fontWeight: 800, borderRadius: 10, padding: "11px 0", fontSize: 15,
             }}>
             {initial ? "保存する" : "ゲットする！"}
           </button>

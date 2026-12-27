@@ -14,8 +14,9 @@ import { CHART_RANGES, fetchChartSymbol } from "../lib/fundamentals.js";
 import { fmtMoney, fmtPct } from "../lib/holdings.js";
 import { positionsOf, fetchCharts, buildHistory, flowBetween, stockFlows, benchmarkMoves, firstHoldDate, rangeForSince } from "../lib/portfolio.js";
 import { niceTicks } from "./Analysis.jsx";
-import { Help } from "./ui.jsx";
+import { Help, Fit } from "./ui.jsx";
 import { SectionFx, PAGE_FX_RANK } from "./SectionFx.jsx";
+import { DayBar, SmallBtn } from "./parts.jsx";
 
 const PLUS = "#7dd3fc";   // 含み益の側
 const MINUS = "#c4b5fd";  // 含み損の側
@@ -138,9 +139,9 @@ export function AssetHistory({ stocks, onSelect }) {
   const cc = hists[cur] ? cur : curs[0];
   const H = cc ? hists[cc] : null;
 
-  const box = { border: "1px solid #262d4d", borderRadius: 14, background: "linear-gradient(180deg,#121731,#0e1226)", padding: "14px 14px 12px", marginBottom: 16 };
+  const box = { borderRadius: 14, padding: "12px 14px", marginBottom: 12 };
   const chip = (on, color) => ({
-    all: "unset", cursor: "pointer", padding: "4px 10px", borderRadius: 8, fontSize: 11, fontWeight: 700, whiteSpace: "nowrap",
+    all: "unset", cursor: "pointer", padding: "4px 10px", borderRadius: 8, fontSize: 12, fontWeight: 700, whiteSpace: "nowrap",
     border: `1px solid ${on ? color : "#2a3050"}`, background: on ? `${color}1f` : "transparent", color: on ? color : "#6b7394",
   });
 
@@ -148,12 +149,12 @@ export function AssetHistory({ stocks, onSelect }) {
   const header = (
     <>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-        <div style={{ fontFamily: mono, fontSize: 14, color: "#f2f4ff", letterSpacing: 1 }}>💼 資産の推移</div>
+        <div style={{ fontSize: 13, color: GOLD, fontWeight: 700 }}>📈 個別株の推移</div>
         <div style={{ display: "flex", gap: 4 }}>
           {curs.length > 1 && curs.map((c) => (
             <button key={c} onClick={() => { setCur(c); setIdx(null); }} style={chip(cc === c, GOLD)}>{c === "JPY" ? "円" : "ドル"}</button>
           ))}
-          <button onClick={() => !loading && setReload((n) => n + 1)} title="株価を取り直す" style={{ ...chip(false, GOLD), opacity: loading ? 0.5 : 1 }}>🔄</button>
+          <SmallBtn disabled={loading} onClick={() => setReload((n) => n + 1)} title="株価を取り直す">🔄 更新</SmallBtn>
         </div>
       </div>
       {/* 7つを1列に等分(折り返すと「全期間」だけ2行目に残って半端に見えた) */}
@@ -165,7 +166,7 @@ export function AssetHistory({ stocks, onSelect }) {
         ))}
       </div>
       {range === "custom" && (
-        <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginTop: 8, fontSize: 11.5, color: "#8b93b8" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginTop: 8, fontSize: 12, color: "#8b93b8" }}>
           <input type="date" value={custom.from} max={custom.to || todayIso} onChange={(e) => e.target.value && saveCustom({ ...custom, from: e.target.value })} style={dateInput} />
           〜
           <input type="date" value={custom.to} min={custom.from} max={todayIso} onChange={(e) => saveCustom({ ...custom, to: e.target.value || todayIso })} style={dateInput} />
@@ -176,12 +177,12 @@ export function AssetHistory({ stocks, onSelect }) {
         </div>
       )}
       {range === "all" && (
-        <div style={{ fontSize: 10, color: "#5b6284", marginTop: 5 }}>
+        <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 5 }}>
           {since ? <>全期間＝いちばん早い購入日（{fullDate(since)}）から今まで</> : "購入日の記録が無いため、5年ぶんを表示しています（購入日か📒売買の記録を入れると、持ち始めからになります）"}
         </div>
       )}
       {(range === "ytd" || range === "custom") && (
-        <div style={{ fontSize: 10, color: "#5b6284", marginTop: 5 }}>
+        <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 5 }}>
           {range === "ytd" ? "年初来＝去年の最後の取引日の終値から今日まで" : "開始日の前の取引日の終値を起点に、終了日までを表示します"}
           {fetchKey === "3y" || fetchKey === "5y" || fetchKey === "10y" || fetchKey === "max" ? "（1年より長い期間は週ごとの終値です）" : ""}
         </div>
@@ -191,7 +192,7 @@ export function AssetHistory({ stocks, onSelect }) {
 
   if (positions.length === 0) {
     return (
-      <SectionFx rank={PAGE_FX_RANK} color={GOLD} style={box}>
+      <SectionFx rank={PAGE_FX_RANK} color={GOLD} className="kzGlassPanel" style={box}>
         {header}
         <div style={{ fontSize: 12, color: "#8b93b8", lineHeight: 1.8, marginTop: 10 }}>
           保有中の銘柄に「株数」と「平均取得単価」を入れると、ここに資産の推移が出ます（銘柄の編集画面から。購入日も入れると、その日から数えます）。
@@ -201,9 +202,9 @@ export function AssetHistory({ stocks, onSelect }) {
   }
   if (loading || !H) {
     return (
-      <SectionFx rank={PAGE_FX_RANK} color={GOLD} style={box}>
+      <SectionFx rank={PAGE_FX_RANK} color={GOLD} className="kzGlassPanel" style={box}>
         {header}
-        <div style={{ height: 200, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, color: "#5b6284", border: "1px dashed #262d4d", borderRadius: 10, marginTop: 10 }}>
+        <div style={{ height: 200, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, color: "#8088ad", border: "1px dashed #262d4d", borderRadius: 10, marginTop: 10 }}>
           {loading ? "株価の履歴を集めています…" : "この期間の株価データを取得できませんでした"}
         </div>
       </SectionFx>
@@ -264,13 +265,8 @@ export function AssetHistory({ stocks, onSelect }) {
 
   /* ---- 読み取り欄(なぞった日 or 最新) ---- */
   const readout = (
-    <div className="kzGlassPanel" style={{ padding: "10px 12px", marginTop: 10 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
-        <span style={{ fontSize: 11, color: "#8b93b8" }}>{fullDate(P.date)}{idx === null ? (until ? " 時点（期間の最後）" : " 時点（最新）") : ""}・{P.items.length}銘柄</span>
-        {/* ボタンは常に置いて見えなくするだけ(出たり消えたりで高さが変わらないように) */}
-        <button onClick={() => setIdx(null)} tabIndex={idx === null ? -1 : 0}
-          style={{ ...chip(false, GOLD), padding: "2px 8px", fontSize: 10.5, visibility: idx === null ? "hidden" : "visible" }}>最新に戻す</button>
-      </div>
+    <div data-asset-read style={{ marginTop: 4 }}>
+      <DayBar date={P.date} latest={idx === null} onReset={() => setIdx(null)} note={`・${P.items.length}銘柄`} />
       <div style={{ display: "flex", flexWrap: "nowrap", alignItems: "baseline", gap: 14, marginTop: 2, minWidth: 0 }}>
         <span style={{ fontFamily: mono, fontSize: 22, color: "#f2f4ff", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{fmtMoney(P.value, cc)}</span>
         <span style={{ fontSize: 12, color: "#c7cdec", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>取得額 {fmtMoney(P.cost, cc)}</span>
@@ -284,15 +280,15 @@ export function AssetHistory({ stocks, onSelect }) {
         <div style={{ width: `${(P.gain / tugTotal) * 100}%`, background: `linear-gradient(90deg, ${PLUS}66, ${PLUS})`, transition: "width .15s" }} />
         <div style={{ width: `${(-P.loss / tugTotal) * 100}%`, background: `linear-gradient(90deg, ${MINUS}, ${MINUS}66)`, transition: "width .15s" }} />
       </div>
-      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, marginTop: 4, fontVariantNumeric: "tabular-nums" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginTop: 4, fontVariantNumeric: "tabular-nums" }}>
         <span style={{ color: PLUS }}>＋ {fmtMoney(P.gain, cc)}<span style={{ color: "#8b93b8" }}>（{P.gainN}銘柄）</span></span>
         <span style={{ color: MINUS }}>− {fmtMoney(Math.abs(P.loss), cc)}<span style={{ color: "#8b93b8" }}>（{P.lossN}銘柄）</span></span>
       </div>
       {/* できごと欄: 高さを2行ぶんに固定して、買/売の日をなぞっても下のグラフが動かないようにする。
           同じ日に複数あれば1件目＋「ほか○件」 */}
-      <div style={{ marginTop: 6, height: 34, overflow: "hidden", fontSize: 11.5, lineHeight: "17px", borderTop: "1px dashed rgba(255,255,255,.08)", paddingTop: 3 }}>
+      <div style={{ marginTop: 6, height: 34, overflow: "hidden", fontSize: 12, lineHeight: "17px", borderTop: "1px dashed rgba(255,255,255,.08)", paddingTop: 3 }}>
         {evAt.length === 0 ? (
-          <span style={{ color: "#4f5778" }}>📝 この日のできごと：なし（グラフ下の 買／売 の日をなぞると、その日の取引が出ます）</span>
+          <span style={{ color: "#8088ad" }}>📝 この日のできごと：なし（買／売 の日をなぞると、その日の取引が出ます）</span>
         ) : (() => {
           const e = evAt[0];
           return (
@@ -317,8 +313,8 @@ export function AssetHistory({ stocks, onSelect }) {
   //   含み損益・確定した損益は どちらのブロックでも同じ「取得額比」(その日の取得額＝持っている株を買った金額)
   const pctOf = (v, base, label = "") => (base > 0 ? `${label}${fmtPct((v / base) * 100)}` : null);
   const flowRow = (label, v, color, sub, pct) => (
-    <div style={{ display: "grid", gridTemplateColumns: "108px minmax(40px,1fr) 104px", alignItems: "center", gap: 8, fontSize: 11.5 }}>
-      <span style={{ color: "#8b93b8", lineHeight: 1.25, whiteSpace: "nowrap" }}>{label}{sub && <span style={{ display: "block", fontSize: 9.5, color: "#5b6284", whiteSpace: "normal" }}>{sub}</span>}</span>
+    <div style={{ display: "grid", gridTemplateColumns: "108px minmax(40px,1fr) 104px", alignItems: "center", gap: 8, fontSize: 12 }}>
+      <span style={{ color: "#8b93b8", lineHeight: 1.25, whiteSpace: "nowrap" }}>{label}{sub && <span style={{ display: "block", fontSize: 10.5, color: "#8088ad", whiteSpace: "normal" }}>{sub}</span>}</span>
       <div style={{ position: "relative", height: 8 }}>
         <div style={{ position: "absolute", left: "50%", top: -2, bottom: -2, width: 1, background: "#3b4470" }} />
         <div style={{ position: "absolute", top: 0, bottom: 0, borderRadius: 4, background: color,
@@ -326,7 +322,7 @@ export function AssetHistory({ stocks, onSelect }) {
       </div>
       <span style={{ textAlign: "right", color: "#dfe4ff", fontFamily: mono, fontVariantNumeric: "tabular-nums", lineHeight: 1.25 }}>
         {fmtMoney(v, cc, true)}
-        {pct && <span style={{ display: "block", fontSize: 10, color: "#8b93b8" }}>{pct}</span>}
+        {pct && <span style={{ display: "block", fontSize: 10.5, color: "#8b93b8" }}>{pct}</span>}
       </span>
     </div>
   );
@@ -335,14 +331,14 @@ export function AssetHistory({ stocks, onSelect }) {
        上: 評価額の変化            = 投資額の増減   ＋ 含み損益の増減
        下: 損益(株価の動きの成果) = 含み損益の増減 ＋ 確定した損益  (並びはオーナー指定) */
   const secTitle = (t, sub) => (
-    <div style={{ fontSize: 11, color: "#c7cdec", fontWeight: 700 }}>{t}<span style={{ fontWeight: 400, color: "#5b6284", fontSize: 10 }}>　{sub}</span></div>
+    <div style={{ fontSize: 12, color: "#c7cdec", fontWeight: 700 }}>{t}<span style={{ fontWeight: 400, color: "#8088ad", fontSize: 10.5 }}>　{sub}</span></div>
   );
   const sign = (v) => (v >= 0 ? PLUS : MINUS);
   const flowCard = i0 > 0 && P.items.length > 0 && (
-    <div style={{ marginTop: 10, border: "1px solid #232a4a", borderRadius: 10, padding: "9px 11px", display: "grid", gap: 6 }}>
-      <div style={{ fontSize: 11, color: "#8b93b8" }}>
+    <div style={{ marginTop: 10, border: "1px solid #2a3050", borderRadius: 10, padding: "9px 11px", display: "grid", gap: 6 }}>
+      <div style={{ fontSize: 12, color: "#8b93b8" }}>
         🔀 {fromZero ? "保有なし（0円）" : fullDate(P0.date)} → {fullDate(P.date)} の内わけ
-        <div style={{ fontSize: 10, color: "#5b6284" }}>
+        <div style={{ fontSize: 10.5, color: "#8088ad" }}>
           {fromZero
             ? "期間のはじめはまだ何も持っていないので、評価額・含み損益は上の数字と一致します"
             : <>期間のはじめ（{fullDate(P0.date)}）の評価額 {fmtMoney(P0.value, H.currency)}・含み損益 {fmtMoney(P0.pnl, H.currency, true)} からの変化です</>}
@@ -412,7 +408,7 @@ export function AssetHistory({ stocks, onSelect }) {
   const centered = listBy !== "comp";
   const breakdown = (
     <div style={{ marginTop: 14 }}>
-      <div style={{ fontSize: 11.5, color: "#c7cdec", fontWeight: 700, marginBottom: 6 }}>📋 銘柄ごと<span style={{ fontWeight: 400, fontSize: 10.5, color: "#6b7394" }}>　{listBy === "move" ? `${fromZero ? "持ち始め" : fullDate(P0.date)} → ${fullDate(P.date)}` : `${fullDate(P.date)} 時点`}</span></div>
+      <div style={{ fontSize: 12, color: "#c7cdec", fontWeight: 700, marginBottom: 6 }}>📋 銘柄ごと<span style={{ fontWeight: 400, fontSize: 10.5, color: "#8b93b8" }}>　{listBy === "move" ? `${fromZero ? "持ち始め" : fullDate(P0.date)} → ${fullDate(P.date)}` : `${fullDate(P.date)} 時点`}</span></div>
       <div style={{ display: "flex", gap: 4, flexWrap: "wrap", marginBottom: 6 }}>
         {[["move", "この期間の損益"], ["pnl", "含み損益"], ["comp", "構成比"]].map(([k, l]) => <button key={k} onClick={() => setListBy(k)} style={chip(listBy === k, GOLD)}>{l}</button>)}
       </div>
@@ -435,7 +431,7 @@ export function AssetHistory({ stocks, onSelect }) {
           const len = Math.min(1, Math.abs(o.w) / maxAbs);
           return (
             <div key={o.key} data-asset-row={o.id || o.key} onClick={() => o.id && onSelect && onSelect(o.id)} style={{ cursor: o.id ? "pointer" : "default", padding: "6px 0", borderTop: "1px solid #1a2038" }}>
-              <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1.15fr) minmax(50px,1fr) minmax(84px,auto)", alignItems: "center", gap: 8, fontSize: 12.5 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1.15fr) minmax(50px,1fr) minmax(84px,auto)", alignItems: "center", gap: 8, fontSize: 13 }}>
                 <span style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
                   <span style={{ width: 7, height: 7, borderRadius: 2, flexShrink: 0, background: o.color }} />
                   <span style={{ color: "#f2f4ff", fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{o.label}</span>
@@ -461,12 +457,11 @@ export function AssetHistory({ stocks, onSelect }) {
   );
 
   return (
-    <SectionFx rank={PAGE_FX_RANK} color={GOLD} style={box}>
+    <SectionFx rank={PAGE_FX_RANK} color={GOLD} className="kzGlassPanel" style={box}>
       {header}
-      <div style={{ display: "flex", gap: 4, marginTop: 8, flexWrap: "wrap" }}>
-        {MODES.map((m) => <button key={m.key} onClick={() => setMode(m.key)} style={chip(mode === m.key, "#dfe4ff")}>{m.label}</button>)}
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0,7fr) minmax(0,7fr) minmax(0,4.7fr) minmax(0,4.7fr)", gap: 4, marginTop: 8 }}>
+        {MODES.map((m) => <button key={m.key} onClick={() => setMode(m.key)} style={{ ...chip(mode === m.key, "#dfe4ff"), padding: "4px 3px", textAlign: "center", boxSizing: "border-box", minWidth: 0 }}><Fit max={12}>{m.label}</Fit></button>)}
       </div>
-      {readout}
 
       <div ref={boxRef} className="kzChartGlass" style={{ marginTop: 10, "--kzChartCol": GOLD }}>
         <svg ref={svgRef} width={W} height={HH} viewBox={`0 0 ${W} ${HH}`}
@@ -538,8 +533,9 @@ export function AssetHistory({ stocks, onSelect }) {
           {mode === "stack" && <circle cx={x(i0)} cy={y(P.value)} r="5" fill="#fff" stroke={GOLD} strokeWidth="2" />}
         </svg>
       </div>
+      {readout}
       {mode === "total" && (
-        <div data-bench-box style={{ marginTop: 8, border: "1px solid #232a4a", borderRadius: 10, padding: "8px 11px" }}>
+        <div data-bench-box style={{ marginTop: 8, border: "1px solid #2a3050", borderRadius: 10, padding: "8px 11px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap", marginBottom: 6 }}>
             <span style={{ fontSize: 10.5, color: "#8b93b8", marginRight: 2 }}>指数と並べる</span>
             {[...(BENCH[cc] || []), { key: "off", label: "なし" }].map((b) => <button key={b.key} onClick={() => chooseBench(b.key)} style={{ ...chip(benchSel[cc] === b.key, b.key === "off" ? "#8b93b8" : BENCH_COL), padding: "2px 9px", fontSize: 10.5 }}>{b.label}</button>)}
@@ -554,7 +550,7 @@ export function AssetHistory({ stocks, onSelect }) {
               配当・手数料・税金は、どちらにも入れていません（配当の多い株ほど、実際より低く出ます）。
             </Help>
           )}
-          <div style={{ fontSize: 10, color: "#5b6284", marginTop: 2 }}>過去の値動きを並べた事実で、今後の成績や売買の推奨を示すものではありません</div>
+          <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 2 }}>過去の値動きを並べた事実で、今後の成績や売買の推奨を示すものではありません</div>
         </div>
       )}
       {/* 凡例 */}
@@ -569,7 +565,7 @@ export function AssetHistory({ stocks, onSelect }) {
       {flowCard}
       {breakdown}
 
-      <div style={{ fontSize: 10, color: "#5b6284", marginTop: 8, lineHeight: 1.7 }}>
+      <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 8, lineHeight: 1.7 }}>
         過去の終値（遅延データ）からさかのぼって計算した<b>試算</b>で、良し悪しの判定や売買の推奨ではありません。
         {H.assumed.length > 0 && <> 購入日が未入力の銘柄（{H.assumed.join("・")}）は、表示期間のはじめから保有していたものとして計算しています。</>}
         {H.skipped.length > 0 && <> 株価を取得できなかった銘柄（{H.skipped.join("・")}）は含まれていません。</>}

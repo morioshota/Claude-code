@@ -52,9 +52,9 @@ export function SyncPanel() {
     if (res && !res.needChoice) setMsg({ ok: true, text: res.applied ? "クラウドの図鑑をこの端末に取り込みました" : "同期を始めました。これからは自動でそろいます" });
   };
 
-  const box = { border: "1px solid #1f3a5a", borderRadius: 12, padding: "12px 14px", marginBottom: 12, background: "#0c1526" };
-  const title = { fontFamily: "'DotGothic16', monospace", fontSize: 13, color: "#7dd3fc", marginBottom: 6 };
-  const note = { fontSize: 11.5, color: "#8b93b8", lineHeight: 1.7, marginBottom: 10 };
+  const box = { border: "1px solid #1f3a5a", borderRadius: 14, padding: "12px 14px", marginBottom: 12, background: "#0c1526" };
+  const title = { fontSize: 13, color: "#7dd3fc", fontWeight: 700, marginBottom: 6 };
+  const note = { fontSize: 12, color: "#8b93b8", lineHeight: 1.7, marginBottom: 10 };
   const input = { boxSizing: "border-box", width: "100%", maxWidth: 260, background: "#12152a", border: "1px solid #2a3050", borderRadius: 8, color: "#f2f4ff", padding: "8px 10px", fontSize: 16, marginBottom: 8 }; // 16px未満だとiPhoneが入力時に拡大する
   const row = { display: "flex", gap: 8, flexWrap: "wrap" };
 
@@ -152,7 +152,7 @@ export function SyncPanel() {
           })} style={btnStyle("#8b93b8")}>この端末で同期をやめる</button>
         </div>
         {srv.devices && srv.devices.length > 0 && (
-          <div style={{ fontSize: 10.5, color: "#5b6284", marginTop: 10 }}>
+          <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 10 }}>
             パスキーを登録した端末：{srv.devices.map((d) => `${d.name}（${String(d.createdAt).slice(0, 10)}）`).join("・")}
           </div>
         )}
@@ -165,7 +165,7 @@ export function SyncPanel() {
     <div style={box}>
       <div style={title}>☁️ 同期（iPhone ⇄ PC）</div>
       {body}
-      {msg && <div style={{ marginTop: 10, fontSize: 11.5, color: msg.ok ? "#86efac" : "#fca5a5", lineHeight: 1.6 }}>{msg.ok ? "✓ " : "⚠ "}{msg.text}</div>}
+      {msg && <div style={{ marginTop: 10, fontSize: 12, color: msg.ok ? "#86efac" : "#fca5a5", lineHeight: 1.6 }}>{msg.ok ? "✓ " : "⚠ "}{msg.text}</div>}
     </div>
   );
 }

@@ -14,11 +14,11 @@ import {
 
 const ACCENT = "#7dd3fc"; // 中立の空色(＋/−や良し悪しを連想させない)
 
-const box = { background: "#141830", border: "1px solid #24405a", borderRadius: 12, padding: 14, marginBottom: 12 };
-const head = { fontFamily: "'DotGothic16', monospace", fontSize: 12, color: ACCENT, letterSpacing: 2, marginBottom: 8 };
+const box = { background: "#141830", border: "1px solid #24405a", borderRadius: 14, padding: 14, marginBottom: 12 };
+const head = { fontSize: 12, color: ACCENT, fontWeight: 700, marginBottom: 8 };
 const input = { background: "#0b0e1d", border: "1px solid #2a3050", borderRadius: 8, color: "#eef1ff", padding: "7px 9px", fontSize: 13, outline: "none", width: "100%", boxSizing: "border-box" };
-const label = { fontSize: 11, color: "#8b93b8", margin: "8px 0 3px" };
-const row = { display: "flex", justifyContent: "space-between", gap: 10, fontSize: 12.5, color: "#c7cdec", padding: "5px 0", borderBottom: "1px dashed #262d4d", lineHeight: 1.6 };
+const label = { fontSize: 12, color: "#8b93b8", margin: "8px 0 3px" };
+const row = { display: "flex", justifyContent: "space-between", gap: 10, fontSize: 13, color: "#c7cdec", padding: "5px 0", borderBottom: "1px dashed #262d4d", lineHeight: 1.6 };
 
 const fmtDate = (d) => (d ? `${+d.slice(5, 7)}/${+d.slice(8, 10)}` : "");
 const whenText = (days) => (days === 0 ? "今日" : days > 0 ? `あと${days}日` : `${-days}日過ぎています`);
@@ -47,7 +47,7 @@ function PastePanel({ stock, onApply, onCancel }) {
 
   return (
     <div>
-      <div style={{ fontSize: 11.5, color: "#8b93b8", lineHeight: 1.7, marginBottom: 6 }}>
+      <div style={{ fontSize: 12, color: "#8b93b8", lineHeight: 1.7, marginBottom: 6 }}>
         チャットの株スキルが最後に出す「記録用サマリー」や「次: ステータス…」の一行を、そのまま貼り付けてください。読み取れた項目だけを反映します。
       </div>
       <textarea value={text} onChange={(e) => { setText(e.target.value); setParsed(null); }} rows={6}
@@ -67,7 +67,7 @@ function PastePanel({ stock, onApply, onCancel }) {
             </div>
           ) : (
             <>
-              <div style={{ fontSize: 11.5, color: "#8b93b8", marginBottom: 4 }}>読み取れた項目: {parsed.found.join("・")}（これで上書きします）</div>
+              <div style={{ fontSize: 12, color: "#8b93b8", marginBottom: 4 }}>読み取れた項目: {parsed.found.join("・")}（これで上書きします）</div>
               <PlanView stock={{ ...stock, plan: preview }} plan={preview} cur={cur} quote={null} compact />
             </>
           )}
@@ -125,7 +125,7 @@ function EditPanel({ stock, onApply, onCancel }) {
       </div>
       <div style={label}>その日に確認すること</div>
       <input value={f.nextWhat} onChange={(e) => set("nextWhat", e.target.value)} placeholder="例: 2Q決算で実力営業利益を照合" style={input} />
-      <div style={{ fontSize: 10, color: "#5b6284", marginTop: 6, lineHeight: 1.6 }}>
+      <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 6, lineHeight: 1.6 }}>
         撤退ラインを入れると、この銘柄では にげるライン(%) の代わりにこの価格で到達を知らせます。
       </div>
       <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
@@ -138,7 +138,7 @@ function EditPanel({ stock, onApply, onCancel }) {
 
 /* 表示 */
 function PlanView({ stock, plan, cur, quote, compact }) {
-  if (!plan) return <div style={{ fontSize: 12, color: "#5b6284" }}>（空になります）</div>;
+  if (!plan) return <div style={{ fontSize: 12, color: "#8088ad" }}>（空になります）</div>;
   const step = stock.status === "watch" && PLAN_STEPS[plan.step];
   const close = quote && typeof quote.close === "number" ? quote.close : null;
   const review = nextReviewOf(stock);
@@ -151,7 +151,7 @@ function PlanView({ stock, plan, cur, quote, compact }) {
           <span>指値（{e.label}）</span>
           <span style={{ textAlign: "right" }}>
             <span style={{ color: "#dfe4ff" }}>{fmtMoney(e.price, cur)}</span>
-            {close && !compact && (stock.status === "watch" ? aimLine(e.price, close) : <span style={{ display: "block", fontSize: 10.5, color: "#6b7394" }}>{distText(e.price, close)}</span>)}
+            {close && !compact && (stock.status === "watch" ? aimLine(e.price, close) : <span style={{ display: "block", fontSize: 10.5, color: "#8b93b8" }}>{distText(e.price, close)}</span>)}
           </span>
         </div>
       ))}
@@ -168,7 +168,7 @@ function PlanView({ stock, plan, cur, quote, compact }) {
           <span style={{ textAlign: "right" }}>
             <span style={{ color: "#dfe4ff" }}>{fmtDate(plan.nextDate)}</span>
             {review && <span style={{ fontSize: 10.5, color: "#8b93b8" }}>（{whenText(review.days)}）</span>}
-            {plan.nextWhat && <span style={{ display: "block", fontSize: 11, color: "#aab2d5" }}>{plan.nextWhat}</span>}
+            {plan.nextWhat && <span style={{ display: "block", fontSize: 12, color: "#aab2d5" }}>{plan.nextWhat}</span>}
           </span>
         </div>
       )}
@@ -194,13 +194,13 @@ function PlanSection({ stock, onSave }) {
 
   return (
     <div style={box}>
-      <div style={head}>🧭 つぎの一手<span style={{ fontFamily: "inherit", fontSize: 10, color: "#5b6284", letterSpacing: 0, marginLeft: 8 }}>自分で決めた計画の控え</span></div>
+      <div style={head}>🧭 つぎの一手<span style={{ fontFamily: "inherit", fontSize: 10.5, color: "#8088ad", letterSpacing: 0, marginLeft: 8 }}>自分で決めた計画の控え</span></div>
       {mode === "paste" && <PastePanel stock={stock} onApply={apply} onCancel={() => setMode("view")} />}
       {mode === "edit" && <EditPanel stock={stock} onApply={apply} onCancel={() => setMode("view")} />}
       {mode === "view" && (<>
         {plan
           ? <PlanView stock={stock} plan={plan} cur={cur} quote={quote} />
-          : <div style={{ fontSize: 12, color: "#5b6284", lineHeight: 1.7 }}>
+          : <div style={{ fontSize: 12, color: "#8088ad", lineHeight: 1.7 }}>
               まだありません。チャットの株スキルが出す「記録用サマリー」を貼ると、指値・撤退ライン・次に見る日をここに控えられます。
             </div>}
         <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
@@ -211,7 +211,7 @@ function PlanSection({ stock, onSave }) {
             : <button onClick={() => apply(null)} style={{ ...btnStyle("#f87171"), padding: "7px 12px", fontSize: 12 }}>本当に消す？</button>)}
         </div>
         {plan && plan.updatedAt && (
-          <div style={{ fontSize: 10, color: "#5b6284", marginTop: 8, lineHeight: 1.6 }}>
+          <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 8, lineHeight: 1.6 }}>
             {fmtDate(plan.updatedAt)} 更新。あなた自身が事前に決めた条件の控えで、この図鑑からの売買推奨ではありません。株価は遅延データです。
           </div>
         )}

@@ -40,13 +40,13 @@ export function FindModal({ stocks, loadAll, memo, onOpen, onClose }) {
     <Overlay onClose={onClose} z={50}>
       <div ref={box} style={{ background: "#0e1122", border: "2px solid #3b4470", borderRadius: 18, padding: 16 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-          <span style={{ fontFamily: mono, fontSize: 15, color: "#4ade80" }}>📚 調査記録をさがす</span>
+          <span style={{ fontSize: 15, color: "#4ade80", fontWeight: 700 }}>📚 調査記録をさがす</span>
           <button onClick={onClose} aria-label="閉じる" style={{ all: "unset", cursor: "pointer", color: "#8b93b8", fontSize: 18, width: 40, height: 40, textAlign: "center", margin: "-8px -8px -8px 0" }}>✕</button>
         </div>
         <input value={q} onChange={(e) => { setQ(e.target.value); setOpenAll({}); }} autoFocus={!memo.current.q} enterKeyHint="search"
           onKeyDown={(e) => { if (e.key === "Enter") e.target.blur(); }} aria-label="さがす言葉" placeholder="例: 円安 / 受注残 / 上方修正"
           style={{ width: "100%", boxSizing: "border-box", background: "#0b0e1d", border: "1px solid #2a3050", borderRadius: 10, color: "#eef1ff", padding: "10px 12px", fontSize: 16, outline: "none" }} />
-        <div style={{ fontSize: 10.5, color: "#6b7394", margin: "6px 2px 10px", lineHeight: 1.6 }}>
+        <div style={{ fontSize: 10.5, color: "#8b93b8", margin: "6px 2px 10px", lineHeight: 1.6 }}>
           空白で区切ると、全部の言葉を含むものだけになります。全角・半角やひらがな・カタカナの違いは気にしなくて大丈夫です
         </div>
 
@@ -59,48 +59,48 @@ export function FindModal({ stocks, loadAll, memo, onOpen, onClose }) {
           </div>
         )}
 
-        {!notes ? <div style={{ fontSize: 12.5, color: "#8b93b8", padding: "20px 0", textAlign: "center" }}>記録を読み込み中…</div>
+        {!notes ? <div style={{ fontSize: 13, color: "#8b93b8", padding: "20px 0", textAlign: "center" }}>記録を読み込み中…</div>
           : terms.length === 0 ? (
-            <div style={{ fontSize: 12.5, color: "#8b93b8", padding: "18px 4px", lineHeight: 1.8 }}>
+            <div style={{ fontSize: 13, color: "#8b93b8", padding: "18px 4px", lineHeight: 1.8 }}>
               調査記録{noteN}件と、クイックメモ・仮説・わざ・じゃくてん・にげるタイミング・卒業の学びから探します。
             </div>
           ) : groups.length === 0 ? (
-            <div style={{ fontSize: 12.5, color: "#8b93b8", padding: "20px 0", textAlign: "center" }}>「{dq.trim()}」を含む記録はありません</div>
+            <div style={{ fontSize: 13, color: "#8b93b8", padding: "20px 0", textAlign: "center" }}>「{dq.trim()}」を含む記録はありません</div>
           ) : (
             <>
-              <div style={{ fontSize: 11, color: "#6b7394", marginBottom: 6 }}>{groups.length}銘柄・{groups.reduce((a, g) => a + g.entries.length, 0)}件（新しい順）</div>
+              <div style={{ fontSize: 12, color: "#8b93b8", marginBottom: 6 }}>{groups.length}銘柄・{groups.reduce((a, g) => a + g.entries.length, 0)}件（新しい順）</div>
               {groups.map((g) => {
                 const s = nameOf[g.stockId];
                 const list = openAll[g.stockId] ? g.entries : g.entries.slice(0, PER_STOCK);
                 return (
-                  <div key={g.stockId} data-find-stock={s.code} style={{ background: "#141830", border: "1px solid #262d4d", borderRadius: 12, padding: "10px 12px", marginBottom: 10 }}>
+                  <div key={g.stockId} data-find-stock={s.code} style={{ background: "#141830", border: "1px solid #2a3050", borderRadius: 14, padding: "10px 12px", marginBottom: 10 }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
                       <Creature stock={s} size={30} />
-                      <span style={{ fontSize: 14, fontWeight: 800, color: "#f2f4ff" }}>{s.name}</span>
-                      <span style={{ fontFamily: mono, fontSize: 11, color: "#8b93b8" }}>{s.code}</span>
+                      <span style={{ fontSize: 15, fontWeight: 800, color: "#f2f4ff" }}>{s.name}</span>
+                      <span style={{ fontFamily: mono, fontSize: 12, color: "#8b93b8" }}>{s.code}</span>
                     </div>
                     {list.map((e) => {
                       const sn = snippetsOf(e.text, terms);
                       return (
                         <button key={e.key} onClick={() => open(e)} data-find-entry={e.kind}
                           style={{ all: "unset", cursor: "pointer", display: "block", width: "100%", boxSizing: "border-box", padding: "8px 0", borderTop: "1px dashed #262d4d" }}>
-                          <div style={{ fontSize: 11, color: "#8b93b8", overflowWrap: "anywhere" }}>
+                          <div style={{ fontSize: 12, color: "#8b93b8", overflowWrap: "anywhere" }}>
                             {e.date && <span style={{ fontFamily: mono, marginRight: 6 }}>{ymd(e.date)}</span>}
                             {(FIND_KINDS.find((k) => k.key === e.kind) || {}).icon} {e.label}
                             {e.ai && <span style={{ color: "#c084fc" }}>（🤖下書き・要検証）</span>}
                             {e.title && <span style={{ color: "#dfe4ff", fontWeight: 700 }}>　<Marked parts={markParts(e.title, terms)} /></span>}
                           </div>
                           {sn.list.map((x, i) => (
-                            <div key={i} style={{ fontSize: 12.5, color: "#c7cdec", lineHeight: 1.65, marginTop: 3, overflowWrap: "anywhere" }}>
+                            <div key={i} style={{ fontSize: 13, color: "#c7cdec", lineHeight: 1.65, marginTop: 3, overflowWrap: "anywhere" }}>
                               {x.head && "…"}<Marked parts={x.parts} />{x.tail && "…"}
                             </div>
                           ))}
-                          {sn.more > 0 && <div style={{ fontSize: 10.5, color: "#6b7394", marginTop: 2 }}>この記録の中に、ほか{sn.more}か所</div>}
+                          {sn.more > 0 && <div style={{ fontSize: 10.5, color: "#8b93b8", marginTop: 2 }}>この記録の中に、ほか{sn.more}か所</div>}
                         </button>
                       );
                     })}
                     {g.entries.length > list.length && (
-                      <button onClick={() => setOpenAll({ ...openAll, [g.stockId]: true })} style={{ all: "unset", cursor: "pointer", display: "block", width: "100%", textAlign: "center", fontSize: 11.5, color: "#ffd166", padding: "7px 0 2px" }}>▼ ほか{g.entries.length - list.length}件</button>
+                      <button onClick={() => setOpenAll({ ...openAll, [g.stockId]: true })} style={{ all: "unset", cursor: "pointer", display: "block", width: "100%", textAlign: "center", fontSize: 12, color: "#ffd166", padding: "7px 0 2px" }}>▼ ほか{g.entries.length - list.length}件</button>
                     )}
                   </div>
                 );

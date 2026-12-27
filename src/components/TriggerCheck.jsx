@@ -53,31 +53,31 @@ export function TriggerCheckModal({ due, onAnswer, onClose }) {
     <Overlay onClose={onClose} z={70}>
       <div style={box}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <div style={{ fontFamily: "'DotGothic16', monospace", fontSize: 15, color: "#fbbf24" }}>
+          <div style={{ fontSize: 15, color: "#fbbf24", fontWeight: 700 }}>
             🔔 トリガー点検 {queue.length > 0 && !finished && <span style={{ fontSize: 12, color: "#8b93b8" }}>{idx + 1}/{queue.length}</span>}
           </div>
           <button onClick={onClose} style={{ all: "unset", cursor: "pointer", color: "#8b93b8", fontSize: 18, padding: 4 }}>✕</button>
         </div>
-        <div style={{ fontSize: 11.5, color: "#8b93b8", marginTop: 2, marginBottom: 14, lineHeight: 1.7 }}>
+        <div style={{ fontSize: 12, color: "#8b93b8", marginTop: 2, marginBottom: 14, lineHeight: 1.7 }}>
           登録した「にげるタイミング＝前提が崩れる条件」を読み返して答え合わせしましょう（30日ごと）
         </div>
 
         {queue.length === 0 && (
-          <div style={{ textAlign: "center", padding: "24px 0", color: "#5b6284", fontSize: 13, lineHeight: 1.8 }}>
+          <div style={{ textAlign: "center", padding: "24px 0", color: "#8088ad", fontSize: 13, lineHeight: 1.8 }}>
             <div style={{ fontSize: 34 }}>✅</div>
             いま点検が必要な銘柄はありません。<br />
-            <span style={{ fontSize: 11 }}>（トリガー未登録の銘柄は、カード編集で「にげるタイミング」を書くと点検対象になります）</span>
+            <span style={{ fontSize: 12 }}>（トリガー未登録の銘柄は、カード編集で「にげるタイミング」を書くと点検対象になります）</span>
           </div>
         )}
 
         {!finished && s && (
           <div>
-            <div style={{ display: "flex", gap: 14, alignItems: "center", background: "#141830", border: "1px solid #262d4d", borderRadius: 12, padding: 14 }}>
+            <div style={{ display: "flex", gap: 14, alignItems: "center", background: "#141830", border: "1px solid #2a3050", borderRadius: 14, padding: 14 }}>
               <Creature stock={s} size={56} />
               <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 16, fontWeight: 800, color: "#f2f4ff" }}>{s.name} <span style={{ fontSize: 11, color: "#8b93b8", fontWeight: 400 }}>{s.code}</span></div>
+                <div style={{ fontSize: 16, fontWeight: 800, color: "#f2f4ff" }}>{s.name} <span style={{ fontSize: 12, color: "#8b93b8", fontWeight: 400 }}>{s.code}</span></div>
                 <div style={{ marginTop: 4 }}><TypeChip typeKey={s.type} small /></div>
-                {s.lastTriggerCheck && <div style={{ fontSize: 10.5, color: "#5b6284", marginTop: 4 }}>前回の点検: {ymd(s.lastTriggerCheck)}</div>}
+                {s.lastTriggerCheck && <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 4 }}>前回の点検: {ymd(s.lastTriggerCheck)}</div>}
               </div>
             </div>
 
@@ -88,7 +88,7 @@ export function TriggerCheckModal({ due, onAnswer, onClose }) {
             )}
 
             <div style={{ marginTop: 12, background: "#2e230e", border: "1px solid #fbbf2444", borderRadius: 10, padding: "10px 14px" }}>
-              <div style={{ fontFamily: "'DotGothic16', monospace", fontSize: 11, color: "#fbbf24", letterSpacing: 1.5, marginBottom: 6 }}>にげるタイミング（前提が崩れる条件）</div>
+              <div style={{ fontSize: 12, color: "#fbbf24", fontWeight: 700, marginBottom: 6 }}>にげるタイミング（前提が崩れる条件）</div>
               {(s.triggers || []).map((tr, i) => (
                 <div key={i} style={{ fontSize: 13, color: "#fcd34d", lineHeight: 1.7 }}>・{tr}</div>
               ))}
@@ -106,7 +106,7 @@ export function TriggerCheckModal({ due, onAnswer, onClose }) {
               </div>
             ) : (
               <div style={{ marginTop: 12 }}>
-                <div style={{ fontSize: 11.5, color: "#fca5a5", marginBottom: 6 }}>何が崩れたか、ひとことメモに残しましょう（クイック記録として保存されます）</div>
+                <div style={{ fontSize: 12, color: "#fca5a5", marginBottom: 6 }}>何が崩れたか、ひとことメモに残しましょう（クイック記録として保存されます）</div>
                 <textarea
                   value={memo} onChange={(e) => setMemo(e.target.value)} autoFocus
                   placeholder="例: 2Q連続で受注が前年割れ。仮説の再検証が必要"
@@ -126,8 +126,8 @@ export function TriggerCheckModal({ due, onAnswer, onClose }) {
         {finished && queue.length > 0 && (
           <div style={{ textAlign: "center", padding: "18px 0" }}>
             <div style={{ fontSize: 40 }}>🎉</div>
-            <div style={{ fontFamily: "'DotGothic16', monospace", fontSize: 15, color: "#4ade80", marginTop: 6 }}>点検コンプリート！</div>
-            <div style={{ fontSize: 12.5, color: "#8b93b8", marginTop: 8, lineHeight: 1.9 }}>
+            <div style={{ fontSize: 15, color: "#4ade80", fontWeight: 700, marginTop: 6 }}>点検コンプリート！</div>
+            <div style={{ fontSize: 13, color: "#8b93b8", marginTop: 8, lineHeight: 1.9 }}>
               ✓ ぶじ {results.ok}件　⚠ 要再調査 {results.warn}件{results.skip > 0 && `　⏭ あとで ${results.skip}件`}<br />
               {results.warn > 0
                 ? <span style={{ color: "#fca5a5" }}>要再調査の銘柄は、チャットのkabu-researchで調べ直して記録を更新しましょう</span>

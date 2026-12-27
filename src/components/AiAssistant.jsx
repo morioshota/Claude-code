@@ -66,8 +66,8 @@ function AiAssistant({ stock, onSaveAsNote, onClose }) {
   return (
     <Overlay onClose={onClose} z={70}>
       <div style={{ background: "#0e1122", border: "2px solid #c084fc66", borderRadius: 18, padding: 18 }}>
-        <div style={{ fontFamily: "'DotGothic16', monospace", fontSize: 15, color: "#c084fc" }}>🤖 AI調査アシスタント</div>
-        <div style={{ fontSize: 11.5, color: "#8b93b8", marginTop: 4, lineHeight: 1.7 }}>
+        <div style={{ fontSize: 15, color: "#c084fc", fontWeight: 700 }}>🤖 AI調査アシスタント</div>
+        <div style={{ fontSize: 12, color: "#8b93b8", marginTop: 4, lineHeight: 1.7 }}>
           {stock.name}（{stock.code}）についてweb検索し、投資メモの下書きを生成します。<br />
           <span style={{ color: "#fbbf24" }}>⚠ あくまで下書きです。数値・出典は必ずご自身かチャットのkabu-researchで検証してください。</span>
         </div>
@@ -83,7 +83,7 @@ function AiAssistant({ stock, onSaveAsNote, onClose }) {
           </div>
         )}
         {state === "error" && (
-          <div style={{ marginTop: 14, background: "#2a0e12", border: "1px solid #f8717166", borderRadius: 10, padding: 12, fontSize: 12.5, color: "#fca5a5", lineHeight: 1.7 }}>
+          <div style={{ marginTop: 14, background: "#2a0e12", border: "1px solid #f8717166", borderRadius: 10, padding: 12, fontSize: 13, color: "#fca5a5", lineHeight: 1.7 }}>
             {errMsg || "生成に失敗しました。通信環境を確認してください。"}<br />
             代替として、チャットで「{stock.name}を調べて」と依頼して結果を貼り付ける方法が確実です。
             <button onClick={run} style={{ ...btnStyle("#c084fc"), display: "block", marginTop: 10, padding: "7px 12px" }}>もう一度試す</button>
@@ -91,7 +91,7 @@ function AiAssistant({ stock, onSaveAsNote, onClose }) {
         )}
         {state === "done" && (
           <>
-            <div style={{ marginTop: 12, maxHeight: 320, overflowY: "auto", background: "#10142a", border: "1px solid #262d4d", borderRadius: 10, padding: 12 }}>
+            <div style={{ marginTop: 12, maxHeight: 320, overflowY: "auto", background: "#10142a", border: "1px solid #2a3050", borderRadius: 10, padding: 12 }}>
               <MdView text={draft} />
             </div>
             <div style={{ display: "flex", gap: 10, marginTop: 12 }}>

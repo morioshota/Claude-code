@@ -29,16 +29,16 @@ function PartyModal({ stocks, quotes, onClose }) {
     <Overlay onClose={onClose} z={60}>
       <div style={{ background: "#0e1122", border: "2px solid #3b4470", borderRadius: 18, padding: 18 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <div style={{ fontFamily: "'DotGothic16', monospace", fontSize: 15, color: "#60a5fa" }}>📊 パーティ編成分析</div>
+          <div style={{ fontSize: 15, color: "#60a5fa", fontWeight: 700 }}>📊 パーティ編成分析</div>
           <button onClick={onClose} aria-label="閉じる" style={{ all: "unset", cursor: "pointer", color: "#8b93b8", fontSize: 18, padding: 4 }}>✕</button>
         </div>
-        <div style={{ fontSize: 11.5, color: "#8b93b8", marginTop: 2, marginBottom: 14 }}>
+        <div style={{ fontSize: 12, color: "#8b93b8", marginTop: 2, marginBottom: 14 }}>
           保有{holds.length}銘柄の評価額を、タイプごとに分けた割合{total > 0 && <>（合計 {fmtMoney(total, cur)}{curs.length > 1 ? "・円換算" : ""}）</>}
         </div>
         {holds.length === 0 ? (
-          <div style={{ fontSize: 12.5, color: "#5b6284", textAlign: "center", padding: "20px 0" }}>保有銘柄がまだいません</div>
+          <div style={{ fontSize: 13, color: "#8088ad", textAlign: "center", padding: "20px 0" }}>保有銘柄がまだいません</div>
         ) : rows.length === 0 ? (
-          <div style={{ fontSize: 12.5, color: "#5b6284", textAlign: "center", padding: "20px 0", lineHeight: 1.8 }}>評価額を出せる銘柄がありません。<br />株数と平均取得単価を入れるか、株価の取得をお待ちください</div>
+          <div style={{ fontSize: 13, color: "#8088ad", textAlign: "center", padding: "20px 0", lineHeight: 1.8 }}>評価額を出せる銘柄がありません。<br />株数と平均取得単価を入れるか、株価の取得をお待ちください</div>
         ) : (
           <>
             {rows.map((r) => {
@@ -47,7 +47,7 @@ function PartyModal({ stocks, quotes, onClose }) {
               return (
                 <div key={r.key} data-party={r.key} style={{ marginBottom: 12 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, fontSize: 12, marginBottom: 3 }}>
-                    <span style={{ color: t.color, fontWeight: 700 }}>{t.icon} {t.label}<span style={{ color: "#5b6284", fontWeight: 400, fontSize: 10 }}>（{t.sub}）</span></span>
+                    <span style={{ color: t.color, fontWeight: 700 }}>{t.icon} {t.label}<span style={{ color: "#8088ad", fontWeight: 400, fontSize: 10.5 }}>（{t.sub}）</span></span>
                     <span style={{ fontFamily: "'DotGothic16', monospace", color: "#f2f4ff", fontSize: 15 }}>{pct.toFixed(1)}%</span>
                   </div>
                   <Gauge value={pct} max={100} color={t.color} />
@@ -59,7 +59,7 @@ function PartyModal({ stocks, quotes, onClose }) {
               );
             })}
             {missing.length > 0 && <div style={{ fontSize: 10.5, color: "#8b93b8", lineHeight: 1.6 }}>株価などが無く、入っていない銘柄：{missing.join("・")}</div>}
-            <div style={{ fontSize: 10, color: "#5b6284", marginTop: 8, lineHeight: 1.6 }}>
+            <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 8, lineHeight: 1.6 }}>
               参考株価（遅延）で計算した評価額の割合という事実です。良し悪しの判定や売買の推奨ではありません。
               {curs.length > 1 && fx && <> 1ドル＝{fx.rate.toFixed(2)}円（{ymd(fx.date)}・遅延）で換算しています。</>}
             </div>
@@ -90,7 +90,7 @@ function BadgeModal({ stocks, stamps = 0, onClose }) {
     <Overlay onClose={onClose} z={60}>
       <div style={{ background: "#0e1122", border: "2px solid #3b4470", borderRadius: 18, padding: 18 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <div style={{ fontFamily: "'DotGothic16', monospace", fontSize: 15, color: "#ffd166" }}>
+          <div style={{ fontSize: 15, color: "#ffd166", fontWeight: 700 }}>
             🎖 実績バッジ <span style={{ fontSize: 12, color: "#8b93b8" }}>{unlocked.size}/{ACHIEVEMENTS.length}</span>
           </div>
           <button onClick={onClose} style={{ all: "unset", cursor: "pointer", color: "#8b93b8", fontSize: 18, padding: 4 }}>✕</button>
@@ -99,9 +99,9 @@ function BadgeModal({ stocks, stamps = 0, onClose }) {
         {(() => {
           const cur = titleOf(unlocked.size), next = TITLES.find((t) => t.min > unlocked.size);
           return (
-            <div style={{ marginTop: 12, border: "1.5px solid #ffd16655", borderRadius: 12, padding: "10px 12px", background: "#1c160a" }}>
+            <div style={{ marginTop: 12, border: "1.5px solid #ffd16655", borderRadius: 14, padding: "10px 12px", background: "#1c160a" }}>
               <div style={{ fontSize: 10.5, color: "#8b93b8" }}>いまの称号</div>
-              <div style={{ fontFamily: "'DotGothic16', monospace", fontSize: 17, color: "#ffd166" }}>🎖 {cur.name}</div>
+              <div style={{ fontFamily: "'DotGothic16', monospace", fontSize: 18, color: "#ffd166" }}>🎖 {cur.name}</div>
               <div style={{ fontSize: 10.5, color: "#8b93b8", marginTop: 2 }}>
                 {next ? `つぎの称号「${next.name}」まで あとバッジ${next.min - unlocked.size}個` : "最高の称号です"}
               </div>
@@ -109,7 +109,7 @@ function BadgeModal({ stocks, stamps = 0, onClose }) {
           );
         })()}
         {/* スタンプはバッジの数に入れない(称号・牧場の飾りの条件を変えないため) */}
-        <div style={{ marginTop: 10, border: "1.5px solid #252b48", borderRadius: 12, padding: "10px 12px", background: "#10142a", textAlign: "center" }}>
+        <div style={{ marginTop: 10, border: "1.5px solid #2a3050", borderRadius: 14, padding: "10px 12px", background: "#10142a", textAlign: "center" }}>
           <div style={{ fontSize: 12, fontWeight: 800, color: "#c7cdec" }}>💮 今日のおねがい スタンプ</div><Prog id="stamps" />
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 10, marginTop: 14 }}>
@@ -117,12 +117,12 @@ function BadgeModal({ stocks, stamps = 0, onClose }) {
             const got = unlocked.has(a.id);
             return (
               <div key={a.id} style={{
-                border: `1.5px solid ${got ? "#ffd16688" : "#252b48"}`, borderRadius: 12, padding: "12px 10px",
+                border: `1.5px solid ${got ? "#ffd16688" : "#252b48"}`, borderRadius: 14, padding: "12px 10px",
                 textAlign: "center", background: got ? "#1c160a" : "#10142a",
               }}>
-                <div style={{ fontSize: 26, filter: got ? "none" : "grayscale(1)", opacity: got ? 1 : 0.45 }}>{a.icon}</div>
+                <div style={{ fontSize: 22, filter: got ? "none" : "grayscale(1)", opacity: got ? 1 : 0.45 }}>{a.icon}</div>
                 <div style={{ fontSize: 12, fontWeight: 800, color: got ? "#ffd166" : "#8b93b8", marginTop: 4 }}>{a.name}</div>
-                <div style={{ fontSize: 10, color: "#8b93b8", marginTop: 3, lineHeight: 1.5 }}>{a.desc}</div>
+                <div style={{ fontSize: 10.5, color: "#8b93b8", marginTop: 3, lineHeight: 1.5 }}>{a.desc}</div>
                 <Prog id={a.id} />
               </div>
             );
@@ -215,25 +215,25 @@ function DataPortModal({ stocks, onExport, onImport, onBackupDone, specials = []
     setBusy(false);
   };
 
-  const secTitle = { fontFamily: "'DotGothic16', monospace", fontSize: 13, color: "#dfe4ff", marginBottom: 6 };
+  const secTitle = { fontSize: 13, color: "#dfe4ff", fontWeight: 700, marginBottom: 6 };
 
   return (
     <Overlay onClose={onClose} z={60}>
       <div style={{ background: "#0e1122", border: "2px solid #3b4470", borderRadius: 18, padding: 18 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <div style={{ fontFamily: "'DotGothic16', monospace", fontSize: 15, color: "#4ade80" }}>💾 バックアップ</div>
+          <div style={{ fontSize: 15, color: "#4ade80", fontWeight: 700 }}>💾 控え（同期・書き出し）</div>
           <button onClick={onClose} style={{ all: "unset", cursor: "pointer", color: "#8b93b8", fontSize: 18, padding: 4 }}>✕</button>
         </div>
-        <div style={{ fontSize: 11.5, color: "#8b93b8", marginTop: 2, marginBottom: 14, lineHeight: 1.7 }}>
+        <div style={{ fontSize: 12, color: "#8b93b8", marginTop: 2, marginBottom: 14, lineHeight: 1.7 }}>
           データはブラウザ内（localStorage）に保存されているため、キャッシュ削除などで消えることがあります。定期的にファイルへ書き出しておくのがおすすめです。
         </div>
 
         <SyncPanel />
 
         {/* エクスポート */}
-        <div style={{ border: "1px solid #252b48", borderRadius: 12, padding: "12px 14px", marginBottom: 12 }}>
+        <div style={{ border: "1px solid #2a3050", borderRadius: 14, padding: "12px 14px", marginBottom: 12 }}>
           <div style={secTitle}>📤 書き出し（エクスポート）</div>
-          <div style={{ fontSize: 11.5, color: "#8b93b8", marginBottom: 10 }}>
+          <div style={{ fontSize: 12, color: "#8b93b8", marginBottom: 10 }}>
             図鑑の全銘柄と生態調査記録をJSONファイルとしてダウンロードします（現在 {stocks.length}銘柄）
           </div>
           <button onClick={doExport} disabled={busy} style={{ ...btnStyle("#4ade80"), opacity: busy ? 0.5 : 1 }}>
@@ -242,9 +242,9 @@ function DataPortModal({ stocks, onExport, onImport, onBackupDone, specials = []
         </div>
 
         {/* インポート */}
-        <div style={{ border: "1px solid #252b48", borderRadius: 12, padding: "12px 14px" }}>
+        <div style={{ border: "1px solid #2a3050", borderRadius: 14, padding: "12px 14px" }}>
           <div style={secTitle}>📥 読み込み（インポート）</div>
-          <div style={{ fontSize: 11.5, color: "#8b93b8", marginBottom: 10 }}>
+          <div style={{ fontSize: 12, color: "#8b93b8", marginBottom: 10 }}>
             書き出したバックアップファイルを選んで復元します
           </div>
           <input ref={fileRef} type="file" accept=".json,application/json" onChange={onFile} style={{ display: "none" }} />
@@ -256,12 +256,12 @@ function DataPortModal({ stocks, onExport, onImport, onBackupDone, specials = []
             <div style={{ marginTop: 12, background: "#12152a", border: "1px solid #2a3050", borderRadius: 10, padding: "10px 12px" }}>
               <div style={{ fontSize: 12, color: "#dfe4ff", marginBottom: 8 }}>
                 📄 {preview.stockCount}銘柄・{preview.noteCount}件の記録
-                {preview.exportedAt && <span style={{ color: "#5b6284", fontSize: 10.5 }}>（{String(preview.exportedAt).slice(0, 10)} 書き出し）</span>}
+                {preview.exportedAt && <span style={{ color: "#8088ad", fontSize: 10.5 }}>（{String(preview.exportedAt).slice(0, 10)} 書き出し）</span>}
               </div>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
                 {[["merge", "➕ 追加（登録済みの証券コードはスキップ）", "#60a5fa"], ["replace", "♻ 置き換え（現在のデータを消して復元）", "#f87171"]].map(([k, label, color]) => (
                   <button key={k} onClick={() => setMode(k)} style={{
-                    all: "unset", cursor: "pointer", padding: "6px 11px", borderRadius: 999, fontSize: 11, fontWeight: 700,
+                    all: "unset", cursor: "pointer", padding: "6px 11px", borderRadius: 999, fontSize: 12, fontWeight: 700,
                     border: `1.5px solid ${mode === k ? color : "#252b48"}`,
                     background: mode === k ? `${color}1a` : "transparent",
                     color: mode === k ? color : "#5b6284",
@@ -269,7 +269,7 @@ function DataPortModal({ stocks, onExport, onImport, onBackupDone, specials = []
                 ))}
               </div>
               <button onClick={doImport} disabled={busy} style={{
-                all: "unset", cursor: "pointer", padding: "8px 16px", borderRadius: 10, fontSize: 12.5, fontWeight: 800,
+                all: "unset", cursor: "pointer", padding: "8px 16px", borderRadius: 10, fontSize: 13, fontWeight: 800,
                 background: mode === "replace" ? "#f87171" : "#60a5fa", color: "#0a0d1c", opacity: busy ? 0.5 : 1,
               }}>
                 {busy ? "読み込み中…" : mode === "replace" ? "置き換えて復元する" : "図鑑に追加する"}
@@ -280,9 +280,9 @@ function DataPortModal({ stocks, onExport, onImport, onBackupDone, specials = []
 
         {/* とくべつパック(この端末だけ・公開版には入っていない特別キャラ) */}
         {onSpecialPack && (
-          <div style={{ border: "1px solid #3a3320", borderRadius: 12, padding: "12px 14px", marginTop: 12 }}>
+          <div style={{ border: "1px solid #3a3320", borderRadius: 14, padding: "12px 14px", marginTop: 12 }}>
             <div style={{ ...secTitle, color: "#ffd166" }}>🌟 とくべつパック</div>
-            <div style={{ fontSize: 11.5, color: "#8b93b8", marginBottom: 10, lineHeight: 1.7 }}>
+            <div style={{ fontSize: 12, color: "#8b93b8", marginBottom: 10, lineHeight: 1.7 }}>
               特別キャラのドット絵をこの端末に読み込みます（アプリ本体・公開URLには入っていません）。
               読み込むと、これから<b>新しく登録する銘柄</b>が低確率で特別キャラになります。
               <br />いま：{specials.length ? `${specials.length}キャラ読み込み済み` : "未読み込み"}

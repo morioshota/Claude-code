@@ -30,6 +30,9 @@ import { guardianTalk } from "../lib/guardian.js";
 import { renderGuardian } from "./guardianTree.js";
 import { aimStateOf, aimTextOf } from "../lib/aim.js";
 import { cry, startAmbience, stopAmbience } from "../lib/sound.js";
+import { useUsdJpy } from "../lib/fx.js";
+import { totalAssets } from "../lib/assets.js";
+import { Help } from "./ui.jsx";
 
 /* ---- 実時間の演出パラメータ ---- */
 
@@ -1519,7 +1522,7 @@ function DigestTicker({ items }) {
 
 /* ---- 牧場ビュー ---- */
 
-function RanchView({ stocks, activity, onSelect, quotes: quotesProp, guardian = null, onTree }) {
+function RanchView({ stocks, fund = null, activity, onSelect, quotes: quotesProp, guardian = null, onTree }) {
   const [fetched, setFetched] = useState({});
   const quotes = quotesProp || fetched;
   const phase = PHASE_INFO[dayPhase()];
@@ -1553,6 +1556,7 @@ function RanchView({ stocks, activity, onSelect, quotes: quotesProp, guardian = 
     totals[pnl.currency].value += pnl.value;
     totals[pnl.currency].pnl += pnl.pnl;
   });
+  const fx = useUsdJpy(!!totals.USD), all = fund && fund.items.length ? totalAssets({ stocks, quotes, fund, rate: fx ? fx.rate : null }) : null; // 🌳積立があれば総資産も
   const days = activity ? activity.days : {};
   const todayN = days[today()] || 0;
   const { current } = streaks(days);
@@ -1604,7 +1608,7 @@ function RanchView({ stocks, activity, onSelect, quotes: quotesProp, guardian = 
   return (
     <div>
       <div style={{ display: "flex", gap: 8, marginBottom: 8, flexWrap: "wrap", alignItems: "center" }}>
-        <div style={panel}>{d.getMonth() + 1}月{d.getDate()}日・{season.label}・{phase.label}{rainy ? "・☔" : ""}</div>
+        <div style={panel}>{d.getMonth() + 1}月{d.getDate()}日・{season.label}・{phase.label}{rainy ? (season.key === "winter" ? "・ゆき" : "・あめ") : ""}</div>
         <div style={panel}>なかま {actives.length}匹</div>
         <div style={{ ...panel, marginLeft: "auto" }}>🌱今日の研究 {todayN}件{current > 0 ? `・🔥${current}日` : ""}</div>
       </div>
@@ -1622,7 +1626,8 @@ function RanchView({ stocks, activity, onSelect, quotes: quotesProp, guardian = 
 
       {Object.keys(totals).length > 0 && (
         <div style={{ ...panel, marginTop: 8, display: "flex", gap: 14, flexWrap: "wrap" }}>
-          <span>💼 保有</span>
+          {all && <span style={{ width: "100%" }}>🌳 総資産 {fmtMoney(all.value, "JPY")}{all.noRate ? "（ドル株を除く）" : "（個別株＋積立）"}</span>}
+          <span>💼 個別株</span>
           {Object.entries(totals).map(([cur, t]) => (
             <span key={cur}>
               評価額 {fmtMoney(t.value, cur)}（含み損益 {fmtMoney(t.pnl, cur, true)}・{fmtPct((t.pnl / (t.value - t.pnl)) * 100)}）
@@ -1631,14 +1636,16 @@ function RanchView({ stocks, activity, onSelect, quotes: quotesProp, guardian = 
         </div>
       )}
 
-      <div style={{ fontSize: 10.5, color: "#5b6284", marginTop: 8, lineHeight: 1.7 }}>
+      <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 8, lineHeight: 1.7 }}>
+        大きさ・ようす・数値はすべて事実の参考表示で、売買推奨ではありません。
+      </div>
+      <Help label="牧場の見方・さわり方">
         保有の銘柄は柵つきの敷地でくらし、ウォッチ中の銘柄は東側「やせいの森」の木々のあいだを歩いています。
         研究所は研究ステージで形が変わり（テント→小屋→ラボ→塔つき御殿）、含み損益の事実で敷地ごと大きさが変わります
         （含み益=大きく・含み損=小さめ）。<b style={{ color: "#fca5a5" }}>-3%を超える含み損はボロ家になり、
         あなたが決めた「にげるライン」を超えると家が燃えます</b>。はたけの作物は調査記録の件数で育ち、メモの日付（決算日など）が近づくと🗓が浮かびます。
         <b style={{ color: "#8b93b8" }}>ドラッグで移動、＋−/ホイールでズーム、なかまをタップでふれあい・もう一度タップで詳細、研究所はタップで詳細</b>。
-        大きさ・ようす・数値はすべて事実の参考表示で、売買推奨ではありません。
-      </div>
+      </Help>
     </div>
   );
 }

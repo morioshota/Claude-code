@@ -49,8 +49,8 @@ function QuoteRow({ stock, compact }) {
   const d = (quote?.date || "").slice(5).replace("-", "/");
   const t = (quote?.time || "").slice(0, 5);
   const cur = quote?.currency || "JPY";
-  const tile = { background: "rgba(10,13,28,.55)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 11, padding: "7px 4px 6px", textAlign: "center", minWidth: 0 };
-  const cap = { fontSize: 10, color: "#aab2d5" }, val = { fontWeight: 800, color: "#f2f4ff" }, small = { color: "#aab2d5" };
+  const tile = { background: "rgba(10,13,28,.55)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 10, padding: "7px 4px 6px", textAlign: "center", minWidth: 0 };
+  const cap = { fontSize: 10.5, color: "#aab2d5" }, val = { fontWeight: 800, color: "#f2f4ff" }, small = { color: "#aab2d5" };
   const box = (label, main, ...subs) => (
     <div style={tile}><div style={cap}>{label}</div><Fit max={15} style={val}>{main}</Fit>{subs.filter(Boolean).map((x, i) => <Fit key={i} max={10.5} style={small}>{x}</Fit>)}</div>
   );
@@ -63,7 +63,7 @@ function QuoteRow({ stock, compact }) {
           {quote && box("参考株価", fmtMoney(quote.close, cur))}
           {pnl && box("含み損益（取得額比）", `${fmtMoney(pnl.pnl, pnl.currency, true)}（${fmtPct(pnl.pct)}）`)}
         </div>
-        {quote && <div style={{ fontSize: 9.5, color: "#6b7394", marginTop: 4, textAlign: "center" }}>{d} {t}・{quote.source}・売買判断には使用しないでください</div>}
+        {quote && <div style={{ fontSize: 10.5, color: "#8b93b8", marginTop: 4, textAlign: "center" }}>{d} {t}・{quote.source}・売買判断には使用しないでください</div>}
         {(st === "over" || st === "near") && <StopLossRow stock={stock} quote={quote} />}
       </div>
     );
@@ -76,7 +76,7 @@ function QuoteRow({ stock, compact }) {
         {pnl && box("含み損益", fmtMoney(pnl.pnl, pnl.currency, true), `取得額比 ${fmtPct(pnl.pct)}`, mood && `${mood.icon}${mood.label}`)}
       </div>
       {holding && !pnl && <div style={{ ...small, fontSize: 10.5, marginTop: 4, textAlign: "center" }}>保有 {holding.shares.toLocaleString()}株・平均 {fmtMoney(holding.avg, cur)}</div>}
-      {quote && <div style={{ fontSize: 9.5, color: "#6b7394", marginTop: 4, textAlign: "center" }}>{quote.source}・売買判断には使用しないでください</div>}
+      {quote && <div style={{ fontSize: 10.5, color: "#8b93b8", marginTop: 4, textAlign: "center" }}>{quote.source}・売買判断には使用しないでください</div>}
       <StopLossRow stock={stock} quote={quote} />
     </div>
   );
@@ -98,8 +98,8 @@ function StopLossRow({ stock, quote }) {
   }[state || "ok"];
 
   return (
-    <div style={{ background: box.bg, border: `1px solid ${box.border}`, borderRadius: 9, padding: "7px 10px", marginTop: 6 }}>
-      <div style={{ fontSize: 11.5, color: box.color, lineHeight: 1.7 }}>
+    <div style={{ background: box.bg, border: `1px solid ${box.border}`, borderRadius: 10, padding: "7px 10px", marginTop: 6 }}>
+      <div style={{ fontSize: 12, color: box.color, lineHeight: 1.7 }}>
         {rule.kind === "price"
           ? <>{box.icon} 撤退ライン <b>{fmtMoney(rule.price, cur)}</b></>
           : <>{box.icon} にげるライン <b>{rule.pct}%</b> ＝ <b>{fmtMoney(rule.price, cur)}</b></>}
@@ -107,7 +107,7 @@ function StopLossRow({ stock, quote }) {
         {state === "over" && <b style={{ marginLeft: 6 }}>・超過中</b>}
         {state === "near" && margin !== null && <b style={{ marginLeft: 6 }}>・あと{margin.toFixed(1)}%</b>}
       </div>
-      <div style={{ fontSize: 9.5, color: "#5b6284", marginTop: 3, lineHeight: 1.6 }}>
+      <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 3, lineHeight: 1.6 }}>
         {rule.kind === "price"
           ? "🧭つぎの一手に記録した、あなたが決めたラインです（判定は週足の終値で行う前提。ここでは遅延の参考株価と比べています）。実際の執行判断には使えません"
           : "あなたが決めたラインです（編集で変更できます）。株価は遅延データのため、実際の執行判断には使えません"}
@@ -124,7 +124,7 @@ const GROUP_COL = { check: "#ffd166", record: "#4ade80", thesis: "#60a5fa", othe
 
 function GroupHead({ color, children }) {
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "18px 2px 8px", fontSize: 11.5, fontWeight: 700, color, letterSpacing: 1 }}>
+    <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "18px 2px 8px", fontSize: 12, fontWeight: 700, color, letterSpacing: 1 }}>
       {children}
       <span style={{ flex: 1, height: 1, background: `linear-gradient(90deg, ${color}66, transparent)` }} />
     </div>
@@ -159,7 +159,7 @@ function CardBack({ stock, notes, t, stage, lv, fresh, onReplay }) {
   ].filter(Boolean);
   return (
     <div className="kzFlipIn" style={{ position: "relative", zIndex: 1, paddingRight: 24, paddingBottom: 22 }}>
-      <div style={{ fontFamily: "'DotGothic16', monospace", fontSize: 12, color: t.color, letterSpacing: 2, marginBottom: 6 }}>📇 研究の歩み — {stock.name}</div>
+      <div style={{ fontSize: 12, color: t.color, fontWeight: 700, marginBottom: 6 }}>📇 研究の歩み — {stock.name}</div>
       <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "3px 12px", fontSize: 12 }}>
         {rows.map(([k, v]) => (
           <div key={k} style={{ display: "contents" }}>
@@ -171,17 +171,17 @@ function CardBack({ stock, notes, t, stage, lv, fresh, onReplay }) {
       {/* 育った姿のならび。2段階目からは、押すと進化の場面をもう一度見られる */}
       {!stock.special && (
         <div style={{ marginTop: 12 }}>
-          <div style={{ fontFamily: "'DotGothic16', monospace", fontSize: 11, color: "#c7cdec", marginBottom: 6 }}>🎞 育った姿{stage.no >= 2 ? "（タップで進化の場面をもう一度）" : ""}</div>
+          <div style={{ fontFamily: "'DotGothic16', monospace", fontSize: 12, color: "#c7cdec", marginBottom: 6 }}>🎞 育った姿{stage.no >= 2 ? "（タップで進化の場面をもう一度）" : ""}</div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0,1fr))", gap: 5 }}>
             {STAGES.map((x) => {
               const got = x.no <= stage.no, rep = replayFxOf(stock, x.no);
               const play = got && x.no >= 2 ? () => onReplay({ stock: atStage(stock, x.no), stage: x, tier: rep.tier, kind: rep.kind, replay: true }) : undefined;
               return (
-                <button key={x.no} data-grow={x.no} disabled={!play} onClick={play} style={{ appearance: "none", font: "inherit", color: "inherit", padding: "6px 2px 4px", borderRadius: 9, border: `1px solid ${got ? `${t.color}66` : "#252b48"}`, background: "rgba(10,13,28,.6)", cursor: play ? "pointer" : "default", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", gap: 3, minHeight: 74 }}>
+                <button key={x.no} data-grow={x.no} disabled={!play} onClick={play} style={{ appearance: "none", font: "inherit", color: "inherit", padding: "6px 2px 4px", borderRadius: 10, border: `1px solid ${got ? `${t.color}66` : "#252b48"}`, background: "rgba(10,13,28,.6)", cursor: play ? "pointer" : "default", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", gap: 3, minHeight: 74 }}>
                   {got ? <Creature stock={atStage(stock, x.no)} size={44} shadow={false} /> : <span style={{ fontSize: 18, color: "#3f4666" }}>？</span>}
-                  <span style={{ fontSize: 9.5, color: got ? "#c7cdec" : "#5b6284" }}>{x.name}</span>
+                  <span style={{ fontSize: 10.5, color: got ? "#c7cdec" : "#5b6284" }}>{x.name}</span>
                   {/* どの演出が流れるか(押す前に分かるように) */}
-                  <span data-fx={play ? rep.kind : undefined} title={play ? EVO_FX[rep.kind].name : undefined} style={{ fontSize: 11, lineHeight: 1, height: 12 }}>{play ? EVO_FX[rep.kind].icon : ""}</span>
+                  <span data-fx={play ? rep.kind : undefined} title={play ? EVO_FX[rep.kind].name : undefined} style={{ fontSize: 12, lineHeight: 1, height: 12 }}>{play ? EVO_FX[rep.kind].icon : ""}</span>
                 </button>
               );
             })}
@@ -190,15 +190,15 @@ function CardBack({ stock, notes, t, stage, lv, fresh, onReplay }) {
           {fxLog.some((x) => (x.star || x.reborn) && EVO_FX[x.kind]) && (
             <div style={{ display: "flex", flexWrap: "wrap", gap: 5, marginTop: 6 }}>
               {fxLog.filter((x) => (x.star || x.reborn) && EVO_FX[x.kind]).map((x) => (
-                <button key={x.star ? `s${x.star}` : `r${x.reborn}`} data-star-fx={x.star} data-reborn-fx={x.reborn} title={EVO_FX[x.kind].name} onClick={() => onReplay({ stock, stage, tier: EVO_FX[x.kind].tier, kind: x.kind, star: x.star, reborn: !!x.reborn, replay: true })} style={{ appearance: "none", font: "inherit", cursor: "pointer", padding: "5px 10px", borderRadius: 999, border: "1px solid #ffd16666", background: "rgba(10,13,28,.6)", color: "#ffd166", fontSize: 11.5 }}>{x.star ? `★${x.star}` : `🔮${x.reborn}`} {EVO_FX[x.kind].icon}</button>
+                <button key={x.star ? `s${x.star}` : `r${x.reborn}`} data-star-fx={x.star} data-reborn-fx={x.reborn} title={EVO_FX[x.kind].name} onClick={() => onReplay({ stock, stage, tier: EVO_FX[x.kind].tier, kind: x.kind, star: x.star, reborn: !!x.reborn, replay: true })} style={{ appearance: "none", font: "inherit", cursor: "pointer", padding: "5px 10px", borderRadius: 999, border: "1px solid #ffd16666", background: "rgba(10,13,28,.6)", color: "#ffd166", fontSize: 12 }}>{x.star ? `★${x.star}` : `🔮${x.reborn}`} {EVO_FX[x.kind].icon}</button>
               ))}
             </div>
           )}
-          {stage.no >= 2 && STAGES.some((x) => x.no >= 2 && x.no <= stage.no && !replayFxOf(stock, x.no).logged) && <div style={{ fontSize: 9.5, color: "#5b6284", marginTop: 5 }}>2026年11月14日より前の進化は、どの演出だったかの記録が無いので、{trace ? "いま残っている なごり の演出" : "通常の演出"}で再生します</div>}
+          {stage.no >= 2 && STAGES.some((x) => x.no >= 2 && x.no <= stage.no && !replayFxOf(stock, x.no).logged) && <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 5 }}>2026年11月14日より前の進化は、どの演出だったかの記録が無いので、{trace ? "いま残っている なごり の演出" : "通常の演出"}で再生します</div>}
         </div>
       )}
       <EvoOdds stock={stock} />
-      <div style={{ fontSize: 9.5, color: "#5b6284", marginTop: 6 }}>研究の積み重ねの記録です。銘柄の良し悪しとは関係ありません</div>
+      <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 6 }}>研究の積み重ねの記録です。銘柄の良し悪しとは関係ありません</div>
     </div>
   );
 }
@@ -280,10 +280,10 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
     setTimeout(() => setFlash(false), 1200);
   };
 
-  const section = { background: "#141830", border: "1px solid #262d4d", borderRadius: 12, padding: 14, marginBottom: 12 };
-  const h = { fontFamily: "'DotGothic16', monospace", fontSize: 12, color: "#8b93b8", letterSpacing: 2, marginBottom: 8 };
-  const wrapFx = { borderRadius: 12, marginBottom: 12 }; // 部品(つぎの一手・決算日・売買の記録)を包む枠
-  const sub = { fontFamily: "inherit", fontSize: 10, color: "#5b6284", letterSpacing: 0, marginLeft: 8 }; // 見出しの横の小さな説明
+  const section = { background: "#141830", border: "1px solid #2a3050", borderRadius: 14, padding: 14, marginBottom: 12 };
+  const h = { fontSize: 12, color: "#8b93b8", fontWeight: 700, marginBottom: 8 };
+  const wrapFx = { borderRadius: 14, marginBottom: 12 }; // 部品(つぎの一手・決算日・売買の記録)を包む枠
+  const sub = { fontFamily: "inherit", fontSize: 10.5, color: "#8088ad", letterSpacing: 0, marginLeft: 8 }; // 見出しの横の小さな説明
 
   return (
     <>
@@ -333,8 +333,8 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
               <div data-hero="small" style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 52, paddingRight: 144 }}>
                 <div style={{ flex: "0 0 48px" }}><Creature stock={stock} size={48} shadow={false} /></div>
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 15.5, fontWeight: 800, color: "#f2f4ff", lineHeight: 1.3, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{stock.name}</div>
-                  <div style={{ fontSize: 11, color: "#aab2d5" }}>{stock.code}・Lv.{lv}</div>
+                  <div style={{ fontSize: 15, fontWeight: 800, color: "#f2f4ff", lineHeight: 1.3, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{stock.name}</div>
+                  <div style={{ fontSize: 12, color: "#aab2d5" }}>{stock.code}・Lv.{lv}</div>
                 </div>
               </div>
             ) : (<>
@@ -342,7 +342,7 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
             <div style={{ position: "absolute", top: -4, left: -4, fontFamily: "'DotGothic16', monospace", lineHeight: 1.45, background: "rgba(10,13,28,.68)", borderRadius: 10, padding: "4px 10px 5px" }}>
               <div style={{ fontSize: 12, color: "#aab2d5" }}>No.{String(stock.no).padStart(3, "0")}</div>
               <RarityBadge rarity={rank} size={22} />
-              <div style={{ fontSize: 10, color: "#c7cdec" }}>{r.name}</div>
+              <div style={{ fontSize: 10.5, color: "#c7cdec" }}>{r.name}</div>
             </div>
             <div style={{ display: "flex", justifyContent: "center", alignItems: "flex-end", height: 196, paddingTop: 40, boxSizing: "border-box", position: "relative" }}>
               <div style={{ position: "absolute", left: "50%", bottom: -8, width: 230, height: 46, transform: "translateX(-50%)", borderRadius: "50%", background: `radial-gradient(ellipse, ${t.color}55 0%, ${t.color}18 45%, transparent 70%)` }} />
@@ -359,7 +359,7 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
               <div style={{ marginTop: 7, display: "flex", gap: 8, alignItems: "center", justifyContent: "center", flexWrap: "wrap" }}>
                 <TypeChip typeKey={stock.type} small />
                 <StatusBadge status={stock.status} />
-                <span style={{ fontFamily: "'DotGothic16', monospace", fontSize: 11, color: stage.no >= 4 ? "#ffd166" : t.color }}>
+                <span style={{ fontFamily: "'DotGothic16', monospace", fontSize: 12, color: stage.no >= 4 ? "#ffd166" : t.color }}>
                   {stage.no >= 4 ? "👑 " : ""}Lv.{lv} ST{stage.no}「{stage.name}」{starsOf(stock) > 0 && `★${starsOf(stock)}`}
                 </span>
               </div>
@@ -368,7 +368,7 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
             <QuoteRow stock={stock} compact={small} />
           </div>
           {flash && (
-            <div style={{ position: "absolute", top: 8, left: "50%", transform: "translateX(-50%)", fontFamily: "'DotGothic16', monospace", color: "#ffd166", fontSize: 14, textShadow: "0 0 10px rgba(255,209,102,.8)", animation: "kzRise 1.2s ease forwards" }}>
+            <div style={{ position: "absolute", top: 8, left: "50%", transform: "translateX(-50%)", fontFamily: "'DotGothic16', monospace", color: "#ffd166", fontSize: 15, textShadow: "0 0 10px rgba(255,209,102,.8)", animation: "kzRise 1.2s ease forwards" }}>
               ★ レベルアップ！ Lv.{lv} ★
             </div>
           )}
@@ -379,8 +379,8 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
           <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
             {[["research", "🔬 研究"], ["analysis", "📊 分析"]].map(([k, label]) => (
               <button key={k} onClick={() => chooseTab(k)} style={{
-                all: "unset", cursor: "pointer", padding: "7px 16px", borderRadius: 9,
-                fontFamily: "'DotGothic16', monospace", fontSize: 12.5, letterSpacing: 1,
+                all: "unset", cursor: "pointer", padding: "7px 16px", borderRadius: 10,
+                fontFamily: "'DotGothic16', monospace", fontSize: 13, letterSpacing: 1,
                 border: `1.5px solid ${tab === k ? t.color : "#252b48"}`,
                 background: tab === k ? `${t.color}1a` : "transparent",
                 color: tab === k ? t.color : "#5b6284",
@@ -416,9 +416,9 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
               <button onClick={onOpenAi} style={{ ...btnStyle("#c084fc"), padding: "7px 12px", fontSize: 12 }}>🤖 AIに下書きを頼む</button>
             </div>
             {notesLoading
-              ? <div style={{ fontSize: 12, color: "#5b6284" }}>記録を読み込み中…</div>
+              ? <div style={{ fontSize: 12, color: "#8088ad" }}>記録を読み込み中…</div>
               : notes.length === 0
-                ? <div style={{ fontSize: 12, color: "#5b6284", lineHeight: 1.7 }}>まだ調査記録がありません。チャットで作った投資メモを貼り付けて、この銘柄の「生態」を記録しよう。</div>
+                ? <div style={{ fontSize: 12, color: "#8088ad", lineHeight: 1.7 }}>まだ調査記録がありません。チャットで作った投資メモを貼り付けて、この銘柄の「生態」を記録しよう。</div>
                 : [...notes].reverse().map((n, i) => (
                   <NoteItem key={n.id} note={n} index={i} total={notes.length} onDelete={onDeleteNote} defaultOpen={!!focus && focus.kind === "note" && focus.noteId === n.id} />
                 ))}
@@ -428,17 +428,17 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
           {stock.status === "sold" && (
             <div data-find="lesson" style={{ marginBottom: 12 }}>
               <TradeSummary stock={stock} />
-              <div style={{ fontSize: 10, color: "#5b6284", marginTop: 4 }}>編集は「✏️ カードを編集」か🎓アルバムから</div>
+              <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 4 }}>編集は「✏️ カードを編集」か🎓アルバムから</div>
             </div>
           )}
           {/* 前回までの卒業(もう一度ウォッチ・保有している銘柄)。記録は🎓アルバムにも残る(lib/graduation.js) */}
           {(stock.graduations || []).length > 0 && (
             <div data-find="lesson" style={{ marginBottom: 12 }}>
-              <div style={{ fontSize: 11.5, color: GROUP_COL.record, margin: "0 0 6px 2px" }}>🎓 前回までの卒業（{stock.graduations.length}回）</div>
+              <div style={{ fontSize: 12, color: GROUP_COL.record, margin: "0 0 6px 2px" }}>🎓 前回までの卒業（{stock.graduations.length}回）</div>
               {graduatesOf([stock]).filter((g) => g.gradOf).map((g) => (
                 <div key={g.id} style={{ marginBottom: 8 }}><TradeSummary stock={g} /></div>
               ))}
-              <div style={{ fontSize: 10, color: "#5b6284", marginTop: 4 }}>学びの編集は🎓アルバムから。調査記録・メモ・研究Lvはこの子にそのまま引き継いでいます</div>
+              <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 4 }}>学びの編集は🎓アルバムから。調査記録・メモ・研究Lvはこの子にそのまま引き継いでいます</div>
             </div>
           )}
           {/* 売買の記録(買い増し・一部売却)。保有中は入力、卒業生は記録があれば表示だけ */}
@@ -459,17 +459,16 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
           <SectionFx rank={rank} color={GROUP_COL.thesis} style={section}>
             <div style={h}>マクロ仮説<span style={sub}>とくせい</span></div>
             <div style={{ fontSize: 13, color: "#dfe4ff", lineHeight: 1.7 }}>
-              {stock.hypothesis || <span style={{ color: "#5b6284" }}>未設定（編集から追加できます）</span>}
+              {stock.hypothesis || <span style={{ color: "#8088ad" }}>未設定（編集から追加できます）</span>}
             </div>
           </SectionFx>
 
           {/* わざ・じゃくてん */}
-          <div style={{ ...h, marginBottom: 6, paddingLeft: 2 }}>わざ・じゃくてん</div>
           <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 12, marginBottom: 12 }}>
             <SectionFx rank={rank} color={GROUP_COL.thesis} style={{ ...section, marginBottom: 0 }}>
               <div style={h}>わざ<span style={sub}>強気材料</span></div>
               {stock.bullets.length === 0
-                ? <div style={{ fontSize: 12, color: "#5b6284" }}>まだ覚えていない。リサーチで習得しよう</div>
+                ? <div style={{ fontSize: 12, color: "#8088ad" }}>まだ覚えていない。リサーチで習得しよう</div>
                 : stock.bullets.map((b, i) => (
                   <div key={i} style={{ fontSize: 13, color: "#fca5a5", padding: "4px 0", borderBottom: i < stock.bullets.length - 1 ? "1px dashed #262d4d" : "none" }}>🔥 {b}</div>
                 ))}
@@ -477,7 +476,7 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
             <SectionFx rank={rank} color={GROUP_COL.thesis} style={{ ...section, marginBottom: 0 }}>
               <div style={h}>じゃくてん<span style={sub}>リスク</span></div>
               {stock.risks.length === 0
-                ? <div style={{ fontSize: 12, color: "#5b6284" }}>未把握。弱点を知らないのは危険…</div>
+                ? <div style={{ fontSize: 12, color: "#8088ad" }}>未把握。弱点を知らないのは危険…</div>
                 : stock.risks.map((b, i) => (
                   <div key={i} style={{ fontSize: 13, color: "#93c5fd", padding: "4px 0", borderBottom: i < stock.risks.length - 1 ? "1px dashed #262d4d" : "none" }}>⚠️ {b}</div>
                 ))}
@@ -488,7 +487,7 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
           <SectionFx rank={rank} color={GROUP_COL.thesis} style={section}>
             <div style={h}>にげるタイミング<span style={sub}>前提が崩れる条件</span></div>
             {(!stock.triggers || stock.triggers.length === 0)
-              ? <div style={{ fontSize: 12, color: "#5b6284" }}>未設定。「何が起きたら見直すか」を決めておくと安心</div>
+              ? <div style={{ fontSize: 12, color: "#8088ad" }}>未設定。「何が起きたら見直すか」を決めておくと安心</div>
               : stock.triggers.map((b, i) => (
                 <div key={i} style={{ fontSize: 13, color: "#fcd34d", padding: "4px 0" }}>🚪 {b}</div>
               ))}
@@ -506,7 +505,7 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
             </div>
             <div style={{ display: "grid", gap: 8 }}>
               <div>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "#aab2d5", marginBottom: 3 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#aab2d5", marginBottom: 3 }}>
                   <span>研究度（調査記録{stock.noteCount || 0}件×3 ＋ メモ{stock.logs.length}件）</span>
                   <span>{stage.no < STAGES.length ? `次のステージまで あとLv.${STAGES[stage.no].min - lv}` : `つぎの★${starsOf(stock) + 1}まで あとLv.${nextStarIn(lv)}`}</span>
                 </div>
@@ -514,7 +513,7 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
               </div>
               {fresh && (
                 <div>
-                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "#aab2d5", marginBottom: 3 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#aab2d5", marginBottom: 3 }}>
                     <span>{fresh.icon} 記録の鮮度: {fresh.label}</span>
                     <span>{fresh.days === null ? "調査記録なし" : `最終調査から${fresh.days}日`}</span>
                   </div>
@@ -522,15 +521,15 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
                 </div>
               )}
               <div>
-                <div style={{ fontSize: 11, color: "#aab2d5", marginBottom: 3 }}>こうげき（強気材料 {stock.bullets.length}）</div>
+                <div style={{ fontSize: 12, color: "#aab2d5", marginBottom: 3 }}>こうげき（強気材料 {stock.bullets.length}）</div>
                 <Gauge value={stock.bullets.length} max={6} color="#f87171" />
               </div>
               <div>
-                <div style={{ fontSize: 11, color: "#aab2d5", marginBottom: 3 }}>けいかい（リスク把握 {stock.risks.length}）</div>
+                <div style={{ fontSize: 12, color: "#aab2d5", marginBottom: 3 }}>けいかい（リスク把握 {stock.risks.length}）</div>
                 <Gauge value={stock.risks.length} max={6} color="#60a5fa" />
               </div>
             </div>
-            <div style={{ fontSize: 10, color: "#5b6284", marginTop: 8 }}>
+            <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 8 }}>
               ※ Lv・CP・鮮度は研究の蓄積量と経過日数を表す指標です。投資判断の根拠にはなりません。
             </div>
           </SectionFx>
@@ -555,11 +554,11 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
               <button onClick={addLog} style={{ all: "unset", cursor: "pointer", background: "#ffd166", color: "#221a00", fontWeight: 800, fontSize: 12, borderRadius: 8, padding: "8px 12px", whiteSpace: "nowrap" }}>＋記録</button>
             </div>
             {stock.logs.length === 0
-              ? <div style={{ fontSize: 12, color: "#5b6284" }}>記録なし</div>
+              ? <div style={{ fontSize: 12, color: "#8088ad" }}>記録なし</div>
               : stock.logs.map((l, i) => [l, i]).reverse().map(([l, i]) => (
                 logEdit && logEdit.i === i ? (
                   <div key={i} style={{ padding: "6px 0", borderBottom: "1px dashed #262d4d" }}>
-                    <div style={{ fontFamily: "'DotGothic16', monospace", fontSize: 11, color: "#6b7394", marginBottom: 4 }}>{l.date || "----"} のメモを直す</div>
+                    <div style={{ fontFamily: "'DotGothic16', monospace", fontSize: 12, color: "#8b93b8", marginBottom: 4 }}>{ymd(l.date) || "----"} のメモを直す</div>
                     <textarea value={logEdit.text} onChange={(e) => setLogEdit({ ...logEdit, text: e.target.value })} rows={2} autoFocus
                       style={{ boxSizing: "border-box", width: "100%", background: "#0b0e1d", border: "1px solid #ffd166", borderRadius: 8, color: "#eef1ff", padding: "7px 9px", fontSize: 16, outline: "none", resize: "vertical", fontFamily: "inherit" }} />
                     <div style={{ display: "flex", gap: 8, marginTop: 6 }}>
@@ -568,15 +567,15 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
                     </div>
                   </div>
                 ) : (
-                  <div key={i} style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 6, alignItems: "start", fontSize: 12.5, color: "#c7cdec", padding: "6px 0", borderBottom: "1px dashed #262d4d", lineHeight: 1.6 }}>
+                  <div key={i} style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 6, alignItems: "start", fontSize: 13, color: "#c7cdec", padding: "6px 0", borderBottom: "1px dashed #262d4d", lineHeight: 1.6 }}>
                     <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
-                      <span style={{ fontFamily: "'DotGothic16', monospace", color: "#6b7394", marginRight: 8 }}>{l.date || "----"}</span>
+                      <span style={{ color: "#8b93b8", fontVariantNumeric: "tabular-nums", marginRight: 8 }}>{ymd(l.date) || "----"}</span>
                       {l.text}
                     </div>
                     {onPatch && (
                       <span style={{ display: "flex", gap: 2 }}>
                         <button onClick={() => setLogEdit({ i, text: l.text })} title="このメモを直す" style={{ all: "unset", cursor: "pointer", color: "#8b93b8", fontSize: 13, padding: "0 5px" }}>✏️</button>
-                        <button onClick={() => removeLog(i)} title="このメモを消す" style={{ all: "unset", cursor: "pointer", color: "#5b6284", fontSize: 14, padding: "0 5px" }}>✕</button>
+                        <button onClick={() => removeLog(i)} title="このメモを消す" style={{ all: "unset", cursor: "pointer", color: "#8088ad", fontSize: 15, padding: "0 5px" }}>✕</button>
                       </span>
                     )}
                   </div>
@@ -584,9 +583,7 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
               ))}
           </SectionFx>
 
-          </>)}
-
-          {/* 操作 */}
+          {/* 操作(研究タブだけ。2026-12末) */}
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             {stock.status === "watch" && <button onClick={() => onUpdate({ ...stock, status: "hold" })} style={btnStyle("#4ade80")}>⭐ 保有にする</button>}
             {stock.status === "hold" && <button onClick={() => onUpdate({ ...stock, status: "sold" })} style={btnStyle("#9ca3af")}>🕊️ リリース（売却済みへ）</button>}
@@ -596,6 +593,7 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
               ? <button onClick={() => setConfirmDelete(true)} style={btnStyle("#f87171")}>🗑️ 図鑑から削除</button>
               : <button onClick={() => onDelete(stock.id)} style={{ ...btnStyle("#f87171"), background: "#f87171", color: "#2a0505" }}>本当に削除する？（調査記録も消えます）</button>}
           </div>
+          </>)}
         </div>
       </div>
     </Overlay>
