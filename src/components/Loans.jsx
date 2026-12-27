@@ -100,6 +100,7 @@ function LoanCard({ x, onChange, onDelete }) {
         <Row label="次の返済日">{x.next ? `${ymd(x.next)}（${left === 0 ? "今日" : `あと${left}日`}）` : "—"}</Row>
         {x.nextPay && <Row label="次の返済の内わけ">{`元金 ${yen(x.nextPay.principal)}・利息 ${yen(x.nextPay.interest)}`}</Row>}
         <Row label="返し終わる予定">{x.end ? `${ym(x.end)}（あと${x.left}回）` : "—"}</Row>
+        <Row label="払った利息（記録してから）">{yen(x.interest)}</Row>
         {x.end && <Row label="これから払う利息">{yen(x.leftInterest)}</Row>}
         {!x.end && <div style={{ ...small, color: "#fcd34d" }}>いまの返済額では利息のほうが多く、残高が減らない計算です。金利と返済額が明細と合っているか確かめてください</div>}
       </>)}
