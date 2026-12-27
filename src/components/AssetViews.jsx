@@ -275,13 +275,13 @@ export function FundsView({ fund }) {
         <div>
           <div style={{ fontSize: 11.5, color: "#8b93b8" }}>🌳 積立の評価額</div><Fit max={25} style={{ fontFamily: mono, color: "#f2f4ff" }}>{yen(sum.value)}</Fit>
           <Row label="増えた金額（入れたお金比）" color={sign(sum.gain)}>{`${yen(sum.gain, true)}${sum.invested > 0 ? `（${gainPct(sum.gain, sum.invested)}）` : ""}`}</Row><Row label="入れたお金">{yen(sum.invested)}</Row>
-          <Row label={sum.date ? `${Number(sum.date.slice(5, 7))}/${Number(sum.date.slice(8))} の増減` : "増減"} color={sign(sum.dayPnl)}>{yen(sum.dayPnl, true)}</Row>
+          <Row label={sum.date ? `${Number(sum.date.slice(5, 7))}/${Number(sum.date.slice(8))} の増減` : "増減"} color={sign(sum.dayPnl)}>{`${yen(sum.dayPnl, true)}${sum.value - sum.dayPnl > 0 ? `（${fmtDayPct((sum.dayPnl / (sum.value - sum.dayPnl)) * 100)}）` : ""}`}</Row>
         </div>
       </div>
       {!ready && <div style={{ ...small, color: "#fcd34d" }}>基準価額を読みこみ中…（取れるまでは目安です）</div>}
       {sum.short.length > 0 && <div style={{ ...small, color: "#fcd34d" }}>⚠ {sum.short.map(nameOf).join("・")} は、買った記録より多く売っています。もっと前からのCSVを読みこむと正しくなります</div>}
       {sum.noPrice.length > 0 && <div style={{ ...small, color: "#fcd34d" }}>⚠ {sum.noPrice.map(nameOf).join("・")} は基準価額を自動で取れないため、最後に取引した値段で計算しています</div>}
-      <Help label="ことばの意味">「入れたお金」は、買った金額から売った金額を引いたものです。リバランスは中で移すだけなので変わりません。「増えた金額」は評価額との差で、売って確定した利益も入っています（税金は引いていません）。「入れたお金比」は、増えた金額÷入れたお金です。始めてからの合計で、1年あたりではありません。ファンドごとの％は、いま持っているぶんの取得額に対する割合なので、物差しが違います。</Help>
+      <Help label="ことばの意味">「入れたお金」は、買った金額から売った金額を引いたものです。リバランスは中で移すだけなので変わりません。「増えた金額」は評価額との差で、売って確定した利益も入っています（税金は引いていません）。「入れたお金比」は、増えた金額÷入れたお金です。始めてからの合計で、1年あたりではありません。ファンドごとの％は、いま持っているぶんの取得額に対する割合なので、物差しが違います。日付のついた「増減」の％は、増減する前の評価額に対する割合です。</Help>
     </Box>}
     {has && hist.length > 1 && <Box title="📈 入れたお金と評価額" color={MINT} extra={<Ranges value={range} onChange={setRange} />}><AreaChart at={at} onAt={setAt} total={(j) => ["増えた金額", yen(hist[j].value - hist[j].invested, true), gainPct(hist[j].value - hist[j].invested, hist[j].invested)]} dates={hist.map((p) => p.date)} layers={[{ label: "評価額", color: MINT, values: hist.map((p) => p.value) }, { label: "入れたお金", color: GRAY, values: hist.map((p) => p.invested), dash: true }]} /></Box>}
     {has && <Box title="🌱 ファンド" color={MINT} data-fund-list extra={past ? <button onClick={() => setAt(null)} style={{ appearance: "none", font: "inherit", cursor: "pointer", fontSize: 11.5, fontWeight: 700, padding: "4px 10px", borderRadius: 999, border: `1px solid ${GOLD}88`, background: "#ffd1661f", color: GOLD }}>{md(seen.date)} ↩ 最新に戻す</button> : <button onClick={reload} style={{ appearance: "none", font: "inherit", border: 0, background: "none", color: "#8b93b8", fontSize: 11, cursor: "pointer" }}>🔄 更新</button>}>

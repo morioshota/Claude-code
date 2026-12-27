@@ -17,6 +17,7 @@ await runAll([
     const pv = page.locator("[data-csv-preview]"); await pv.getByText("26件（新しく足すのは26件）").waitFor(); assert.match(await pv.innerText(), /毎月30,000円の設定を作ります/); await shot(page, "f1");
     await pv.getByRole("button", { name: "取りこむ" }).click(); await page.getByText("26件を取りこみました").waitFor();
     const inv = page.locator('[data-row="入れたお金"]'); assert.equal((await inv.innerText()).trim(), "600,000円"); await shot(page, "f2");
+    assert.match(await page.locator('[data-row$="の増減"]').innerText(), /^\+240円（\+0\.03%）/); // 240÷(743,760−240)
     { const n = (t) => Number(t.replace(/[^\d.-]/g, "")), [amt, pct] = (await page.locator('[data-row="増えた金額（入れたお金比）"]').innerText()).split("（"); // ％＝増えた金額÷入れたお金。グラフの下(最新)とも同じ
       assert.ok(Math.abs(n(pct) - (n(amt) / 600000) * 100) < 0.06, `${amt} ${pct}`); assert.ok((await page.locator("[data-chart-read]").innerText()).includes(`入れたお金比 ${pct.replace("）", "").trim()}`)); }
     // リバランス
