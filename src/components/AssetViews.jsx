@@ -135,7 +135,7 @@ export function TotalView({ stocks, quotes, fund, onFund }) {
         <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto 48px", gap: 8, alignItems: "baseline", fontSize: 12 }}><span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{m.label}</span><span style={{ color: "#8b93b8" }}>{yen(m.v)}</span><b style={{ textAlign: "right", fontSize: 13 }}>{((m.v / mt) * 100).toFixed(1)}%</b></div>
         <i style={{ display: "block", height: 7, borderRadius: 4, background: "#1b2140", overflow: "hidden", marginTop: 3 }}><i style={{ display: "block", height: "100%", width: `${(m.v / mt) * 100}%`, background: m.color }} /></i>
       </div>)}
-      <div style={{ ...small, fontSize: 10.5, color: "#8088ad" }}>{mixBy === "region" ? "{a.stock.build > 0 ? "信用で買った株は入れていません。" : ""}名前と証券コードからの大まかな分け方です（全世界の中にも米国株や日本株が入っています）。" : ""}割合の事実だけで、良し悪しの判定や推奨ではありません</div>
+      <div style={{ ...small, fontSize: 10.5, color: "#8088ad" }}>{a.stock.build > 0 ? "信用で買った株は入れていません。" : ""}{mixBy === "region" ? "名前と証券コードからの大まかな分け方です（全世界の中にも米国株や日本株が入っています）。" : ""}割合の事実だけで、良し悪しの判定や推奨ではありません</div>
     </Box>}
   </>);
 }
