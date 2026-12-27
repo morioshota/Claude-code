@@ -28,7 +28,7 @@ await runAll([
     const rows = await page.locator("[data-asset-row] b").allInnerTexts();
     assert.equal(rows.length, 3); // 売った会社も出る
     assert.ok(await page.getByText("この期間に売却").count());
-    const total = yen(await page.getByText("（上の「損益の合計」と同じ）").locator("b").innerText());
+    const total = yen(await page.getByText("（上の「この期間の損益」と同じ）").locator("b").innerText());
     assert.ok(Math.abs(rows.map(yen).reduce((a, b) => a + b, 0) - total) <= rows.length, `${rows} / ${total}`);
   }],
   ["一覧を 含み損益・構成比・タイプ別 に切り替えられる", async () => {
@@ -54,7 +54,7 @@ await runAll([
     await page.getByRole("button", { name: "この期間の損益" }).first().click();
     await page.locator("[data-bench]").waitFor();
     assert.match(await page.locator("[data-bench-value]").innerText(), /[+-][\d,]+円/);
-    const mine = yen(await page.locator("[data-bench-mine]").innerText()), total = yen(await page.getByText("（上の「損益の合計」と同じ）").locator("b").innerText());
+    const mine = yen(await page.locator("[data-bench-mine]").innerText()), total = yen(await page.getByText("（上の「この期間の損益」と同じ）").locator("b").innerText());
     assert.equal(mine, total);
     await page.getByRole("button", { name: "TOPIX連動ETF" }).click(); await page.locator("[data-bench]").waitFor();
     await page.locator("[data-bench-box]").getByRole("button", { name: "なし" }).click();
@@ -127,7 +127,9 @@ await runAll([
   }],
   ["期間の内わけは、ふだんは結果だけ。押すと足し算が出る", async () => {
     const page = await open(320);
-    await page.locator('[data-row="損益の合計（取得額比）"]').waitFor(); assert.equal(await page.getByText("＝ 損益の合計").count(), 0); await page.getByText("含み損益の増減＋確定した損益", { exact: true }).waitFor();
-    await page.getByRole("button", { name: "▼ 内わけを見る" }).last().click(); await page.getByText("＝ 損益の合計").waitFor(); assert.ok(await overflowX(page) <= 0);
+    await page.locator('[data-row="この期間の損益"]').waitFor(); assert.equal(await page.getByText("＝ この期間の損益").count(), 0); await page.getByText("含み損益の増減＋確定した損益・％は取得額比").waitFor();
+    await page.getByRole("button", { name: "▼ 内わけを見る" }).last().click(); await page.getByText("＝ この期間の損益").waitFor();
+    // 開いた内わけの数字が、枠の右からはみ出さない
+    assert.ok(await page.getByText("＝ この期間の損益").evaluate((e) => { const row = e.parentElement, box = row.parentElement; return row.lastElementChild.getBoundingClientRect().right <= box.getBoundingClientRect().right - 8; })); assert.ok(await overflowX(page) <= 0);
   }],
 ]);

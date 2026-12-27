@@ -314,7 +314,7 @@ export function AssetHistory({ stocks, onSelect }) {
   //   含み損益・確定した損益は どちらのブロックでも同じ「取得額比」(その日の取得額＝持っている株を買った金額)
   const pctOf = (v, base, label = "") => (base > 0 ? `${label}${fmtPct((v / base) * 100)}` : null);
   const flowRow = (label, v, color, sub, pct) => (
-    <div style={{ display: "grid", gridTemplateColumns: "108px minmax(40px,1fr) 104px", alignItems: "center", gap: 8, fontSize: 12 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "108px minmax(16px,1fr) 104px", alignItems: "center", gap: 8, fontSize: 12 }}>
       <span style={{ color: "#8b93b8", lineHeight: 1.25, whiteSpace: "nowrap" }}>{label}{sub && <span style={{ display: "block", fontSize: 10.5, color: "#8088ad", whiteSpace: "normal" }}>{sub}</span>}</span>
       <div style={{ position: "relative", height: 8 }}>
         <div style={{ position: "absolute", left: "50%", top: -2, bottom: -2, width: 1, background: "#3b4470" }} />
@@ -336,7 +336,7 @@ export function AssetHistory({ stocks, onSelect }) {
   );
   const sign = (v) => (v >= 0 ? PLUS : MINUS);
   const flowCard = i0 > 0 && P.items.length > 0 && (
-    <div style={{ marginTop: 10, border: "1px solid #2a3050", borderRadius: 10, padding: "9px 11px", display: "grid", gap: 6 }}>
+    <div style={{ marginTop: 10, border: "1px solid #2a3050", borderRadius: 10, padding: "9px 11px", display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 6 }}>
       <div style={{ fontSize: 12, color: "#8b93b8" }}>
         🔀 {fromZero ? "保有なし（0円）" : fullDate(P0.date)} → {fullDate(P.date)}まで
         <div style={{ fontSize: 10.5, color: "#8088ad" }}>
@@ -346,7 +346,7 @@ export function AssetHistory({ stocks, onSelect }) {
         </div>
       </div>
       {!flowOpen && <><Row label="評価額の変化">{fmtMoney(flow.dValue, H.currency, true)}</Row><div style={{ fontSize: 10.5, color: "#8088ad", textAlign: "right", marginTop: -4 }}>取得額の増減＋含み損益の増減</div>
-      <Row label="損益の合計（取得額比）" color={sign(flow.dMove)}>{`${fmtMoney(flow.dMove, H.currency, true)}（${pctOf(flow.dMove, P.cost) || "—"}）`}</Row><div style={{ fontSize: 10.5, color: "#8088ad", textAlign: "right", marginTop: -4 }}>含み損益の増減＋確定した損益</div></>}
+      <Row label="この期間の損益" color={sign(flow.dMove)}>{`${fmtMoney(flow.dMove, H.currency, true)}（${pctOf(flow.dMove, P.cost) || "—"}）`}</Row><div style={{ fontSize: 10.5, color: "#8088ad", textAlign: "right", marginTop: -4 }}>含み損益の増減＋確定した損益・％は取得額比</div></>}
       <FoldBtn open={flowOpen} label="内わけを見る" onClick={() => setFlowOpen(!flowOpen)} style={{ textAlign: "left", padding: "3px 0" }} />
       {flowOpen && <>      {secTitle("💼 評価額", "いまの株価×株数")}
       {flowRow("取得額の増減", flow.dCost, COST, "買った・売った株の取得額", pctOf(flow.dCost, P0.value, "はじめの評価額比 "))}
@@ -358,10 +358,10 @@ export function AssetHistory({ stocks, onSelect }) {
       {flowRow("含み損益の増減", flow.dPnl, sign(flow.dPnl), "持っている株の評価", pctOf(flow.dPnl, P.cost, "取得額比 "))}
       {flowRow("＋ 確定した損益", flow.dRealized, EXIT, flow.dRealized ? "売って確定" : "この間の売却なし", flow.dRealized ? pctOf(flow.dRealized, P.cost, "取得額比 ") : null)}
       <div style={{ borderTop: "1px dashed #2a3050" }} />
-      {flowRow("＝ 損益の合計", flow.dMove, sign(flow.dMove), null, pctOf(flow.dMove, P.cost, "取得額比 "))}
+      {flowRow("＝ この期間の損益", flow.dMove, sign(flow.dMove), null, pctOf(flow.dMove, P.cost, "取得額比 "))}
       <Help label="評価額と損益のちがい・％の見方">
         売った株の損益は、売った時点で「確定した損益」になって手元のお金に移るので、評価額（持っている株）には入りません。
-        そのため評価額の変化には含み損益の増減だけが入り、損益の合計には確定したぶんも足しています。
+        そのため評価額の変化には含み損益の増減だけが入り、この期間の損益には確定したぶんも足しています。
         <br />％の見方：「取得額比」＝その日の取得額（{fmtMoney(P.cost, H.currency)}・持っている株を買った金額）に対する割合（含み損益と同じ物差し）。「はじめの評価額比」＝期間のはじめの評価額{fromZero ? "（0円なので出しません）" : `（${fmtMoney(P0.value, H.currency)}）`}から何％増えた・減ったか。物差しが違うので、評価額のブロックの％どうしは足し算になりません。
       </Help></>}
     </div>
@@ -418,7 +418,7 @@ export function AssetHistory({ stocks, onSelect }) {
       </div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, minHeight: 24, marginBottom: 6 }}>
         <span style={{ fontSize: 10.5, color: "#8b93b8" }}>
-          {listBy === "move" ? <>合計 <b style={{ color: "#f2f4ff" }}>{fmtMoney(flow.dMove, cc, true)}</b>（上の「損益の合計」と同じ）</> : listBy === "pnl" ? <>合計 <b style={{ color: "#f2f4ff" }}>{fmtMoney(P.pnl, cc, true)}</b></> : <>評価額 <b style={{ color: "#f2f4ff" }}>{fmtMoney(P.value, cc)}</b> のうち</>}
+          {listBy === "move" ? <>合計 <b style={{ color: "#f2f4ff" }}>{fmtMoney(flow.dMove, cc, true)}</b>（上の「この期間の損益」と同じ）</> : listBy === "pnl" ? <>合計 <b style={{ color: "#f2f4ff" }}>{fmtMoney(P.pnl, cc, true)}</b></> : <>評価額 <b style={{ color: "#f2f4ff" }}>{fmtMoney(P.value, cc)}</b> のうち</>}
         </span>
         <span style={{ display: "flex", gap: 4, flexShrink: 0 }}>
           {listBy === "pnl" && <>{miniChip(barBy === "pct", "％", () => setBar("pct"))}{miniChip(barBy === "amt", "金額", () => setBar("amt"))}</>}
