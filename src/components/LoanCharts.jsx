@@ -6,7 +6,7 @@ import { Fit } from "./ui.jsx";
 import { Box, DayBar, Row } from "./parts.jsx";
 import { today, ymd } from "../lib/util.js";
 import { fmtMoney } from "../lib/holdings.js";
-import { balanceLine, payBars, whatIf } from "../lib/loans.js";
+import { balanceLine, payBars, whatIf, interestTo } from "../lib/loans.js";
 
 export const LOAN = "#cbd5e1";
 const COLS = ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181"], PRI = "#8a97bd", INT = "#ffd166";
@@ -18,6 +18,9 @@ const Dot = ({ c }) => <i style={{ display: "inline-block", width: 8, height: 8,
 const useWidth = () => { const ref = useRef(null), [w, setW] = useState(300); useEffect(() => { const el = ref.current, f = () => setW(Math.max(200, Math.floor(el.clientWidth))); f(); const ro = new ResizeObserver(f); ro.observe(el); return () => ro.disconnect(); }, []); return [ref, w]; };
 const drag = (f) => ({ onPointerDown: f, onPointerMove: (e) => { if (e.buttons || e.pointerType === "mouse") f(e); } });
 const shift = (d, m) => { const [y, mo, da] = d.split("-").map(Number); return new Date(Date.UTC(y, mo - 1 + m, Math.min(da, 28))).toISOString().slice(0, 10); };
+
+/* 選んだ時期までの利息の合計(オーナー要望)。先の時期=今日から / 今日まで=記録してから。行はいつも出す(高さを変えない) */
+const SumRow = ({ sum, day, to }) => <div data-interest-to style={{ marginTop: 5, paddingTop: 3, borderTop: "1px dashed #2a3050" }}><Row label={to > day ? "今日からここまでの利息" : "ここまでに払った利息"} color={INT}>{yen(interestTo(sum, day, to))}</Row></div>;
 
 /* 📉 残高の見通し: 借入ごとの積み上げ。今日より右は、いまの条件のまま続けたときの予定(うすい色) */
 export function BalanceOutlook({ sum }) {
@@ -48,6 +51,7 @@ export function BalanceOutlook({ sum }) {
       <div data-loan-outlook-read>
         <Row label={<b style={{ color: "#f2f4ff" }}>残高の合計</b>}>{yen(P.bal)}</Row>
         {show.map((x) => <Row key={x.loan.id} label={<><Dot c={colOf(sum, x.loan.id)} />{x.loan.name}</>}>{yen(P.bals[sum.items.indexOf(x)])}</Row>)}
+        <SumRow sum={sum} day={day} to={P.date} />
         <div style={{ ...small, textAlign: "right", minHeight: 17 }}>{i === now ? "なぞると、その日の残高が見られます" : `今日との差 ${fmtMoney(diff, "JPY", true)}`}</div>
       </div>
     </Box>
@@ -81,6 +85,7 @@ export function PayBreakdown({ sum }) {
         <Row label="返すお金">{yen(tot)}</Row>
         <Row label={<><Dot c={INT} />利息</>}>{`${yen(B.interest)}（${tot ? ((B.interest / tot) * 100).toFixed(1) : "0.0"}%）`}</Row>
         <Row label={<><Dot c={PRI} />元金</>}>{yen(B.principal)}</Row>
+        <SumRow sum={sum} day={day} to={`${by === "year" ? `${B.key}-12` : B.key}-31`} />
       </div>
       {totals[0] > lim && <div style={{ ...small, marginTop: 4 }}>／ の印の棒は、とても大きいので途中を省いています</div>}
     </Box>

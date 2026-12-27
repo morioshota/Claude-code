@@ -96,6 +96,9 @@ export function balanceLine(sum, today, from = "", to = "9999") {
   return days.map((date) => { const bals = items.map((x) => balOn(x, date)); return { date, bals, bal: bals.reduce((a, v) => a + v, 0), future: date > today }; });
 }
 
+/* 選んだ日までの利息の合計。今日より後の日=今日のあとから その日までに払う予定 / 今日まで=記録を始めてから その日までに払ったぶん */
+export const interestTo = (sum, today, to) => sum.items.reduce((a, x) => a + (to > today ? x.plan : x.steps).reduce((q, s) => q + (s.date <= to ? s.interest || 0 : 0), 0), 0);
+
 /* 返したお金の中身(元金・利息)。by="month"|"year"。[{key, principal, interest, future}] 期間のあいだが空いた月・年も0で埋める */
 export function payBars(sum, today, by) {
   const n = by === "year" ? 4 : 7, m = {};

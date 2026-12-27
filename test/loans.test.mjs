@@ -1,6 +1,6 @@
 // 🏦借入(node test/loans.test.mjs)
 import assert from "node:assert/strict";
-import { newLoan, runLoan, loanState, loansSummary, normLoans, balanceLine, payBars, whatIf, SLIDES } from "../src/lib/loans.js";
+import { newLoan, runLoan, loanState, loansSummary, normLoans, balanceLine, payBars, interestTo, whatIf, SLIDES } from "../src/lib/loans.js";
 import { holidaysOf, nextBankDay } from "../src/lib/holidays.js";
 import { mergeLoans } from "../src/lib/sync.js";
 import { totalAssets } from "../src/lib/assets.js";
@@ -37,6 +37,8 @@ r = runLoan(L({ rate: 15, day: 31, bal: 1e6, date: "2026-11-30", shift: "none", 
 assert.ok(loanState(L({ rate: 15, bal: 1e6, slide: "paypay-yutori" }), "2026-10-01").end);
 // 返した中身: 足すと残高＋利息。空いた月も並ぶ
 const bars = payBars(sum, "2026-10-01", "month"); assert.equal(bars.reduce((a, b) => a + b.principal, 0), 400000); assert.equal(bars.reduce((a, b) => a + b.interest, 0), sum.leftInterest); assert.equal(payBars(sum, "2026-10-01", "year").reduce((a, b) => a + b.principal, 0), 400000);
+// 選んだ日までの利息の合計: 今日まで=払ったぶん / 先=今日から。最後の日なら これから払う利息 と同じ
+{ const z = loansSummary(two, "2026-11-10"); assert.equal(interestTo(z, "2026-11-10", "2026-11-10"), z.interest); assert.equal(interestTo(z, "2026-11-10", "2999-12-31"), z.leftInterest); assert.equal(interestTo(z, "2026-11-10", "2026-11-30"), z.items[0].plan[0].interest); assert.ok(interestTo(z, "2026-11-10", "2026-10-06") < z.interest); }
 // 試算: 多く返すと利息と回数が減る。元の計算は変わらない
 for (const [h, v] of [["month", 5000], ["once", 100000]]) { const w = whatIf(L(), "2026-10-15", h, v); assert.ok(w.saved > 0 && w.fewer > 0 && w.end < w.before.end, h); assert.equal(w.before.leftInterest, loanState(L(), "2026-10-15").leftInterest); } assert.equal(whatIf(L(), "2026-10-15", "once", 9e9).left, 0);
 // 同期: 両方の端末の記録が残る。総資産には関係しない
