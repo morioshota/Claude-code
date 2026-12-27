@@ -9,7 +9,7 @@ import { today, ymd } from "../lib/util.js";
 import { useUsdJpy, sumJpy } from "../lib/fx.js";
 import { fmtMoney, fmtPct } from "../lib/holdings.js";
 import { Help } from "./ui.jsx";
-import { Box, Row, FoldBtn } from "./parts.jsx";
+import { Box, Row, FoldBtn, MARKET, STOCKS } from "./parts.jsx";
 import { SectionFx, PAGE_FX_RANK } from "./SectionFx.jsx";
 
 const mono = "'DotGothic16', ui-monospace, monospace";
@@ -52,26 +52,9 @@ export function TotalPnl({ stocks, quotes, loading }) {
         </span>
         <FoldBtn open onClick={() => fold(false)} style={{ padding: "4px 2px", whiteSpace: "nowrap" }} />
       </div>
-      <div style={{ display: "grid", gap: 12 }}>
-        {list.map((t) => (
-          <div key={t.currency}>
-            <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
-              <span style={{ fontFamily: mono, fontSize: 22, color: "#f2f4ff", fontVariantNumeric: "tabular-nums" }}>{fmtMoney(t.pnl, t.currency, true)}</span>
-              {t.pct !== null && <span style={{ fontSize: 13, color: sign(t.pnl) }}>平均取得額比 {fmtPct(t.pct)}</span>}
-              {list.length > 1 && <span style={{ fontSize: 10.5, color: "#8b93b8" }}>{t.currency === "JPY" ? "円の銘柄" : "ドルの銘柄"}</span>}
-            </div>
-            <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "2px 12px", fontSize: 12, color: "#8b93b8", marginTop: 4, fontVariantNumeric: "tabular-nums" }}>
-              <span>含み損益（いま持っている{t.holdN}銘柄）</span><span style={{ textAlign: "right", color: "#dfe4ff" }}>{fmtMoney(t.unreal, t.currency, true)}</span>
-              <span>＋ 確定した損益（売却{t.soldN ? `・卒業${t.soldN}回` : ""}）</span><span style={{ textAlign: "right", color: "#dfe4ff" }}>{fmtMoney(t.realized, t.currency, true)}</span>
-              <span>＋ 受け取った配当（税引き後）</span><span data-total-dividend={t.currency} style={{ textAlign: "right", color: "#dfe4ff" }}>{fmtMoney(t.dividend, t.currency, true)}</span>
-              {t.avgCost !== null && <><span>平均取得額（{fmtSince(t.since)}から{fmtSpan(t.days)}の平均）</span><span style={{ textAlign: "right", color: "#dfe4ff" }}>{fmtMoney(t.avgCost, t.currency)}</span></>}
-            </div>
-          </div>
-        ))}
-      </div>
       {comb && (
-        <div style={{ marginTop: 10, paddingTop: 8, borderTop: "1px dashed rgba(255,255,255,.1)" }}>
-          <div style={{ fontSize: 10.5, color: "#8b93b8" }}>🌐 円とドルの合計（円換算・参考）</div>
+        <div style={{ marginBottom: 10, paddingBottom: 10, borderBottom: "1px dashed #2a3050" }}>
+          <div style={{ fontSize: 12, color: "#c7cdec", fontWeight: 700 }}>{STOCKS}（円換算・参考）</div>
           <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
             <span style={{ fontFamily: mono, fontSize: 22, color: "#f2f4ff", fontVariantNumeric: "tabular-nums" }}>{fmtMoney(comb.pnl, "JPY", true)}</span>
             {comb.pct !== null && <span style={{ fontSize: 13, color: sign(comb.pnl) }}>平均取得額比 {fmtPct(comb.pct)}</span>}
@@ -82,6 +65,23 @@ export function TotalPnl({ stocks, quotes, loading }) {
           <div style={{ fontSize: 10.5, color: "#8088ad" }}>1ドル＝{fx.rate.toFixed(2)}円（{ymd(fx.date)} {fx.time}・遅延）で換算。確定した損益・配当・取得額も今のレートで換算した目安で、売買したときのレートとは違います</div>
         </div>
       )}
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 12 }}>
+        {list.map((t) => (
+          <div key={t.currency}>
+            {list.length > 1 && <div style={{ fontSize: 12, color: "#c7cdec", fontWeight: 700 }}>{MARKET[t.currency]}</div>}
+            <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
+              <span style={{ fontFamily: mono, fontSize: 22, color: "#f2f4ff", fontVariantNumeric: "tabular-nums" }}>{fmtMoney(t.pnl, t.currency, true)}</span>
+              {t.pct !== null && <span style={{ fontSize: 13, color: sign(t.pnl) }}>平均取得額比 {fmtPct(t.pct)}</span>}
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "2px 12px", fontSize: 12, color: "#8b93b8", marginTop: 4, fontVariantNumeric: "tabular-nums" }}>
+              <span>含み損益（いま持っている{t.holdN}銘柄）</span><span style={{ textAlign: "right", color: "#dfe4ff" }}>{fmtMoney(t.unreal, t.currency, true)}</span>
+              <span>＋ 確定した損益（売却{t.soldN ? `・卒業${t.soldN}回` : ""}）</span><span style={{ textAlign: "right", color: "#dfe4ff" }}>{fmtMoney(t.realized, t.currency, true)}</span>
+              <span>＋ 受け取った配当（税引き後）</span><span data-total-dividend={t.currency} style={{ textAlign: "right", color: "#dfe4ff" }}>{fmtMoney(t.dividend, t.currency, true)}</span>
+              {t.avgCost !== null && <><span>平均取得額（{fmtSince(t.since)}から{fmtSpan(t.days)}の平均）</span><span style={{ textAlign: "right", color: "#dfe4ff" }}>{fmtMoney(t.avgCost, t.currency)}</span></>}
+            </div>
+          </div>
+        ))}
+      </div>
       {Object.keys(years).length > 0 && (
         <div style={{ marginTop: 8, fontSize: 12 }}>
           <FoldBtn open={divOpen} label="年ごとの配当を見る" close="年ごとの配当をたたむ" onClick={() => setDivOpen((v) => !v)} />

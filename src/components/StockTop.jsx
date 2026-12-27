@@ -6,7 +6,7 @@ import { summarize } from "../lib/portfolio.js";
 import { daySummary, dayTotalJpy, fmtDayPct } from "../lib/daily.js";
 import { useUsdJpy, sumJpy } from "../lib/fx.js";
 import { ymd, today } from "../lib/util.js";
-import { Box, Row, Big, FoldBtn, GOLD, PLUS, MINUS, MUTED, signCol } from "./parts.jsx";
+import { Box, Row, Big, FoldBtn, MARKET, STOCKS, GOLD, PLUS, MINUS, MUTED, signCol } from "./parts.jsx";
 
 const md = (d) => (d ? `${+d.slice(5, 7)}/${+d.slice(8, 10)}` : "");
 
@@ -35,17 +35,17 @@ export function StockTop({ stocks, quotes }) {
   const note = <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 7, lineHeight: 1.6 }}>
     株価は遅延データ{both && fx ? `。1ドル＝${fx.rate.toFixed(2)}円（${ymd(fx.date)} ${fx.time}・遅延）で換算した目安で、取得額も今のレートで直しています` : ""}{missing ? `。株価を取れない${missing}銘柄は入っていません` : ""}
   </div>;
-  if (!both || !fx) return <Box color={GOLD} data-stock-top>{list.map((c, i) => <div key={c.currency} style={i ? { marginTop: 12, paddingTop: 10, borderTop: "1px dashed #2a3050" } : undefined}><Big label={`💼 個別株の評価額${both ? (c.currency === "JPY" ? "（円）" : "（ドル）") : ""}`}>{fmtMoney(c.value, c.currency)}</Big>{one(c)}{tug(c)}</div>)}{note}</Box>;
+  if (!both || !fx) return <Box color={GOLD} data-stock-top>{list.map((c, i) => <div key={c.currency} style={i ? { marginTop: 12, paddingTop: 10, borderTop: "1px dashed #2a3050" } : undefined}><Big label={both ? MARKET[c.currency] : "📈 個別株の評価額"}>{fmtMoney(c.value, c.currency)}</Big>{one(c)}{tug(c)}</div>)}{note}</Box>;
   const pick = (k) => sumJpy(Object.fromEntries(list.map((c) => [c.currency, c[k]])), fx.rate);
   const pnl = pick("pnl"), cost = pick("cost"), day = dayTotalJpy(days, fx.rate);
   return (
     <Box color={GOLD} data-stock-top>
-      <Big label="💼 個別株の評価額（円とドルの合計・円換算）">{fmtMoney(pick("value"), "JPY")}</Big>
+      <Big label={`${STOCKS}（円換算）`}>{fmtMoney(pick("value"), "JPY")}</Big>
       <Row label="含み損益（取得額比）" color={signCol(pnl)}>{`${fmtMoney(pnl, "JPY", true)}（${cost ? fmtPct((pnl / cost) * 100) : "—"}）`}</Row>
       <Row label="取得額">{fmtMoney(cost, "JPY")}</Row>
       {day && <div data-comb-day>{dayRow(day, "JPY", "直近の増減")}<div style={{ fontSize: 10.5, color: "#8088ad", textAlign: "right" }}>{day.dates} の値動き</div></div>}
-      <FoldBtn open={open} label="円・ドル別に見る" onClick={() => setOpen(!open)} aria-label={open ? "たたむ" : "保有資産をくわしく"} />
-      {open && list.map((c) => <div key={c.currency} style={{ marginTop: 4, paddingTop: 7, paddingBottom: 6, borderTop: "1px dashed #2a3050" }}><Row label={<b style={{ color: "#f2f4ff" }}>{c.currency === "JPY" ? "円の銘柄" : "ドルの銘柄"}</b>}>{fmtMoney(c.value, c.currency)}</Row>{one(c)}{tug(c)}</div>)}
+      <FoldBtn open={open} label="日本株・米国株に分けて見る" onClick={() => setOpen(!open)} aria-label={open ? "たたむ" : "保有資産をくわしく"} />
+      {open && list.map((c) => <div key={c.currency} style={{ marginTop: 4, paddingTop: 7, paddingBottom: 6, borderTop: "1px dashed #2a3050" }}><Row label={<b style={{ color: "#f2f4ff" }}>{MARKET[c.currency]}</b>}>{fmtMoney(c.value, c.currency)}</Row>{one(c)}{tug(c)}</div>)}
       {note}
     </Box>
   );

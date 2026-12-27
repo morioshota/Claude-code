@@ -7,6 +7,10 @@ import { ymd } from "../lib/util.js";
 
 export const mono = "'DotGothic16', ui-monospace, monospace";
 export const GOLD = "#ffd166", PLUS = "#7dd3fc", MINUS = "#c4b5fd", MUTED = "#8b93b8";
+/* 資産の並びと印(2026-12末・オーナー要望): 💼総資産 ⊃ 📈個別株(🇯🇵日本株＋🇺🇸米国株) ＋ 🌳積立。どの画面もこの名前と印で */
+export const MARKET = { JPY: "🇯🇵 日本株", USD: "🇺🇸 米国株" };
+export const STOCKS = "📈 個別株の合計", FUND = "🌳 積立", TOTAL = "💼 総資産";
+export const REGION_ICON = { jp: "🇯🇵", us: "🇺🇸", world: "🌍", dev: "🌐", em: "🌏", bond: "📄", reit: "🏢", other: "📦" };
 export const signCol = (v) => (v >= 0 ? PLUS : MINUS); // ＋/−は空色/薄紫(赤緑にしない)
 
 export const Box = ({ title, color, children, extra, ...rest }) => (

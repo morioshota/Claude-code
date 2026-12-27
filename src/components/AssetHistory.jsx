@@ -16,7 +16,7 @@ import { positionsOf, fetchCharts, buildHistory, flowBetween, stockFlows, benchm
 import { niceTicks } from "./Analysis.jsx";
 import { Help, Fit } from "./ui.jsx";
 import { SectionFx, PAGE_FX_RANK } from "./SectionFx.jsx";
-import { DayBar, SmallBtn, FoldBtn, Row } from "./parts.jsx";
+import { DayBar, SmallBtn, FoldBtn, Row, MARKET } from "./parts.jsx";
 
 const PLUS = "#7dd3fc";   // 含み益の側
 const MINUS = "#c4b5fd";  // 含み損の側
@@ -153,7 +153,7 @@ export function AssetHistory({ stocks, onSelect }) {
         <div style={{ fontSize: 13, color: GOLD, fontWeight: 700 }}>📈 個別株の推移</div>
         <div style={{ display: "flex", gap: 4 }}>
           {curs.length > 1 && curs.map((c) => (
-            <button key={c} onClick={() => { setCur(c); setIdx(null); }} style={chip(cc === c, GOLD)}>{c === "JPY" ? "円" : "ドル"}</button>
+            <button key={c} onClick={() => { setCur(c); setIdx(null); }} style={chip(cc === c, GOLD)}>{MARKET[c]}</button>
           ))}
           <SmallBtn disabled={loading} onClick={() => setReload((n) => n + 1)} title="株価を取り直す">🔄 更新</SmallBtn>
         </div>
@@ -346,7 +346,7 @@ export function AssetHistory({ stocks, onSelect }) {
         </div>
       </div>
       {!flowOpen && <><Row label="評価額の変化">{fmtMoney(flow.dValue, H.currency, true)}</Row><div style={{ fontSize: 10.5, color: "#8088ad", textAlign: "right", marginTop: -4 }}>取得額の増減＋含み損益の増減</div>
-      <Row label="この期間の損益" color={sign(flow.dMove)}>{`${fmtMoney(flow.dMove, H.currency, true)}（${pctOf(flow.dMove, P.cost) || "—"}）`}</Row><div style={{ fontSize: 10.5, color: "#8088ad", textAlign: "right", marginTop: -4 }}>含み損益の増減＋確定した損益・％は取得額比</div></>}
+      <Row label="この期間の損益" color={sign(flow.dMove)}>{`${fmtMoney(flow.dMove, H.currency, true)}（${pctOf(flow.dMove, P.cost) || "—"}）`}</Row><div style={{ fontSize: 10.5, color: "#8088ad", textAlign: "right", marginTop: -4 }}>含み損益の増減＋確定した損益<br />％は取得額比</div></>}
       <FoldBtn open={flowOpen} label="内わけを見る" onClick={() => setFlowOpen(!flowOpen)} style={{ textAlign: "left", padding: "3px 0" }} />
       {flowOpen && <>      {secTitle("💼 評価額", "いまの株価×株数")}
       {flowRow("取得額の増減", flow.dCost, COST, "買った・売った株の取得額", pctOf(flow.dCost, P0.value, "はじめの評価額比 "))}

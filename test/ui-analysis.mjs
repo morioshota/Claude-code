@@ -11,13 +11,13 @@ const open = async (w) => { const page = await openApp({ stocks, width: w }); aw
 await runAll([
   ["今日の損益に、円とドルの合計(円換算)が出る。分析の保有資産の合計とも同じ・幅320でもはみ出さない", async () => {
     const page = await open(320);
-    await page.locator("[data-stock-top]").getByLabel("保有資産をくわしく").click(); await page.getByText("ドルの銘柄").first().waitFor();
+    await page.locator("[data-stock-top]").getByLabel("保有資産をくわしく").click(); await page.locator("[data-stock-top]").getByText("🇺🇸 米国株").first().waitFor();
     const a = await page.locator("[data-comb-day]").innerText();
     assert.match(a, /\+28,000円/); // 円 (1000+100)株×20円=22,000 ＋ ドル 2株×$20×150円=6,000
     assert.match(a, /日本 12\/24・米国 12\/24/);
     assert.ok(await overflowX(page) <= 0);
     await openTab(page, "今日");
-    await page.getByRole("button", { name: "▼ 個別株をくわしく見る" }).click();
+    await page.getByRole("button", { name: "▼ くわしく見る" }).click();
     assert.match(await page.locator('[data-day-total="comb"]').innerText(), /\+28,000円/);
     assert.ok(await overflowX(page) <= 0);
     if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
@@ -127,7 +127,7 @@ await runAll([
   }],
   ["期間の内わけは、ふだんは結果だけ。押すと足し算が出る", async () => {
     const page = await open(320);
-    await page.locator('[data-row="この期間の損益"]').waitFor(); assert.equal(await page.getByText("＝ この期間の損益").count(), 0); await page.getByText("含み損益の増減＋確定した損益・％は取得額比").waitFor();
+    await page.locator('[data-row="この期間の損益"]').waitFor(); assert.equal(await page.getByText("＝ この期間の損益").count(), 0); await page.getByText("％は取得額比", { exact: false }).first().waitFor();
     await page.getByRole("button", { name: "▼ 内わけを見る" }).last().click(); await page.getByText("＝ この期間の損益").waitFor();
     // 開いた内わけの数字が、枠の右からはみ出さない
     assert.ok(await page.getByText("＝ この期間の損益").evaluate((e) => { const row = e.parentElement, box = row.parentElement; return row.lastElementChild.getBoundingClientRect().right <= box.getBoundingClientRect().right - 8; })); assert.ok(await overflowX(page) <= 0);

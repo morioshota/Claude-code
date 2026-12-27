@@ -33,6 +33,7 @@ import { cry, startAmbience, stopAmbience } from "../lib/sound.js";
 import { useUsdJpy } from "../lib/fx.js";
 import { totalAssets } from "../lib/assets.js";
 import { Help } from "./ui.jsx";
+import { MARKET, FUND, TOTAL } from "./parts.jsx";
 
 /* ---- 実時間の演出パラメータ ---- */
 
@@ -1626,13 +1627,13 @@ function RanchView({ stocks, fund = null, activity, onSelect, quotes: quotesProp
 
       {Object.keys(totals).length > 0 && (
         <div style={{ ...panel, marginTop: 8, display: "flex", gap: 14, flexWrap: "wrap" }}>
-          {all && <span style={{ width: "100%" }}>🌳 総資産 {fmtMoney(all.value, "JPY")}{all.noRate ? "（ドル株を除く）" : "（個別株＋積立）"}</span>}
-          <span>💼 個別株</span>
+          {all && <span style={{ width: "100%" }}>{TOTAL} {fmtMoney(all.value, "JPY")}{all.noRate ? "（ドル株を除く）" : "（個別株＋積立）"}</span>}
           {Object.entries(totals).map(([cur, t]) => (
             <span key={cur}>
-              評価額 {fmtMoney(t.value, cur)}（含み損益 {fmtMoney(t.pnl, cur, true)}・{fmtPct((t.pnl / (t.value - t.pnl)) * 100)}）
+              {MARKET[cur]} {fmtMoney(t.value, cur)}（含み損益 {fmtMoney(t.pnl, cur, true)}・{fmtPct((t.pnl / (t.value - t.pnl)) * 100)}）
             </span>
           ))}
+          {all && <span>{FUND} {fmtMoney(fund.value, "JPY")}（含み損益 {fmtMoney(fund.pnl, "JPY", true)}・{fund.cost > 0 ? fmtPct((fund.pnl / fund.cost) * 100) : "—"}）</span>}
         </div>
       )}
 

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { TYPES } from "../data/constants.js";
 import { Fit, Help, btnStyle } from "./ui.jsx";
-import { Box, Row, Big, DayBar, SmallBtn, FoldBtn } from "./parts.jsx";
+import { Box, Row, Big, DayBar, SmallBtn, FoldBtn, REGION_ICON } from "./parts.jsx";
 import { renderGuardian } from "./guardianTree.js";
 import { guardianFrom, guardianTalk, FRUIT_STEP } from "../lib/guardian.js";
 import { sceneUrl } from "../lib/scenery.js";
@@ -99,7 +99,7 @@ export function TotalView({ stocks, quotes, fund, onFund }) {
   const tl = totalsOf(stocks, quotes, day).list, life = sumJpy(Object.fromEntries(tl.map((t) => [t.currency, t.pnl])), rate || 0) + (sum ? sum.gain : 0);
   // 何に投資しているか: 国・地域 / タイプ / 銘柄。図鑑の「パーティ分析」はここへまとめた(2026-12末・オーナー承認)
   const mix = {}, put = (key, label, color, v) => { if (v > 0) (mix[key] ||= { key, label, color, v: 0 }).v += v; };
-  const region = (r, v) => put(r, F.REGIONS[r][0], F.REGIONS[r][1], v);
+  const region = (r, v) => put(r, `${REGION_ICON[r]} ${F.REGIONS[r][0]}`, F.REGIONS[r][1], v);
   stocks.forEach((s) => { const h = holdingOf(s), q = quotes[s.id]; if (!h || !q) return; const v = h.shares * q.close * (q.currency === "USD" ? rate || 0 : 1), t = TYPES[s.type] || TYPES.metal;
     if (mixBy === "region") region(F.regionOfStock(s), v); else if (mixBy === "type") put(s.type, `${t.icon} ${t.label}`, t.color, v); else put(s.id, s.name, t.color, v); });
   (sum ? sum.items : []).forEach((x) => { if (mixBy === "region") region(F.regionOfName(x.name), x.value); else if (mixBy === "type") put("fund", "🌳 積立", MINT, x.value); else put(x.fund, x.name, MINT, x.value); });
@@ -114,8 +114,8 @@ export function TotalView({ stocks, quotes, fund, onFund }) {
       {a.fund > 0 ? (<>
         <div style={{ display: "flex", height: 13, borderRadius: 8, overflow: "hidden", margin: "11px 0 6px", background: MINT }}><i style={{ width: `${sp}%`, background: GOLD }} /></div>
         <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 8 }}>
-          <div><b style={{ fontSize: 12, color: GOLD }}>■ 個別株 {sp.toFixed(1)}%</b><Fit max={13} style={{ color: "#f2f4ff" }}>{yen(a.stock.value)}</Fit></div>
-          <div><b style={{ fontSize: 12, color: MINT }}>■ 積立 {(100 - sp).toFixed(1)}%</b><Fit max={13} style={{ color: "#f2f4ff" }}>{yen(a.fund)}</Fit></div>
+          <div><b style={{ fontSize: 12, color: GOLD }}>■ 📈 個別株 {sp.toFixed(1)}%</b><Fit max={13} style={{ color: "#f2f4ff" }}>{yen(a.stock.value)}</Fit></div>
+          <div><b style={{ fontSize: 12, color: MINT }}>■ 🌳 積立 {(100 - sp).toFixed(1)}%</b><Fit max={13} style={{ color: "#f2f4ff" }}>{yen(a.fund)}</Fit></div>
         </div>
       </>) : <button onClick={onFund} style={{ ...btnStyle(MINT), marginTop: 10 }}>🌳 積立を登録する</button>}
       <div style={{ ...small, fontSize: 10.5, color: "#8088ad", marginTop: 8 }}>

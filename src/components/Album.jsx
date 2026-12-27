@@ -16,6 +16,7 @@ import { today, ymd } from "../lib/util.js";
 import { niceTicks } from "./Analysis.jsx";
 import { SectionFx, PAGE_FX_RANK } from "./SectionFx.jsx";
 import { GradPhoto } from "./GradPhoto.jsx";
+import { MARKET } from "./parts.jsx";
 
 const mono = "'DotGothic16', monospace";
 const labelStyle = { fontSize: 12, color: "#8b93b8", fontWeight: 700, display: "block", marginTop: 12, marginBottom: 4 };
@@ -389,7 +390,7 @@ function AlbumTotals({ grads }) {
     <SectionFx rank={PAGE_FX_RANK} color="#c084fc" className="kzGlassPanel" style={{ borderRadius: 14, padding: "10px 14px", marginBottom: 12, display: "flex", flexWrap: "wrap", gap: "6px 22px", alignItems: "baseline" }}>
       {curs.map((c) => (
         <div key={c}>
-          <div style={{ fontSize: 10.5, color: "#8b93b8" }}>確定した損益の合計（{c === "JPY" ? "円" : "ドル"}・{by[c].n}銘柄）</div>
+          <div style={{ fontSize: 10.5, color: "#8b93b8" }}>確定した損益の合計（{MARKET[c]}・{by[c].n}銘柄）</div>
           <div style={{ fontFamily: mono, fontSize: 18, color: "#f2f4ff", fontVariantNumeric: "tabular-nums" }}>{fmtMoney(by[c].pnl, c, true)}
             {by[c].cost > 0 && <span style={{ fontSize: 12, color: "#8b93b8" }}>（{fmtPct((by[c].pnl / by[c].cost) * 100)}）</span>}</div>
         </div>
