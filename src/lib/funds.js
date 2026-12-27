@@ -209,7 +209,7 @@ export function fundSummary(stateIn, px, today) {
     const bought = last ? tx.filter((t) => t.fund === fund && t.kind === "buy" && t.date === last[0]).reduce((a, t) => a + t.units, 0) : 0; // その日の値段で買ったぶんは、その日の増減に入らない
     const active = state.plans.filter((q) => q.fund === fund && q.from <= month && (!q.to || q.to >= month));
     return { fund, name: state.names[fund] || fund.replace(/^x:/, ""), units: p.units, cost: p.cost, value, pnl: value - p.cost, pct: p.cost > 0 ? (value / p.cost - 1) * 100 : 0, realized: p.realized, auto,
-      nav: last ? last[1] : null, date: last ? last[0] : "", dayPnl: auto && prev ? ((p.units - bought) * (last[1] - prev[1])) / 10000 : 0, monthly: active.reduce((a, q) => a + q.amount, 0) };
+      nav: last ? last[1] : null, prevNav: auto && prev ? prev[1] : null, date: last ? last[0] : "", dayPnl: auto && prev ? ((p.units - bought) * (last[1] - prev[1])) / 10000 : 0, monthly: active.reduce((a, q) => a + q.amount, 0) };
   }).filter((x) => x.units > 0 || x.monthly > 0).sort((a, b) => b.value - a.value);
   const sum = (k) => items.reduce((a, x) => a + x[k], 0), date = items.filter((x) => x.auto).map((x) => x.date).sort().pop() || "";
   const months = new Set(tx.filter((t) => t.kind === "buy" && t.how === "tsumitate").map((t) => ym(t.date)));

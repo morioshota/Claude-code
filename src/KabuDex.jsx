@@ -967,7 +967,7 @@ export default function KabuDex() {
             {saveState && <span style={{ fontSize: 12, color: "#8b93b8" }}>{saveState}</span>}
           </div>
         </div>
-        {view === "dex" && <PortfolioSummary stocks={stocks} quotes={quotes} fund={fund.sum} onOpenTotal={() => goSeg("all")} onOpen={() => goSeg("stock")} onOpenToday={() => { setView("today"); window.scrollTo({ top: 0 }); }} />}
+        {view === "dex" && <PortfolioSummary stocks={stocks} quotes={quotes} fund={fund.sum} onOpenTotal={() => goSeg("all")} onOpenFund={() => goSeg("fund")} onOpen={() => goSeg("stock")} onOpenToday={() => { setView("today"); window.scrollTo({ top: 0 }); }} />}
 
         {/* 図鑑以外のタブでは1行に縮める(2026-12・オーナー承認)。押すと、図鑑と同じ表示が開く。タブを替えるとまた1行に */}
         {view !== "dex" && (overList.length > 0 || nearList.length > 0 || aimList.length > 0) && (
@@ -1098,7 +1098,7 @@ export default function KabuDex() {
         </>)}
 
         {view === "ranch" && <RanchView stocks={stocks} fund={fund.sum} activity={activity} quotes={quotes} onSelect={openDetail} guardian={guardianFrom(fund.sum)} onTree={() => goSeg("fund")} />}
-        {view === "today" && <DailyView stocks={stocks} fund={fund.sum} onSelect={openDetail} onQuotes={(m) => setQuotes((q) => ({ ...q, ...m }))} />}
+        {view === "today" && <DailyView stocks={stocks} fund={fund.sum} onFund={() => goSeg("fund")} onSelect={openDetail} onQuotes={(m) => setQuotes((q) => ({ ...q, ...m }))} />}
         {/* 分析の3つ(全体・個別株・積立)は、上から「大きい数字→推移→内わけ」の同じ形(parts.jsx) */}
         {view === "analysis" && <AssetTabs value={seg} onChange={pickSeg} />}
         {view === "analysis" && seg === "all" && <TotalView stocks={stocks} quotes={quotes} fund={fund} onFund={() => goSeg("fund")} />}

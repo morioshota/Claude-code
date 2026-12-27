@@ -53,7 +53,7 @@ export function DailyView({ stocks, onSelect, onQuotes, fund = null, onFund }) {
   const sums = daySummary(held, quotes);
   const fx = useUsdJpy(sums.some((c) => c.currency === "USD") && (sums.length > 1 || (!!fund && fund.items.length > 0))), comb = fx && sums.length > 1 ? dayTotalJpy(sums, fx.rate) : null; // 円とドルの両方があるときだけ合計
   // 個別株＋積立の合計(総資産と同じ計算=lib/assets.js)。積立の基準価額が株の日付に追いつくまでは、合計に入れない
-  const hasFund = !!fund && fund.items.length > 0, sumUp = sums.length > 0 && (hasFund || sums.length > 1);
+  const hasFund = !!fund && fund.items.length > 0, sumUp = hasFund ? sums.length > 0 || !held.length : sums.length > 1;
   const all = sumUp ? totalAssets({ stocks, quotes, fund, rate: fx ? fx.rate : null }) : null;
   const rows = held.map((s) => ({ s, d: dayPnlOf(s, quotes[s.id]) }));
   const cmp = {
@@ -68,7 +68,40 @@ export function DailyView({ stocks, onSelect, onQuotes, fund = null, onFund }) {
 
   const box = { border: "1px solid #2a3050", borderRadius: 14, background: "linear-gradient(180deg,#121731,#0e1226)", padding: "14px 14px 12px", marginBottom: 12 };
 
-  if (held.length === 0) {
+  /* 1銘柄(1本のファンド)ぶんの枠。棒と同じもの(既定は％)を上に大きく、もう片方を下に小さく */
+  const line = ({ key, rank, color, icon, name, sub, d, maxAbs, onClick, wrap }) => {
+    const w = d ? (Math.abs(metric(d)) / maxAbs) * 50 : 0;
+    return (
+      <SectionFx key={key} data-day-row={key} rank={rank} color={color} style={{ cursor: "pointer", border: "1px solid #2a3050", borderRadius: 14, background: "#10142a", padding: "10px 12px" }} onClick={onClick}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          {icon}
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: "#f2f4ff", ...(wrap ? {} : { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }) }}>{name}</div>
+            <div style={{ fontSize: 10.5, color: "#8b93b8" }}>{sub}</div>
+          </div>
+          <div style={{ textAlign: "right", flexShrink: 0 }}>
+            <div style={{ fontFamily: mono, fontSize: 16, color: "#f2f4ff", fontVariantNumeric: "tabular-nums" }}>{d ? (barBy === "pct" ? fmtDayPct(d.pct) : fmtMoney(d.pnl, d.currency, true)) : "—"}</div>
+            <div style={{ fontSize: 10.5, color: "#8b93b8", fontVariantNumeric: "tabular-nums" }}>{d ? (barBy === "pct" ? fmtMoney(d.pnl, d.currency, true) : fmtDayPct(d.pct)) : loading ? "取得中" : "値段なし"}</div>
+          </div>
+        </div>
+        {d && (<>
+          <div style={{ position: "relative", height: 7, marginTop: 8 }}>
+            <div style={{ position: "absolute", left: "50%", top: -2, bottom: -2, width: 1, background: "#3b4470" }} />
+            <div style={{ position: "absolute", top: 0, bottom: 0, borderRadius: 4, background: d.pnl >= 0 ? PLUS : MINUS, left: d.pnl >= 0 ? "50%" : `${50 - w}%`, width: `${Math.max(w, 0.6)}%` }} />
+          </div>
+          <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "0 8px", fontSize: 10.5, color: "#8b93b8", marginTop: 5, fontVariantNumeric: "tabular-nums" }}>
+            <span>評価額 {fmtMoney(d.value, d.currency)}</span>
+            {d.total && <span>含み損益（買ってから） {fmtMoney(d.total.pnl, d.currency, true)}（{fmtPct(d.total.pct)}）</span>}
+          </div>
+        </>)}
+      </SectionFx>
+    );
+  };
+  // 🌳 積立: 1つ前の基準価額 → 最新の基準価額(夜に決まる)。値段を自動で取れないファンドは「—」
+  const fundRows = hasFund ? fund.items.filter((x) => x.units > 0).map((x, no) => ({ x, s: { no }, d: x.prevNav ? { currency: "JPY", pnl: x.dayPnl, pct: (x.nav / x.prevNav - 1) * 100, value: x.value, total: { pnl: x.pnl, pct: x.pct } } : null })).sort(cmp) : [];
+  const fundMax = Math.max(barBy === "pct" ? 0.01 : 1, ...fundRows.map((r) => (r.d ? Math.abs(metric(r.d)) : 0)));
+
+  if (held.length === 0 && !hasFund) {
     return (
       <SectionFx rank={PAGE_FX_RANK} color={FX_COL} style={{ ...box, fontSize: 13, color: "#8b93b8", lineHeight: 1.8 }}>
         📅 保有中の銘柄に「株数」と「平均取得単価」を入れると、ここで銘柄ごとの今日の損益が見られます。
@@ -84,14 +117,14 @@ export function DailyView({ stocks, onSelect, onQuotes, fund = null, onFund }) {
           <span style={{ fontSize: 15, color: "#f2f4ff", fontWeight: 700 }}>📅 今日の損益</span>
           <SmallBtn onClick={load} disabled={loading}>{loading ? "🔄 取得中…" : "🔄 更新"}</SmallBtn>
         </div>
-        {sums.length === 0 && <div style={{ fontSize: 12, color: "#8088ad", marginTop: 8 }}>{loading ? "株価を取得中…" : "株価を取得できませんでした"}</div>}
+        {sums.length === 0 && held.length > 0 && <div style={{ fontSize: 12, color: "#8088ad", marginTop: 8 }}>{loading ? "株価を取得中…" : "株価を取得できませんでした"}</div>}
         {all && (<>
           <Fit max={25} style={{ fontFamily: mono, color: "#f2f4ff" }}>{`${fmtMoney(all.day, "JPY", true)}（${fmtDayPct(all.dayPct)}）`}</Fit>
           <div style={{ fontSize: 10.5, color: "#8088ad", marginBottom: 5 }}>{[hasFund && all.dayIn ? "個別株＋積立の合計" : "個別株の合計", sums.length > 1 && (fx ? "円換算" : "ドルの株を除く")].filter(Boolean).join("・")}</div>
           {sums.map((c) => <Row key={c.currency} label={`${c.currency === "JPY" ? "日本株" : "米国株"}（${md(c.date)}）`} color={signCol(c.pnl)}>{`${fmtMoney(c.pnl, c.currency, true)}（${fmtDayPct(c.pct)}）`}</Row>)}
           {hasFund && <Row label={`積立（${md(fund.date)}）`} color={signCol(fund.dayPnl)}>{`${fmtMoney(fund.dayPnl, "JPY", true)}（${fmtDayPct(fund.value > fund.dayPnl ? (fund.dayPnl / (fund.value - fund.dayPnl)) * 100 : 0)}）`}</Row>}
           {hasFund && !all.dayIn && <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 3 }}>積立の新しい基準価額は夜に決まるため、まだ合計に入れていません</div>}
-          <FoldBtn open={more} label="個別株をくわしく見る" onClick={() => setMore(!more)} />
+          {sums.length > 0 && <FoldBtn open={more} label="個別株をくわしく見る" onClick={() => setMore(!more)} />}
         </>)}
         {(!all || more) && <>{[...sums, ...(comb ? [{ ...comb, currency: "JPY", comb: true }] : [])].map((c) => {
           const tug = c.up - c.down || 1;
@@ -141,47 +174,21 @@ export function DailyView({ stocks, onSelect, onQuotes, fund = null, onFund }) {
         const maxAbs = Math.max(barBy === "pct" ? 0.01 : 1, ...g.rows.map((r) => (r.d ? Math.abs(metric(r.d)) : 0)));
         return (
           <div key={g.c} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 8, marginBottom: 12 }}>
-            {groups.length > 1 && <div style={{ fontSize: 12, color: "#8b93b8" }}>{g.c === "JPY" ? "日本株（円）" : "米国株（ドル）"}</div>}
-            {g.rows.map(({ s, d }) => {
-              const w = d ? (Math.abs(metric(d)) / maxAbs) * 50 : 0;
-              return (
-                <SectionFx key={s.id} rank={rarityOf(s)} color={(TYPES[s.type] || TYPES.metal).color} style={{ cursor: "pointer", border: "1px solid #2a3050", borderRadius: 14, background: "#10142a", padding: "10px 12px" }} onClick={() => onSelect(s.id)}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                    <Creature stock={s} size={34} shadow={false} />
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 13, fontWeight: 700, color: "#f2f4ff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.name}</div>
-                      <div style={{ fontSize: 10.5, color: "#8b93b8" }}>
-                        {s.code}・{Number(s.shares).toLocaleString()}株
-                        {d && <>・{fmtMoney(d.prev, d.currency)} → {fmtMoney(d.close, d.currency)}（{fmtDayPct(d.changePct)}）</>}
-                      </div>
-                    </div>
-                    <div style={{ textAlign: "right", flexShrink: 0 }}>
-                      {/* 棒と同じもの(既定は％)を上に大きく、もう片方を下に小さく */}
-                      <div style={{ fontFamily: mono, fontSize: 16, color: "#f2f4ff", fontVariantNumeric: "tabular-nums" }}>{d ? (barBy === "pct" ? fmtDayPct(d.pct) : fmtMoney(d.pnl, d.currency, true)) : "—"}</div>
-                      <div style={{ fontSize: 10.5, color: "#8b93b8", fontVariantNumeric: "tabular-nums" }}>{d ? (barBy === "pct" ? fmtMoney(d.pnl, d.currency, true) : `今日 ${fmtDayPct(d.pct)}`) : loading ? "取得中" : "株価なし"}</div>
-                    </div>
-                  </div>
-                  {d && (
-                    <>
-                      <div style={{ position: "relative", height: 7, marginTop: 8 }}>
-                        <div style={{ position: "absolute", left: "50%", top: -2, bottom: -2, width: 1, background: "#3b4470" }} />
-                        <div style={{ position: "absolute", top: 0, bottom: 0, borderRadius: 4, background: d.pnl >= 0 ? PLUS : MINUS,
-                          left: d.pnl >= 0 ? "50%" : `${50 - w}%`, width: `${Math.max(w, 0.6)}%` }} />
-                      </div>
-                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10.5, color: "#8b93b8", marginTop: 5, fontVariantNumeric: "tabular-nums" }}>
-                        <span>評価額 {fmtMoney(d.value, d.currency)}</span>
-                        {d.total && <span>含み損益（買ってから） {fmtMoney(d.total.pnl, d.currency, true)}（{fmtPct(d.total.pct)}）</span>}
-                      </div>
-                    </>
-                  )}
-                </SectionFx>
-              );
-            })}
+            {groups.length + (fundRows.length ? 1 : 0) > 1 && <div style={{ fontSize: 12, color: "#8b93b8" }}>{g.c === "JPY" ? "日本株（円）" : "米国株（ドル）"}</div>}
+            {g.rows.map(({ s, d }) => line({ key: s.id, rank: rarityOf(s), color: (TYPES[s.type] || TYPES.metal).color, icon: <Creature stock={s} size={34} shadow={false} />, name: s.name, d, maxAbs, onClick: () => onSelect(s.id),
+              sub: <>{s.code}・{Number(s.shares).toLocaleString()}株{d && <>・{fmtMoney(d.prev, d.currency)} → {fmtMoney(d.close, d.currency)}（{fmtDayPct(d.changePct)}）</>}</> }))}
           </div>
         );
       })}
+      {fundRows.length > 0 && (
+        <div data-day-funds style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 8, marginBottom: 12 }}>
+          <div style={{ fontSize: 12, color: "#8b93b8" }}>積立（{md(fund.date)} の基準価額）</div>
+          {fundRows.map(({ x, d }) => line({ key: x.fund, rank: PAGE_FX_RANK, color: "#5eead4", icon: <span style={{ width: 34, textAlign: "center", fontSize: 22, flexShrink: 0 }}>🌳</span>, name: x.name, wrap: true, d, maxAbs: fundMax, onClick: onFund,
+            sub: <>{Math.round(x.units).toLocaleString("ja-JP")}口{d && <>・{Math.round(x.prevNav).toLocaleString("ja-JP")}円 → {Math.round(x.nav).toLocaleString("ja-JP")}円</>}</> }))}
+        </div>
+      )}
       <div style={{ fontSize: 10.5, color: "#8088ad", lineHeight: 1.7 }}>
-        株価はYahoo Financeの遅延データです{at ? `（最終取得 ${at.getHours()}:${String(at.getMinutes()).padStart(2, "0")}・表示中は3分ごとに更新）` : ""}。
+        株価はYahoo Financeの遅延データ、積立は公表された基準価額です{at ? `（最終取得 ${at.getHours()}:${String(at.getMinutes()).padStart(2, "0")}・表示中は3分ごとに更新）` : ""}。
         事実の表示で、良し悪しの判定や売買の推奨ではありません。
       </div>
       <Help label="計算のしかた">今日の損益＝（最新値 − 前の取引日の終値）× 株数。その日に買い増し・一部売却した株は約定単価から数えます（📒売買の記録）。円とドルの合計は、ドルの損益を参考レートで円に直して足した目安です（為替の動きによる増減は入りません）。日本と米国は取引の時間が違うので、日本の昼に見ると米国株は前の晩の値動きです。</Help>
