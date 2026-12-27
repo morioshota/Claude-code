@@ -14,6 +14,7 @@ import { daysSince } from "./util.js";
 import { stopLossPctOf } from "./holdings.js";
 import { exitPriceOf } from "./plan.js";
 import { partialRealizedOf } from "./lots.js";
+import { closedLots, marginRealizedOf, buildOf } from "./margin.js";
 
 /* 売却理由。オーナー自身が選ぶ「そのときの自分の判断の記録」 */
 export const SELL_REASONS = [
@@ -52,6 +53,13 @@ export const tradeOf = (stock) => {
   if (avg && sell) {
     out.pct = ((sell - avg) / avg) * 100;
     if (shares) out.pnl = (sell - avg) * shares + out.partial;
+  }
+  // ⚖️信用で返済して確定したぶん。現物を持たず信用だけだった銘柄は、これが確定した損益になる
+  const lots = closedLots(stock);
+  if (lots.length) {
+    const m = marginRealizedOf(stock); out.margin = { pnl: m, build: lots.reduce((a, l) => a + buildOf(l), 0), n: lots.length };
+    if (out.pnl !== null) out.pnl += m; else if (!avg || !shares) out.pnl = m;
+    if (out.days === null && lots[0].date) out.days = daysBetween(lots[0].date, stock.soldAt);
   }
   // 自分で決めていた にげるライン と売却単価の位置関係(事実。守れた/守れなかったの評価はしない)
   const exit = exitPriceOf(stock);

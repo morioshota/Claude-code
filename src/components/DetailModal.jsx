@@ -4,6 +4,8 @@ import { useState, useEffect, useRef } from "react";
 import { TradeSummary } from "./Album.jsx";
 import { TradeLog } from "./TradeLog.jsx";
 import { DividendLog } from "./DividendLog.jsx";
+import { MarginLog } from "./MarginLog.jsx";
+import { toMargin } from "../lib/margin.js";
 import { normText, hasTerm } from "../lib/find.js";
 import { graduatesOf } from "../lib/graduation.js";
 import { EarningsLog } from "./EarningsLog.jsx";
@@ -72,7 +74,8 @@ function QuoteRow({ stock, compact }) {
     <div style={{ marginTop: 12 }}>
       <div style={{ display: "grid", gridTemplateColumns: pnl ? "minmax(0,.9fr) minmax(0,1.05fr) minmax(0,1.05fr)" : "minmax(0,1fr)", gap: 7 }}>
         {quote && box("参考株価", fmtMoney(quote.close, cur), holding && `平均 ${fmtMoney(holding.avg, cur)}`, `${d} ${t}`)}
-        {pnl && box("評価額", fmtMoney(pnl.value, pnl.currency), `${holding.shares.toLocaleString()}株`, `取得額 ${fmtMoney(pnl.cost, pnl.currency)}`)}
+        {pnl && !holding.spot && box("⚖️ 信用の建玉", fmtMoney(pnl.margin.build, pnl.currency), `${holding.shares.toLocaleString()}株`, "総資産には損益だけ")}
+        {pnl && holding.spot && box(holding.margin ? "評価額（現物）" : "評価額", fmtMoney(pnl.spotValue, pnl.currency), `${holding.spot.shares.toLocaleString()}株`, holding.margin ? `⚖️ 信用 ${holding.margin.shares.toLocaleString()}株` : `取得額 ${fmtMoney(pnl.cost, pnl.currency)}`)}
         {pnl && box("含み損益", fmtMoney(pnl.pnl, pnl.currency, true), `取得額比 ${fmtPct(pnl.pct)}`, mood && `${mood.icon}${mood.label}`)}
       </div>
       {holding && !pnl && <div style={{ ...small, fontSize: 10.5, marginTop: 4, textAlign: "center" }}>保有 {holding.shares.toLocaleString()}株・平均 {fmtMoney(holding.avg, cur)}</div>}
@@ -445,6 +448,12 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
           {onSaveTrades && (
             <SectionFx rank={rank} color={GROUP_COL.record} style={wrapFx}>
               <TradeLog stock={stock} onSave={(trades) => onSaveTrades(stock.id, trades)} />
+            </SectionFx>
+          )}
+          {/* ⚖️ 信用の建玉。使っていない銘柄では1行だけ */}
+          {onPatch && (stock.status === "hold" || (stock.margin || []).length > 0) && (
+            <SectionFx rank={rank} color={GROUP_COL.record} style={wrapFx}>
+              <MarginLog stock={stock} onSave={(margin) => onPatch(stock.id, { margin })} onConvert={() => onUpdate(toMargin(stock))} />
             </SectionFx>
           )}
           {/* 受け取った配当(💰始めてからの損益に足す)。売ったあとに届く配当もあるので、卒業生でも記録できる */}

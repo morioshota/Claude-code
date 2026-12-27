@@ -3,6 +3,7 @@
 
 import { today } from "./util.js";
 import { nextReviewOf, planExpiryOf } from "./plan.js";
+import { dueLots } from "./margin.js";
 
 const DAY_MS = 86400000;
 
@@ -47,6 +48,7 @@ export const upcomingEvents = (stock, horizon = 21) => {
   const planned = [
     nextReviewOf(stock) && { ...nextReviewOf(stock), text: `📌 ${nextReviewOf(stock).what || "次に見る日"}` },
     planExpiryOf(stock) && { ...planExpiryOf(stock), text: "📐 エントリー設計の有効期限" },
+    ...dueLots([stock], today(), horizon).map(({ lot, days }) => ({ date: lot.due, days, text: "⚖️ 信用の返済期限" })),
   ].filter(Boolean);
   planned.forEach((p) => {
     if (p.days < 0 || p.days > horizon) return;

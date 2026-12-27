@@ -7,14 +7,22 @@
    方針(CLAUDE.md): 事実の表示のみ。赤/緑・矢印・「好調」等の評価はしない。株価は遅延データ */
 import { holdingOf, pnlOf } from "./holdings.js";
 import { hasTrades } from "./lots.js";
+import { marginLots, dirOf } from "./margin.js";
 
 export function dayPnlOf(stock, quote) {
   const h = holdingOf(stock);
   if (!h || !quote || typeof quote.close !== "number" || typeof quote.prevClose !== "number") return null;
   const day = quote.date || "";
   const close = quote.close, prev = quote.prevClose;
-  let pnl = 0, base = 0, startShares = h.shares;
-  if (hasTrades(stock)) {
+  let pnl = 0, base = 0;
+  const spot = h.spot; let startShares = spot ? spot.shares : 0;
+  // ⚖️信用: 前日からの建玉は前日終値から、その日に建てたぶんは建てた値段から。その日に返済したぶんは返済の値段まで
+  marginLots(stock).forEach((l) => {
+    if (l.date > day || (l.closeDate && l.closeDate < day)) return;
+    const from = l.date === day ? l.price : prev, to = l.closeDate === day ? l.closePrice || close : close;
+    pnl += dirOf(l) * (to - from) * l.shares; base += from * l.shares;
+  });
+  if (!spot) { /* 信用だけ */ } else if (hasTrades(stock)) {
     const sorted = [...stock.trades].sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
     let sh = 0;
     sorted.forEach((t) => {
@@ -33,15 +41,15 @@ export function dayPnlOf(stock, quote) {
     pnl += (close - prev) * keep;
     base += prev * startShares;
   } else if (stock.buyDate && stock.buyDate === day) {
-    pnl = (close - h.avg) * h.shares; base = h.avg * h.shares; startShares = 0; // きょう買った
+    pnl += (close - spot.avg) * spot.shares; base += spot.avg * spot.shares; startShares = 0; // きょう買った
   } else {
-    pnl = (close - prev) * h.shares; base = prev * h.shares;
+    pnl += (close - prev) * spot.shares; base += prev * spot.shares;
   }
   const total = pnlOf(stock, quote);
   return {
     currency: quote.currency || "JPY", pnl, base, pct: base ? (pnl / base) * 100 : 0,
     close, prev, change: close - prev, changePct: prev ? ((close - prev) / prev) * 100 : 0,
-    shares: h.shares, value: close * h.shares, total, date: day, time: String(quote.time || "").slice(0, 5),
+    shares: h.shares, value: total.value, margin: total.margin, total, date: day, time: String(quote.time || "").slice(0, 5),
   };
 }
 

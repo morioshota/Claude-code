@@ -11,6 +11,7 @@
 
 import { graduatesOf } from "./graduation.js";
 import { holdingOf, pnlOf } from "./holdings.js";
+import { marginLots, closedLots, lotPnl, lotRealized, marginRealizedOf } from "./margin.js";
 import { fetchChart } from "./fundamentals.js";
 import { hasTrades, replayTrades, stateAt, partialRealizedOf } from "./lots.js";
 import { tradeOf, currencyOf } from "./trade.js";
@@ -26,12 +27,13 @@ export function summarize(stocks, quotes) {
     if (!holdingOf(s)) return;
     const p = pnlOf(s, quotes[s.id]);
     if (!p) { missing++; return; }
-    const c = (by[p.currency] ||= { currency: p.currency, value: 0, cost: 0, pnl: 0, gain: 0, loss: 0, gainN: 0, lossN: 0, evenN: 0, n: 0 });
-    c.value += p.value; c.cost += p.cost; c.pnl += p.pnl; c.n++;
+    const c = (by[p.currency] ||= { currency: p.currency, value: 0, cost: 0, pnl: 0, base: 0, build: 0, mPnl: 0, mN: 0, gain: 0, loss: 0, gainN: 0, lossN: 0, evenN: 0, n: 0 });
+    c.value += p.value; c.cost += p.cost; c.pnl += p.pnl; c.base += p.base; c.n++;
+    if (p.margin) { c.build += p.margin.build; c.mPnl += p.margin.pnl; c.mN++; } // ⚖️信用(建玉は評価額に入れない)
     if (p.pnl > 0) { c.gain += p.pnl; c.gainN++; } else if (p.pnl < 0) { c.loss += p.pnl; c.lossN++; } else c.evenN++;
   });
   const list = Object.values(by).sort((a, b) => (a.currency === "JPY" ? -1 : b.currency === "JPY" ? 1 : 0));
-  list.forEach((c) => { c.pct = c.cost ? (c.pnl / c.cost) * 100 : 0; });
+  list.forEach((c) => { c.pct = c.base ? (c.pnl / c.base) * 100 : 0; });
   return { list, missing, held: stocks.filter((s) => holdingOf(s)).length };
 }
 
@@ -40,6 +42,10 @@ export function positionsOf(stocks) {
   const out = [];
   // 卒業生は前回までの卒業(graduations)も1件ずつ(lib/graduation.js)。いま卒業中の銘柄は graduatesOf が含める
   [...stocks.filter((s) => s.status !== "sold"), ...graduatesOf(stocks)].forEach((s) => {
+    // ⚖️信用の建玉は1つずつ別の行にする(建てた日〜返済した日)
+    marginLots(s).forEach((l) => {
+      if (l.closeDate ? true : s.status === "hold") out.push({ stock: s, shares: l.shares, avg: l.price, from: l.date || "", to: l.closeDate || "", sellPrice: Number(l.closePrice) || null, timeline: null, lot: l });
+    });
     const shares0 = Number(s.status === "sold" ? (s.sellShares || s.shares) : s.shares);
     const avg = Number(s.avgPrice);
     const timeline = hasTrades(s) ? replayTrades(s.trades).timeline : null;
@@ -54,6 +60,7 @@ export function positionsOf(stocks) {
 
 /* 表示期間の終値をまとめて取る。{ [stockId]: {currency, points:[[date, close]]} } */
 export async function fetchCharts(positions, range, force) {
+  positions = positions.filter((p, i) => positions.findIndex((q) => q.stock.id === p.stock.id) === i); // 現物と建玉で同じ株価を何度も取らない
   const res = await Promise.all(positions.map((p) => fetchChart(p.stock, range, { force }).catch(() => null)));
   const m = {};
   positions.forEach((p, i) => { if (res[i] && res[i].points && res[i].points.length) m[p.stock.id] = res[i]; });
@@ -101,7 +108,7 @@ export function buildHistory(positions, charts, currency, since, until) {
       if (p.timeline) { let st = null; for (const t of p.timeline) { if (!t.date || t.date < p.to) st = t; else break; } if (!st || st.shares <= 0) return; sh = st.shares; av = st.avg; }
       let price = p.sellPrice;
       if (!price) { const before = p.pts.filter(([d]) => d < p.to); price = before.length ? before[before.length - 1][1] : null; }
-      if (price) realizedEvents.push({ id: p.stock.id, date: p.to, amt: (price - av) * sh });
+      if (price) realizedEvents.push({ id: p.stock.id, date: p.to, amt: p.lot ? lotPnl(p.lot, price) - (Number(p.lot.cost) || 0) : (price - av) * sh });
     }
   });
   realizedEvents.sort((a, b) => a.date.localeCompare(b.date));
@@ -111,7 +118,7 @@ export function buildHistory(positions, charts, currency, since, until) {
   const points = dates.map((d) => {
     while (rk < realizedEvents.length && realizedEvents[rk].date <= d) realizedCum += realizedEvents[rk++].amt;
     const items = [];
-    let value = 0, cost = 0, gain = 0, loss = 0, gainN = 0, lossN = 0;
+    let value = 0, cost = 0, base = 0, build = 0, gain = 0, loss = 0, gainN = 0, lossN = 0;
     series.forEach((p, k) => {
       while (cursor[k] + 1 < p.pts.length && p.pts[cursor[k] + 1][0] <= d) cursor[k]++;
       let sh = p.shares, av = p.avg;
@@ -123,12 +130,14 @@ export function buildHistory(positions, charts, currency, since, until) {
       if (p.to && d >= p.to) return;
       if (cursor[k] < 0) return; // まだ株価の無い日(上場前など)
       const close = p.pts[cursor[k]][1];
-      const v = close * sh, c = av * sh, pl = v - c;
-      value += v; cost += c;
-      if (pl > 0) { gain += pl; gainN++; } else if (pl < 0) { loss += pl; lossN++; }
-      items.push({ id: p.stock.id, value: v, cost: c, pnl: pl, pct: (pl / c) * 100, close });
+      const amt = av * sh, pl = p.lot ? lotPnl(p.lot, close) : close * sh - amt, v = p.lot ? pl : close * sh, c = p.lot ? 0 : amt; // ⚖️信用は評価額に含み損益だけ
+      value += v; cost += c; base += amt; if (p.lot) build += amt;
+      let it = items.find((x) => x.id === p.stock.id);
+      if (!it) items.push(it = { id: p.stock.id, value: 0, cost: 0, base: 0, pnl: 0, close });
+      it.value += v; it.cost += c; it.base += amt; it.pnl += pl; it.pct = (it.pnl / it.base) * 100;
     });
-    return { date: d, value, cost, pnl: value - cost, realized: realizedCum, gain, loss, gainN, lossN, items };
+    items.forEach(({ pnl: pl }) => { if (pl > 0) { gain += pl; gainN++; } else if (pl < 0) { loss += pl; lossN++; } });
+    return { date: d, value, cost, base, build, pnl: value - cost, realized: realizedCum, gain, loss, gainN, lossN, items };
   });
 
   // できごと: 期間内の購入日・売却日(自分の記録=事実)
@@ -141,10 +150,10 @@ export function buildHistory(positions, charts, currency, since, until) {
         events.push({ date: t.date, kind: t.kind, id: p.stock.id, name: p.stock.name, amount: t.price * t.shares, shares: t.shares,
           realized: t.kind === "sell" ? st.realized : null, label: t.initial ? "購入" : t.kind === "buy" ? "買い増し" : "一部売却" });
       });
-    } else if (p.from && p.from >= first && p.from <= last) events.push({ date: p.from, kind: "buy", id: p.stock.id, name: p.stock.name, amount: p.avg * p.shares, label: "購入" });
+    } else if (p.from && p.from >= first && p.from <= last) events.push({ date: p.from, kind: "buy", id: p.stock.id, name: p.stock.name, amount: p.avg * p.shares, label: p.lot ? "信用で買い" : "購入" });
     if (p.to && p.to >= first && p.to <= last) {
-      const realized = p.sellPrice ? (p.sellPrice - p.avg) * p.shares : null;
-      events.push({ date: p.to, kind: "sell", id: p.stock.id, name: p.stock.name, amount: (p.sellPrice || 0) * p.shares, realized, label: "売却（卒業）" });
+      const realized = p.lot ? lotRealized(p.lot) : p.sellPrice ? (p.sellPrice - p.avg) * p.shares : null;
+      events.push({ date: p.to, kind: "sell", id: p.stock.id, name: p.stock.name, amount: (p.sellPrice || 0) * p.shares, realized, label: p.lot ? "信用の返済" : "売却（卒業）" });
     }
   });
   events.sort((a, b) => a.date.localeCompare(b.date));
@@ -204,8 +213,8 @@ export function myTradesOf(stock) {
   const out = [];
   positionsOf([stock]).forEach((p) => {
     if (p.timeline) p.timeline.forEach((st) => { const t = st.trade; if (t.date) out.push({ date: t.date, kind: t.kind, price: Number(t.price), shares: Number(t.shares), label: t.initial ? "購入" : t.kind === "buy" ? "買い増し" : "一部売却" }); });
-    else if (p.from) out.push({ date: p.from, kind: "buy", price: p.avg, shares: p.shares, label: "購入" });
-    if (p.to && p.sellPrice) out.push({ date: p.to, kind: "sell", price: p.sellPrice, shares: p.shares, label: "売却" });
+    else if (p.from) out.push({ date: p.from, kind: "buy", price: p.avg, shares: p.shares, label: p.lot ? "信用" : "購入" });
+    if (p.to && p.sellPrice) out.push({ date: p.to, kind: "sell", price: p.sellPrice, shares: p.shares, label: p.lot ? "返済" : "売却" });
   });
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }
@@ -268,8 +277,9 @@ export function totalsOf(stocks, quotes, today = new Date().toISOString().slice(
     const p = pnlOf(s, quotes[s.id]);
     if (holdingOf(s)) {
       if (!p) { missingQuote.push(s.name); }
-      else { const t = cur(p.currency); t.unreal += p.pnl; t.costNow += p.cost; t.holdN++; }
+      else { const t = cur(p.currency); t.unreal += p.pnl; t.costNow += p.base; t.holdN++; }
     }
+    if (closedLots(s).length) cur(c).realized += marginRealizedOf(s); // ⚖️返済ずみの建玉
     if (hasTrades(s)) { // いまの保有中の一部売却
       const r = partialRealizedOf(s);
       if (r) { const t = cur(c); t.realized += r; t.costSold += soldCostOfTrades(s.trades); }

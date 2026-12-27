@@ -5,23 +5,35 @@
 
 import { fetchQuote } from "./quotes.js";
 import { exitPriceOf } from "./plan.js";
+import { marginOf, lotPnl } from "./margin.js";
 
-/* 保有情報が入力済みなら {shares, avg} を返す(保有ステータスのみ) */
-export const holdingOf = (s) => {
+/* 現物の保有だけ {shares, avg} */
+export const spotOf = (s) => {
   const shares = Number(s.shares), avg = Number(s.avgPrice);
   if (s.status !== "hold" || !Number.isFinite(shares) || !Number.isFinite(avg)) return null;
   if (shares <= 0 || avg <= 0) return null;
   return { shares, avg };
 };
 
-/* 含み損益(事実)。株価が取れないときはnull=何も表示しない */
+/* 保有情報(現物＋信用)。信用が無ければ現物と同じ。shares/avg は両方を合わせた株数と平均単価(にげるライン・ようすの物差し) */
+export const holdingOf = (s) => {
+  const spot = spotOf(s), margin = marginOf(s);
+  if (!spot && !margin) return null;
+  if (!margin) return { ...spot, spot, margin };
+  const shares = margin.shares + (spot ? spot.shares : 0);
+  return { shares, avg: (margin.build + (spot ? spot.shares * spot.avg : 0)) / shares, spot, margin };
+};
+
+/* 含み損益(事実)。株価が取れないときはnull=何も表示しない。
+   ⚖️信用の建玉は、value(評価額)に含み損益だけを足す・cost(取得額)には入れない(借りて買った株なので。lib/margin.js)。
+   ％の分母 base は「現物の取得額＋信用の建玉」。信用が無ければ base=cost */
 export const pnlOf = (stock, quote) => {
   const h = holdingOf(stock);
   if (!h || !quote || typeof quote.close !== "number") return null;
-  const value = quote.close * h.shares;
-  const cost = h.avg * h.shares;
-  const pnl = value - cost;
-  return { currency: quote.currency || "JPY", value, cost, pnl, pct: (pnl / cost) * 100 };
+  const cost = h.spot ? h.spot.avg * h.spot.shares : 0, spotValue = h.spot ? quote.close * h.spot.shares : 0;
+  const margin = h.margin ? { build: h.margin.build, shares: h.margin.shares, n: h.margin.n, pnl: h.margin.lots.reduce((a, l) => a + lotPnl(l, quote.close), 0) } : null;
+  const value = spotValue + (margin ? margin.pnl : 0), pnl = value - cost, base = cost + (margin ? margin.build : 0);
+  return { currency: quote.currency || "JPY", value, cost, pnl, base, spotValue, margin, pct: (pnl / base) * 100 };
 };
 
 /* 様子(コンディション)。含み損益率の事実を段階に写すだけで、良し悪しの推奨ではない */

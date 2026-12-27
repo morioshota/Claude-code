@@ -17,6 +17,7 @@ import { STORAGE_KEY, noteKey, SEED } from "../data/constants.js";
 import { ACTIVITY_KEY } from "./activity.js";
 import { onStorageWrite } from "./storage.js";
 import { FUNDS_KEY, normFunds, hasFunds } from "./funds.js";
+import { LOANS_KEY, normLoans, hasLoans } from "./loans.js";
 import { startRegistration, startAuthentication } from "@simplewebauthn/browser";
 import { applyTrades } from "./lots.js";
 
@@ -106,6 +107,10 @@ function mergeStock(b, l, r) {
       v = byDate(mergeList(b.dividends || [], l.dividends || [], r.dividends || [], (x) => x && x.id));
       if (!v.length) v = undefined;
     }
+    else if (k === "margin") { // ⚖️信用の建玉も1件ずつ
+      v = byDate(mergeList(b.margin || [], l.margin || [], r.margin || [], (x) => x && x.id));
+      if (!v.length) v = undefined;
+    }
     else if (k === "earnings") {
       // 決算日は日付ごとに合わせる。消した印(hidden)もキーに含める=消した側の変更が相手に伝わる
       v = mergeList(b.earnings || [], l.earnings || [], r.earnings || [], (x) => `${x && x.date}${x && x.hidden ? "\u0001h" : ""}`)
@@ -159,6 +164,18 @@ export function mergeFunds(B, L, R) {
   return normFunds({ tx: mergeList(b.tx, l.tx, r.tx, id), plans: mergeList(b.plans, l.plans, r.plans, id), names: { ...r.names, ...l.names }, csvUntil: maxStr(l.csvUntil, r.csvUntil) });
 }
 
+/* 🏦借入: 1件ずつ。同じ借入を両方で直していたら、記録(events)は1件ずつ・ほかの項目は項目ごとに合わせる */
+export function mergeLoans(B, L, R) {
+  const b = normLoans(B).loans, l = normLoans(L).loans, r = normLoans(R).loans, id = (x) => x.id;
+  const loans = mergeList(b, l, r, id).map((x) => {
+    const bx = b.find((y) => y.id === x.id), lx = l.find((y) => y.id === x.id), rx = r.find((y) => y.id === x.id);
+    if (!bx || !lx || !rx || eq(lx, bx) || eq(rx, bx)) return x;
+    const out = {}; new Set([...Object.keys(lx), ...Object.keys(rx)]).forEach((k) => { out[k] = k === "events" ? mergeList(bx.events, lx.events, rx.events, id) : eq(lx[k], bx[k]) ? rx[k] : lx[k]; });
+    return out;
+  });
+  return normLoans({ loans });
+}
+
 const noteIdOf = (n) => (n && n.id) || `${n && n.date}\u0001${n && n.title}`;
 // 初めて開いたときの見本データ(SEED)のまま=何も書いていない端末か
 const DEF = { triggers: [], logs: [], bullets: [], risks: [] };
@@ -179,6 +196,7 @@ async function syncOnce(mode) {
   const L = (parse(localRaw, {}).stocks) || [];
   const LA = parse(lsGet(ACTIVITY_KEY), { days: {} });
   const LF = normFunds(parse(lsGet(FUNDS_KEY), null));
+  const LN = normLoans(parse(lsGet(LOANS_KEY), null));
   let base = parse(lsGet(BASE_KEY), null);
 
   const have = {};
@@ -197,6 +215,8 @@ async function syncOnce(mode) {
   // 🌳積立。古い版のアプリが送ったデータには funds が無いので、無いときは「変更なし」とみなす
   const RF = remote && remote.funds ? normFunds(remote.funds) : null;
   const funds = !RF || mode === "upload" ? LF : adopt ? RF : mergeFunds(base.funds || null, LF, RF);
+  const RN = remote && remote.loans ? normLoans(remote.loans) : null; // 🏦借入も同じ
+  const loans = !RN || mode === "upload" ? LN : adopt ? RN : mergeLoans(base.loans || null, LN, RN);
   const remoteNoteH = (remote && remote.noteHashes) || {};
   let merged, activity, keepL = new Set(), keepR = new Set();
   const B = base ? base.stocks : [];
@@ -253,26 +273,27 @@ async function syncOnce(mode) {
   if (mode === "upload" && remote) Object.keys(remoteNoteH).forEach((id) => { if (!merged.some((s) => s.id === id)) notesOut[id] = null; });
 
   const docChanged = !remote || !eq(merged, remote.stocks) || !eq(activity.days, (remote.activity || {}).days || {}) || !eq(activity.stamps || {}, (remote.activity || {}).stamps || {})
-    || !eq(funds, RF || normFunds(null));
+    || !eq(funds, RF || normFunds(null)) || !eq(loans, RN || normLoans(null));
   let version = pulled.version;
   let noteHashes = remoteNoteH;
   if (docChanged || Object.keys(notesOut).length) {
-    const pushed = await api("push", { baseVersion: pulled.version, doc: { stocks: merged, activity, funds }, notes: notesOut });
+    const pushed = await api("push", { baseVersion: pulled.version, doc: { stocks: merged, activity, funds, loans }, notes: notesOut });
     version = pushed.version; noteHashes = pushed.noteHashes || {};
   }
   Object.keys(baseNotes).forEach((id) => { baseNotes[id].r = noteHashes[id] || null; });
 
   // この端末へ書き戻す。同期の最中に操作があったら書かずにやり直す(操作を上書きしないため)
-  if (seq !== startSeq || lsGet(STORAGE_KEY) !== localRaw || !eq(normFunds(parse(lsGet(FUNDS_KEY), null)), LF)) throw Object.assign(new Error("retry"), { status: 409 });
-  const localChanged = !eq(merged, L) || Object.keys(writeNotes).length > 0 || !eq(activity.days, LA.days || {}) || !eq(activity.stamps || {}, LA.stamps || {}) || !eq(funds, LF);
+  if (seq !== startSeq || lsGet(STORAGE_KEY) !== localRaw || !eq(normFunds(parse(lsGet(FUNDS_KEY), null)), LF) || !eq(normLoans(parse(lsGet(LOANS_KEY), null)), LN)) throw Object.assign(new Error("retry"), { status: 409 });
+  const localChanged = !eq(merged, L) || Object.keys(writeNotes).length > 0 || !eq(activity.days, LA.days || {}) || !eq(activity.stamps || {}, LA.stamps || {}) || !eq(funds, LF) || !eq(loans, LN);
   if (localChanged) {
     Object.entries(writeNotes).forEach(([id, raw]) => { if (raw === "[]") lsDel(noteKey(id)); else lsSet(noteKey(id), raw); });
     L.forEach((s) => { if (!merged.some((m) => m.id === s.id)) lsDel(noteKey(s.id)); });
     lsSet(STORAGE_KEY, JSON.stringify({ ...parse(localRaw, {}), stocks: merged }));
     lsSet(ACTIVITY_KEY, JSON.stringify(activity));
     if (hasFunds(funds) || lsGet(FUNDS_KEY)) lsSet(FUNDS_KEY, JSON.stringify(funds));
+    if (hasLoans(loans) || lsGet(LOANS_KEY)) lsSet(LOANS_KEY, JSON.stringify(loans));
   }
-  lsSet(BASE_KEY, JSON.stringify({ version, stocks: merged, activity, funds, notes: baseNotes }));
+  lsSet(BASE_KEY, JSON.stringify({ version, stocks: merged, activity, funds, loans, notes: baseNotes }));
   return { applied: localChanged };
 }
 
@@ -322,7 +343,7 @@ export function initSync(applied) {
   if (started) return;
   started = true;
   onStorageWrite((key) => {
-    if (key === STORAGE_KEY || key === ACTIVITY_KEY || key === FUNDS_KEY || key.startsWith("kabu-notes:")) { seq++; schedule(); }
+    if (key === STORAGE_KEY || key === ACTIVITY_KEY || key === FUNDS_KEY || key === LOANS_KEY || key.startsWith("kabu-notes:")) { seq++; schedule(); }
   });
   if (typeof document !== "undefined") {
     document.addEventListener("visibilitychange", () => {

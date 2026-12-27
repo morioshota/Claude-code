@@ -46,7 +46,11 @@ import { AssetTabs, TotalView, FundsView } from "./components/AssetViews.jsx";
 import { useFunds, loadFunds } from "./lib/useFunds.js";
 import { hasFunds } from "./lib/funds.js";
 import { guardianFrom } from "./lib/guardian.js";
-import { mergeFunds } from "./lib/sync.js";
+import { mergeFunds, mergeLoans } from "./lib/sync.js";
+import { useLoans, readLoans } from "./lib/useLoans.js";
+import { hasLoans } from "./lib/loans.js";
+import { LoansView } from "./components/Loans.jsx";
+import { openLots, dueLots } from "./lib/margin.js";
 import { collectionOf } from "./lib/collection.js";
 import { withRebornInit } from "./lib/reborn.js";
 import { withGraduations, archiveGraduation, isGraduateId, ownerIdOf, updateGraduate } from "./lib/graduation.js";
@@ -121,6 +125,7 @@ export default function KabuDex() {
   const [filterOpen, setFilterOpen] = useState(false); // しぼりこみを開いているか
   const [view, setView] = useState("dex"); // 'dex'|'ranch'|'analysis'|'album'
   const fund = useFunds(); // 🌳積立
+  const loan = useLoans(); // 🏦借入(総資産などには入れない)
   const [segPick, setSegPick] = useState(() => { try { return localStorage.getItem("kabu-asset-seg") || ""; } catch (e) { return ""; } }); // 分析タブ: all|stock|fund
   const pickSeg = (k) => { setSegPick(k); try { localStorage.setItem("kabu-asset-seg", k); } catch (e) { /* 表示だけ */ } };
   const seg = segPick || (hasFunds(fund.funds) ? "all" : "stock");
@@ -205,6 +210,7 @@ export default function KabuDex() {
       });
       setActivity(await loadActivity());
       fund.setFunds(await loadFunds());
+      loan.setLoans(await readLoans());
     });
     return off;
   }, [loaded]);
@@ -218,7 +224,7 @@ export default function KabuDex() {
 
   /* 保有情報のある銘柄の参考株価をまとめて取得。失敗しても本体には影響しない */
   const holdSig = (stocks || [])
-    .map((s) => `${s.id}:${s.status}:${s.shares}:${s.avgPrice}:${s.stopLossPct}:${hasAim(s) ? "aim" : ""}`)
+    .map((s) => `${s.id}:${s.status}:${s.shares}:${s.avgPrice}:${s.stopLossPct}:${openLots(s).length}:${hasAim(s) ? "aim" : ""}`)
     .join("|");
   useEffect(() => {
     if (!stocks) return;
@@ -298,6 +304,7 @@ export default function KabuDex() {
     // リリース(→sold)は即保存せず卒業式モーダルへ(「学んだこと」を書いてから確定)
     const before = stocks.find((s) => s.id === updated.id);
     if (updated.status === "sold" && before && before.status !== "sold") {
+      if (openLots(before).length) { window.alert("⚖️ 信用の建玉が残っています。先に研究タブの「信用取引」で「返済した」を記録してから、リリースしてください。"); return; }
       setGraduating(before);
       return;
     }
@@ -484,7 +491,7 @@ export default function KabuDex() {
     }
     const act = await loadActivity(); // 草カレンダーの活動履歴も含める(format 2)
     const sp = getSpecials();
-    return { app: "kabu-dex", format: BACKUP_FORMAT, exportedAt: new Date().toISOString(), stocks, notes, activity: act, ...(hasFunds(fund.funds) ? { funds: fund.funds } : {}),
+    return { app: "kabu-dex", format: BACKUP_FORMAT, exportedAt: new Date().toISOString(), stocks, notes, activity: act, ...(hasFunds(fund.funds) ? { funds: fund.funds } : {}), ...(hasLoans(loan.loans) ? { loans: loan.loans } : {}),
       ...(sp.length ? { specialPack: { format: "kabu-special-pack", version: 1, specials: sp } } : {}) };
   };
 
@@ -513,6 +520,7 @@ export default function KabuDex() {
   const importAll = async (data, mode) => {
     // 🌳積立: 置き換え=控えの内容に / 追加=今の記録に無いものだけ足す
     if (data.funds && hasFunds(data.funds)) await fund.save(mode === "replace" ? data.funds : mergeFunds(null, fund.funds, data.funds));
+    if (data.loans && hasLoans(data.loans)) await loan.save(mode === "replace" ? data.loans : mergeLoans(null, loan.loans, data.loans));
     // バックアップに入っているとくべつパックも戻す(同じキーは上書き)
     const sp = data.specialPack ? parseSpecialPack(data.specialPack) : null;
     if (sp && sp.length) { await mergeSpecialPack(sp); setSpecialsVer((v) => v + 1); }
@@ -632,7 +640,8 @@ export default function KabuDex() {
   const aimList = stocks.filter((s) => aimMap[s.id]).sort((a, b) => (aimMap[a.id].state === "hit" ? 0 : 1) - (aimMap[b.id].state === "hit" ? 0 : 1) || aimMap[a.id].dist - aimMap[b.id].dist);
   // 📌 次に見る日・エントリー設計の期限(7日以内・過ぎたもの)
   const dueList = dueReviews(stocks, 7);
-  const noticeN = dueList.length + (due.length ? 1 : 0) + (backupStale ? 1 : 0) + (staleCount ? 1 : 0);
+  const marginDue = dueLots(stocks, today()); // ⚖️信用の返済期限(30日以内・過ぎたもの)
+  const noticeN = dueList.length + marginDue.length + (due.length ? 1 : 0) + (backupStale ? 1 : 0) + (staleCount ? 1 : 0);
   const actDays = (activity && activity.days) || {};
   const todayCount = actDays[today()] || 0;
   const streakNow = streaks(actDays).current;
@@ -1065,6 +1074,19 @@ export default function KabuDex() {
           </div>
         )}
 
+        {/* ⚖️ 信用の返済期限(自分で記録した日付の事実だけ) */}
+        {marginDue.length > 0 && (
+          <div data-margin-due style={{ background: "#0e1122", border: "1.5px solid #2a3050", borderRadius: 14, padding: "10px 14px", marginBottom: 12 }}>
+            <div style={{ fontSize: 13, color: "#fcd34d", fontWeight: 700, marginBottom: 4 }}>⚖️ 信用の返済期限</div>
+            {marginDue.map(({ stock: s, lot, days }) => (
+              <button key={lot.id} onClick={() => openDetail(s.id)} style={{ appearance: "none", border: 0, background: "none", font: "inherit", textAlign: "left", cursor: "pointer", display: "block", width: "100%", padding: "2px 0", fontSize: 12, color: "#dfe4ff", lineHeight: 1.7 }}>
+                <span style={{ color: "#fcd34d", marginRight: 6 }}>{+lot.due.slice(5, 7)}/{+lot.due.slice(8, 10)}（{days === 0 ? "今日" : days > 0 ? `あと${days}日` : `${-days}日過ぎ`}）</span><b>{s.name}</b> {Number(lot.shares).toLocaleString()}株
+              </button>
+            ))}
+            <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 4 }}>あなたが記録した期限です。正しい期限は証券会社の画面で確かめてください</div>
+          </div>
+        )}
+
         {/* バックアップ催促(データ消失対策。記録があり14日以上未バックアップ/未実施のとき・1日1回) */}
         {backupStale && (
           <div style={{ display: "flex", alignItems: "center", gap: 10, background: "#2a1414", border: "1.5px solid #f8717166", borderRadius: 14, padding: "10px 14px", marginBottom: 12 }}>
@@ -1103,6 +1125,7 @@ export default function KabuDex() {
         {view === "analysis" && <AssetTabs value={seg} onChange={pickSeg} />}
         {view === "analysis" && seg === "all" && <TotalView stocks={stocks} quotes={quotes} fund={fund} onFund={() => goSeg("fund")} />}
         {view === "analysis" && seg === "fund" && <FundsView fund={fund} />}
+        {view === "analysis" && seg === "loan" && <LoansView data={loan} />}
         {view === "analysis" && seg === "stock" && <StockTop stocks={stocks} quotes={quotes} />}
         {view === "analysis" && seg === "stock" && <AnalysisView stocks={stocks} onSelect={(id) => openDetail(ownerIdOf(id))} />}
         {view === "album" && <AlbumView stocks={stocks} onSelect={(id) => openDetail(ownerIdOf(id))} onSaveLesson={saveLesson} onSaveTrade={saveTrade} />}

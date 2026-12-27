@@ -87,10 +87,10 @@ export function TradeSummary({ stock, compact = false }) {
     <div className="kzGlassPanel" style={{ padding: compact ? "10px 12px" : "12px 14px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
         <span style={{ fontSize: 10.5, color: "#8b93b8", fontWeight: 700 }}>💴 確定した損益</span>
-        {t.pct !== null ? (
+        {t.pct !== null || t.margin ? (
           <span style={{ fontFamily: mono, fontSize: 22, color: "#f2f4ff", fontVariantNumeric: "tabular-nums" }}>
             {t.pnl !== null ? fmtMoney(t.pnl, cur, true) : ""}
-            <span style={{ fontSize: 13, color: "#c7cdec", marginLeft: 6 }}>（{fmtPct(t.pct)}）</span>
+            {t.pct !== null && <span style={{ fontSize: 13, color: "#c7cdec", marginLeft: 6 }}>（{fmtPct(t.pct)}）</span>}
           </span>
         ) : (
           <span style={{ fontSize: 12, color: "#8088ad" }}>平均取得単価と売却単価を入れると表示されます</span>
@@ -101,6 +101,7 @@ export function TradeSummary({ stock, compact = false }) {
         {row("保有期間", fmtDays(t.days))}
         {row("平均取得単価 → 売却単価", `${t.avg ? fmtMoney(t.avg, cur) : "—"} → ${t.sell ? fmtMoney(t.sell, cur) : "—"}`, t.shares ? `× ${t.shares.toLocaleString()}株` : "")}
         {t.partial !== 0 && row("うち一部売却で確定したぶん", fmtMoney(t.partial, cur, true), "📒売買の記録より")}
+        {t.margin && row(`⚖️ 信用で確定したぶん（${t.margin.n}件）`, fmtMoney(t.margin.pnl, cur, true), "諸経費を引いたあと")}
         {t.reason && row("売却の理由", `${t.reason.icon} ${t.reason.label}`)}
         {t.stop && t.sell && row(
           t.stop.price ? `撤退ライン（平均比 ${t.stop.pct.toFixed(1)}%）` : `にげるライン（${t.stop.pct}%）`,
@@ -227,7 +228,7 @@ export function GraduationModal({ stock, quote, onConfirm, onCancel }) {
     shares: stock.shares ?? null,
     sellShares: stock.sellShares ?? stock.shares ?? null,
     // 参考株価があれば初期値に(遅延データなので実際の約定単価に直してもらう)
-    sellPrice: stock.sellPrice ?? (quote && typeof quote.close === "number" ? Math.round(quote.close * 100) / 100 : null),
+    sellPrice: stock.sellPrice ?? (stock.avgPrice && quote && typeof quote.close === "number" ? Math.round(quote.close * 100) / 100 : null),
     sellReason: stock.sellReason || "",
   }));
   const [lesson, setLesson] = useState(stock.lesson || "");
@@ -381,7 +382,8 @@ function AlbumTotals({ grads }) {
     if (t.pnl === null) return;
     (by[t.currency] ||= { pnl: 0, n: 0, cost: 0 });
     by[t.currency].pnl += t.pnl; by[t.currency].n += 1;
-    if (t.avg && t.shares) by[t.currency].cost += t.avg * t.shares; // ％の分母=売った株の取得額の合計
+    if (t.avg && t.shares) by[t.currency].cost += t.avg * t.shares;
+    if (t.margin) by[t.currency].cost += t.margin.build; // ％の分母=売った株の取得額の合計
   });
   const curs = Object.keys(by);
   if (curs.length === 0 && days.length === 0) return null;

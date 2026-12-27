@@ -73,7 +73,7 @@ export function widgetData(stocks, quotes, rate, date, fund = null) {
       time: a.time ? `${a.date === date ? "" : `${md(a.date)} `}${a.time}` : a.date ? md(a.date) : "" };
   }
   if (!held || !list.length) return { ...base, value: held ? "取得できません" : "保有の記録なし", rows: [], time: "" };
-  const cost = sum(list, "cost"), pnl = sum(list, "pnl"), dPnl = sum(days, "pnl"), dBase = sum(days, "base");
+  const cost = sum(list, "base"), pnl = sum(list, "pnl"), dPnl = sum(days, "pnl"), dBase = sum(days, "base");
   const last = days.reduce((a, d) => (d.date > a.date || (d.date === a.date && d.time > a.time) ? d : a), { date: "", time: "" });
   const day = last.date === date ? "今日" : last.date ? md(last.date) : "今日";
   return {

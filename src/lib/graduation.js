@@ -5,10 +5,10 @@
    いまは卒業ぶんを stock.graduations[] に1件ずつ控え、アルバム・資産の推移・実現損益はそこからも読む。
    調査記録・メモ・研究Lv・姿は銘柄にそのまま残る(同じ子が、また調べられる)。
 
-   stock.graduations = [{ id, buyDate, soldAt, avgPrice, shares, sellShares, sellPrice, sellReason, lesson, trades }]
+   stock.graduations = [{ id, buyDate, soldAt, avgPrice, shares, sellShares, sellPrice, sellReason, lesson, trades, margin }]
    id は売却日から決める(g-YYYY-MM-DD)。2台の端末で別々に読み替えても同じものになる */
 
-export const SALE_FIELDS = ["buyDate", "soldAt", "avgPrice", "shares", "sellShares", "sellPrice", "sellReason", "lesson", "trades"];
+export const SALE_FIELDS = ["buyDate", "soldAt", "avgPrice", "shares", "sellShares", "sellPrice", "sellReason", "lesson", "trades", "margin"];
 const has = (v) => v !== undefined && v !== null && v !== "" && !(Array.isArray(v) && v.length === 0);
 const gradId = (soldAt, list) => {
   let id = `g-${soldAt || "unknown"}`, n = 2;

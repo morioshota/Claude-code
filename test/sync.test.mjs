@@ -269,4 +269,18 @@ await t("セットアップコードを間違えると断られ、10回でロッ
   assert.equal(e.status, 429);
 });
 
+await t("⚖️信用の建玉と🏦借入: 2台で別々に足した記録が、どちらにも残る。クラウドに借入が無い古いデータでも消えない", async () => {
+  const LK = "kabu-loans-v1", loan = { id: "L1", name: "テスト", rate: 10, pay: 5000, day: 27, bal: 100000, date: "2026-10-01", events: [] };
+  await sync(phone); await sync(pc); const id = stocks(phone)[0].id, lots = (d) => (stocks(d).find((s) => s.id === id).margin || []).map((l) => l.id).sort();
+  phone.ls.setItem(LK, JSON.stringify({ loans: [loan] })); edit(phone, id, (s) => ({ ...s, margin: [{ id: "m1", date: "2026-10-01", side: "long", shares: 100, price: 1000 }] })); await sync(phone); await sync(pc);
+  assert.deepEqual(JSON.parse(pc.ls.getItem(LK)).loans.map((l) => l.id), ["L1"]); assert.deepEqual(lots(pc), ["m1"]);
+  const add = (d, e) => { const x = JSON.parse(d.ls.getItem(LK)); x.loans[0].events.push(e); d.ls.setItem(LK, JSON.stringify(x)); };
+  add(phone, { id: "e1", date: "2026-11-01", kind: "prepay", amount: 1000 }); add(pc, { id: "e2", date: "2026-11-02", kind: "borrow", amount: 2000 });
+  edit(phone, id, (s) => ({ ...s, margin: [...s.margin, { id: "m2", date: "2026-10-02", side: "long", shares: 1, price: 1 }] })); edit(pc, id, (s) => ({ ...s, margin: [...s.margin, { id: "m3", date: "2026-10-03", side: "long", shares: 1, price: 1 }] }));
+  await sync(phone); await sync(pc); await sync(phone);
+  for (const d of [phone, pc]) { assert.deepEqual(JSON.parse(d.ls.getItem(LK)).loans[0].events.map((e) => e.id), ["e1", "e2"]); assert.deepEqual(lots(d), ["m1", "m2", "m3"]); }
+  const doc = JSON.parse(redis.m.get("kd:doc")); delete doc.loans; redis.m.set("kd:doc", JSON.stringify(doc)); edit(pc, id, (s) => ({ ...s, hypothesis: "x" })); await sync(pc); await sync(phone);
+  assert.equal(JSON.parse(phone.ls.getItem(LK)).loans[0].events.length, 2);
+});
+
 console.log(`\n${passed} passed`);

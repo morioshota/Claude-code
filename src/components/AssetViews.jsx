@@ -1,4 +1,4 @@
-/* 📊 分析タブの「全体｜個別株｜積立」(2026-12末・オーナー要望)
+/* 📊 分析タブの「全体｜個別株｜積立｜借入」(借入は Loans.jsx)(2026-12末・オーナー要望)
    全体: 個別株＋積立の総資産・割合・推移・何に投資しているか / 積立: 入れたお金と評価額・ファンド・毎月の設定・リバランス・CSV
    方針(CLAUDE.md): 事実の表示だけ。割合の良し悪し・将来の予測・売買の推奨は書かない。＋/−は空色/薄紫 */
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -67,8 +67,8 @@ const sinceOf = (k) => { const d = RANGES.find((r) => r[0] === k)[2]; return d ?
 
 export function AssetTabs({ value, onChange }) {
   return (
-    <div data-asset-tabs style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 6, marginBottom: 10 }}>
-      {[["all", "全体"], ["stock", "個別株"], ["fund", "積立"]].map(([k, l]) => <button key={k} data-asset-tab={k} aria-pressed={value === k} onClick={() => onChange(k)} style={{ appearance: "none", font: "inherit", cursor: "pointer", padding: "9px 0", borderRadius: 10, fontSize: 13, fontWeight: 700, border: `1.5px solid ${value === k ? GOLD : "#252b48"}`, background: value === k ? "#ffd1661f" : "#0e1122", color: value === k ? GOLD : "#8b93b8" }}>{l}</button>)}
+    <div data-asset-tabs style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0,1fr))", gap: 6, marginBottom: 10 }}>
+      {[["all", "全体"], ["stock", "個別株"], ["fund", "積立"], ["loan", "借入"]].map(([k, l]) => <button key={k} data-asset-tab={k} aria-pressed={value === k} onClick={() => onChange(k)} style={{ appearance: "none", font: "inherit", cursor: "pointer", padding: "9px 0", borderRadius: 10, fontSize: 13, fontWeight: 700, border: `1.5px solid ${value === k ? GOLD : "#252b48"}`, background: value === k ? "#ffd1661f" : "#0e1122", color: value === k ? GOLD : "#8b93b8" }}>{l}</button>)}
     </div>
   );
 }
@@ -100,7 +100,7 @@ export function TotalView({ stocks, quotes, fund, onFund }) {
   // 何に投資しているか: 国・地域 / タイプ / 銘柄。図鑑の「パーティ分析」はここへまとめた(2026-12末・オーナー承認)
   const mix = {}, put = (key, label, color, v) => { if (v > 0) (mix[key] ||= { key, label, color, v: 0 }).v += v; };
   const region = (r, v) => put(r, `${REGION_ICON[r]} ${F.REGIONS[r][0]}`, F.REGIONS[r][1], v);
-  stocks.forEach((s) => { const h = holdingOf(s), q = quotes[s.id]; if (!h || !q) return; const v = h.shares * q.close * (q.currency === "USD" ? rate || 0 : 1), t = TYPES[s.type] || TYPES.metal;
+  stocks.forEach((s) => { const h = holdingOf(s), q = quotes[s.id]; if (!h || !h.spot || !q) return; const v = h.spot.shares * q.close * (q.currency === "USD" ? rate || 0 : 1), t = TYPES[s.type] || TYPES.metal;
     if (mixBy === "region") region(F.regionOfStock(s), v); else if (mixBy === "type") put(s.type, `${t.icon} ${t.label}`, t.color, v); else put(s.id, s.name, t.color, v); });
   (sum ? sum.items : []).forEach((x) => { if (mixBy === "region") region(F.regionOfName(x.name), x.value); else if (mixBy === "type") put("fund", "🌳 積立", MINT, x.value); else put(x.fund, x.name, MINT, x.value); });
   const mixes = Object.values(mix).sort((p, q) => q.v - p.v), mt = mixes.reduce((q, m) => q + m.v, 0) || 1;
@@ -110,6 +110,7 @@ export function TotalView({ stocks, quotes, fund, onFund }) {
       <Big label="💼 総資産（個別株＋積立）">{yen(a.value)}</Big>
       <Row label={a.date && a.date !== day ? `${Number(a.date.slice(5, 7))}/${Number(a.date.slice(8))} の増減` : "今日"} color={sign(a.day)}>{yen(a.day, true)}（{fmtDayPct(a.dayPct)}）</Row>
       <Row label="含み損益（取得額比）" color={sign(a.pnl)}>{yen(a.pnl, true)}（{fmtPct(a.pct)}）</Row>
+      {a.stock.build > 0 && <Row label="うち⚖️信用の含み損益" color={sign(a.stock.mPnl)}>{yen(a.stock.mPnl, true)}</Row>}
       <Row label="始めてからの損益" color={sign(life)}>{yen(life, true)}</Row>
       {a.fund > 0 ? (<>
         <div style={{ display: "flex", height: 13, borderRadius: 8, overflow: "hidden", margin: "11px 0 6px", background: MINT }}><i style={{ width: `${sp}%`, background: GOLD }} /></div>
@@ -119,7 +120,7 @@ export function TotalView({ stocks, quotes, fund, onFund }) {
         </div>
       </>) : <button onClick={onFund} style={{ ...btnStyle(MINT), marginTop: 10 }}>🌳 積立を登録する</button>}
       <div style={{ ...small, fontSize: 10.5, color: "#8088ad", marginTop: 8 }}>
-        株価は遅延データ、積立は最新の基準価額（毎日夜に決まります）{a.fund > 0 && !a.dayIn ? "。積立の今日のぶんはまだ入っていません" : ""}{usd && rate ? `。1ドル＝${rate.toFixed(2)}円の参考レートで換算` : ""}{a.noRate ? "。レートを取れないため、ドルの株は入っていません" : ""}{a.missing ? `。株価を取れない${a.missing}銘柄は入っていません` : ""}
+        株価は遅延データ、積立は最新の基準価額（毎日夜に決まります）{a.fund > 0 && !a.dayIn ? "。積立の今日のぶんはまだ入っていません" : ""}{usd && rate ? `。1ドル＝${rate.toFixed(2)}円の参考レートで換算` : ""}{a.noRate ? "。レートを取れないため、ドルの株は入っていません" : ""}{a.missing ? `。株価を取れない${a.missing}銘柄は入っていません` : ""}{a.stock.build > 0 ? `。信用で買った金額（建玉 ${yen(a.stock.build)}）は入れず、含み損益だけを足しています` : ""}
       </div>
     </Box>
     <Box title="📈 全体の推移" color={GOLD} extra={<Ranges value={range} onChange={setRange} />}>
@@ -134,7 +135,7 @@ export function TotalView({ stocks, quotes, fund, onFund }) {
         <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto 48px", gap: 8, alignItems: "baseline", fontSize: 12 }}><span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{m.label}</span><span style={{ color: "#8b93b8" }}>{yen(m.v)}</span><b style={{ textAlign: "right", fontSize: 13 }}>{((m.v / mt) * 100).toFixed(1)}%</b></div>
         <i style={{ display: "block", height: 7, borderRadius: 4, background: "#1b2140", overflow: "hidden", marginTop: 3 }}><i style={{ display: "block", height: "100%", width: `${(m.v / mt) * 100}%`, background: m.color }} /></i>
       </div>)}
-      <div style={{ ...small, fontSize: 10.5, color: "#8088ad" }}>{mixBy === "region" ? "名前と証券コードからの大まかな分け方です（全世界の中にも米国株や日本株が入っています）。" : ""}割合の事実だけで、良し悪しの判定や推奨ではありません</div>
+      <div style={{ ...small, fontSize: 10.5, color: "#8088ad" }}>{mixBy === "region" ? "{a.stock.build > 0 ? "信用で買った株は入れていません。" : ""}名前と証券コードからの大まかな分け方です（全世界の中にも米国株や日本株が入っています）。" : ""}割合の事実だけで、良し悪しの判定や推奨ではありません</div>
     </Box>}
   </>);
 }

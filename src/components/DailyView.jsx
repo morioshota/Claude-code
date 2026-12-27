@@ -33,7 +33,7 @@ export function DailyView({ stocks, onSelect, onQuotes, fund = null, onFund }) {
   const [barBy, setBarBy] = useState(() => { try { return localStorage.getItem("kabu-daily-bar") || "pct"; } catch (e) { return "pct"; } });
   const metric = (d) => (barBy === "pct" ? d.pct : d.pnl);
   const held = stocks.filter((s) => holdingOf(s));
-  const sig = held.map((s) => `${s.id}:${s.shares}:${s.avgPrice}:${(s.trades || []).length}`).join("|");
+  const sig = held.map((s) => `${s.id}:${s.shares}:${s.avgPrice}:${(s.trades || []).length}:${JSON.stringify(s.margin || "")}`).join("|");
   const busy = useRef(false);
 
   const load = async () => {
@@ -90,7 +90,7 @@ export function DailyView({ stocks, onSelect, onQuotes, fund = null, onFund }) {
             <div style={{ position: "absolute", top: 0, bottom: 0, borderRadius: 4, background: d.pnl >= 0 ? PLUS : MINUS, left: d.pnl >= 0 ? "50%" : `${50 - w}%`, width: `${Math.max(w, 0.6)}%` }} />
           </div>
           <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "0 8px", fontSize: 10.5, color: "#8b93b8", marginTop: 5, fontVariantNumeric: "tabular-nums" }}>
-            <span>評価額 {fmtMoney(d.value, d.currency)}</span>
+            <span>{d.margin ? `⚖️ 信用の建玉 ${fmtMoney(d.margin.build, d.currency)}` : `評価額 ${fmtMoney(d.value, d.currency)}`}</span>
             {d.total && <span>含み損益（買ってから） {fmtMoney(d.total.pnl, d.currency, true)}（{fmtPct(d.total.pct)}）</span>}
           </div>
         </>)}
@@ -180,7 +180,7 @@ export function DailyView({ stocks, onSelect, onQuotes, fund = null, onFund }) {
           <div key={g.c} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 8, marginBottom: 12 }}>
             {groups.length + (fundRows.length ? 1 : 0) > 1 && <div style={{ fontSize: 12, color: "#8b93b8" }}>{MARKET[g.c]}</div>}
             {g.rows.map(({ s, d }) => line({ key: s.id, rank: rarityOf(s), color: (TYPES[s.type] || TYPES.metal).color, icon: <Creature stock={s} size={34} shadow={false} />, name: s.name, d, maxAbs, onClick: () => onSelect(s.id),
-              sub: <>{s.code}・{Number(s.shares).toLocaleString()}株{d && <>・{fmtMoney(d.prev, d.currency)} → {fmtMoney(d.close, d.currency)}（{fmtDayPct(d.changePct)}）</>}</> }))}
+              sub: <>{s.code}・{holdingOf(s).shares.toLocaleString()}株{d && <>・{fmtMoney(d.prev, d.currency)} → {fmtMoney(d.close, d.currency)}（{fmtDayPct(d.changePct)}）</>}</> }))}
           </div>
         );
       })}

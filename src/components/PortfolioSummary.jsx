@@ -46,8 +46,8 @@ export function PortfolioSummary({ stocks, quotes, onOpen, onOpenToday, fund, on
   const fx = useUsdJpy(both || (!!fund && list.some((c) => c.currency === "USD")));
   const comb = both && fx ? (() => {
     const pick = (k) => Object.fromEntries(list.map((c) => [c.currency, c[k]]));
-    const value = sumJpy(pick("value"), fx.rate), cost = sumJpy(pick("cost"), fx.rate), pnl = sumJpy(pick("pnl"), fx.rate);
-    return { value, cost, pnl, pct: cost ? (pnl / cost) * 100 : 0 };
+    const value = sumJpy(pick("value"), fx.rate), cost = sumJpy(pick("cost"), fx.rate), pnl = sumJpy(pick("pnl"), fx.rate), base = sumJpy(pick("base"), fx.rate);
+    return { value, cost, pnl, pct: base ? (pnl / base) * 100 : 0 };
   })() : null;
   const combDay = comb ? dayTotalJpy(daySums, fx.rate) : null;
   // 🌳積立を登録していれば、いちばん上に総資産(個別株＋積立)を1行
@@ -104,10 +104,10 @@ export function PortfolioSummary({ stocks, quotes, onOpen, onOpenToday, fund, on
       {list.length === 0 && held > 0 && <div style={{ fontSize: 12, color: "#8088ad", marginTop: 4 }}>参考株価を取得中…</div>}
       {comb && block({ key: "stocks", label: STOCKS, value: comb.value, cur: "JPY", pnl: comb.pnl, pct: comb.pct, cost: comb.cost, first: true, onClick: onOpen, day: combDay && { ...combDay, label: "直近の増減" },
         extra: <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 3, lineHeight: 1.6 }}>{MARKET.JPY}＋{MARKET.USD}・円換算{combDay ? `（${combDay.dates} の値動き）` : ""}。1ドル＝{fx.rate.toFixed(2)}円（{ymd(fx.date)} {fx.time}・遅延）で、取得額も今のレートで直した目安です</div> })}
-      {list.map((c, i) => { const d = days[c.currency]; return block({ key: c.currency, label: MARKET[c.currency] || c.currency, value: c.value, cur: c.currency, pnl: c.pnl, pct: c.pct, cost: c.cost, first: !comb && i === 0, onClick: onOpen, day: d && { ...d, label: dayLabel(d.date) }, extra: tug(c) }); })}
+      {list.map((c, i) => { const d = days[c.currency]; return block({ key: c.currency, label: MARKET[c.currency] || c.currency, value: c.value, cur: c.currency, pnl: c.pnl, pct: c.pct, cost: c.cost, first: !comb && i === 0, onClick: onOpen, day: d && { ...d, label: dayLabel(d.date) }, extra: <>{c.build > 0 && <><Row label="うち⚖️信用の含み損益" color={signCol(c.mPnl)}>{fmtMoney(c.mPnl, c.currency, true)}</Row><Row label="⚖️信用の建玉（別）">{fmtMoney(c.build, c.currency)}</Row></>}{tug(c)}</> }); })}
       {all && block({ key: "fund", label: FUND, value: fund.value, cur: "JPY", pnl: fund.pnl, pct: fund.cost > 0 ? (fund.pnl / fund.cost) * 100 : 0, cost: fund.cost, first: !list.length, onClick: onOpenFund, day: { pnl: fund.dayPnl, pct: fd.pct, label: dayLabel(fund.date) } })}
       <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 8 }}>
-        株価は遅延データ{all ? "、積立は公表された基準価額" : ""}{missing > 0 ? `・株価未取得 ${missing}銘柄` : ""}
+        株価は遅延データ{all ? "、積立は公表された基準価額" : ""}{missing > 0 ? `・株価未取得 ${missing}銘柄` : ""}{list.some((c) => c.build > 0) ? "。信用の建玉は評価額・取得額に入れず、含み損益だけを足しています" : ""}
       </div>
     </div>
   );

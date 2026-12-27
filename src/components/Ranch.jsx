@@ -1547,7 +1547,7 @@ function RanchView({ stocks, fund = null, activity, onSelect, quotes: quotesProp
     fetchHeldQuotes(stocks).then((m) => { if (alive) setFetched(m); });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [quotesProp, stocks.map((s) => `${s.id}:${s.shares}:${s.avgPrice}:${s.status}`).join("|")]);
+  }, [quotesProp, stocks.map((s) => `${s.id}:${s.shares}:${s.avgPrice}:${s.status}:${(s.margin || []).length}`).join("|")]);
 
   const totals = {};
   stocks.forEach((s) => {

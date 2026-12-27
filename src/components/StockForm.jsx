@@ -131,6 +131,7 @@ function StockForm({ initial, onSave, onCancel }) {
             <input style={input} type="date" value={f.buyDate || ""} onChange={(e) => set("buyDate", e.target.value || "")} />
             </>)}
             <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 6, lineHeight: 1.6 }}>
+              ⚖️ 信用で買った株は、株数と単価を空欄のまま保存し、銘柄詳細の「信用取引」に記録してください。<br />
               日本株は円・米国株はドルで入力。評価額と含み損益は事実として表示されるだけで、売買判断の指標ではありません
             </div>
 
