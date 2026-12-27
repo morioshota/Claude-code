@@ -3,7 +3,7 @@
    開いたとき・🔄・表示中は3分ごとに取り直す(株価は遅延データ)。
    方針(CLAUDE.md): 事実の表示のみ。＋と−は赤/緑にせず空色/薄紫(資産の推移と同じ)。矢印・評価の言葉は使わない */
 import { useState, useEffect, useRef } from "react";
-import { Creature, Help } from "./ui.jsx";
+import { Creature, Help, Fit } from "./ui.jsx";
 import { SectionFx, PAGE_FX_RANK } from "./SectionFx.jsx";
 import { TYPES } from "../data/constants.js";
 import { rarityOf } from "../lib/stock.js";
@@ -11,7 +11,8 @@ import { fetchHeldQuotes, holdingOf, fmtMoney, fmtPct } from "../lib/holdings.js
 import { dayPnlOf, daySummary, dayTotalJpy, fmtDayPct } from "../lib/daily.js";
 import { useUsdJpy } from "../lib/fx.js";
 import { ymd } from "../lib/util.js";
-import { SmallBtn } from "./parts.jsx";
+import { SmallBtn, FoldBtn, Row, signCol } from "./parts.jsx";
+import { totalAssets } from "../lib/assets.js";
 
 // 枠の光の色(今日のタブ)。銘柄ごとの行は、その銘柄のタイプ色と研究ステージで光る
 const FX_COL = "#ffd166";
@@ -23,7 +24,8 @@ const SORTS = [["pct", "今日の％が大きい順"], ["pctLo", "今日の％�
 const md = (d) => { if (!d) return ""; const [, m, dd] = d.split("-"); return `${Number(m)}/${Number(dd)}`; };
 const todayStr = () => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; };
 
-export function DailyView({ stocks, onSelect, onQuotes }) {
+export function DailyView({ stocks, onSelect, onQuotes, fund = null, onFund }) {
+  const [more, setMore] = useState(false); // 円・ドルごとのくわしい表示
   const [quotes, setQuotes] = useState({});
   const [loading, setLoading] = useState(true);
   const [at, setAt] = useState(null);
@@ -49,7 +51,10 @@ export function DailyView({ stocks, onSelect, onQuotes }) {
   }, [sig]);
 
   const sums = daySummary(held, quotes);
-  const fx = useUsdJpy(sums.length > 1), comb = fx ? dayTotalJpy(sums, fx.rate) : null; // 円とドルの両方があるときだけ合計
+  const fx = useUsdJpy(sums.some((c) => c.currency === "USD") && (sums.length > 1 || (!!fund && fund.items.length > 0))), comb = fx && sums.length > 1 ? dayTotalJpy(sums, fx.rate) : null; // 円とドルの両方があるときだけ合計
+  // 個別株＋積立の合計(総資産と同じ計算=lib/assets.js)。積立の基準価額が株の日付に追いつくまでは、合計に入れない
+  const hasFund = !!fund && fund.items.length > 0, sumUp = sums.length > 0 && (hasFund || sums.length > 1);
+  const all = sumUp ? totalAssets({ stocks, quotes, fund, rate: fx ? fx.rate : null }) : null;
   const rows = held.map((s) => ({ s, d: dayPnlOf(s, quotes[s.id]) }));
   const cmp = {
     pnlHi: (a, b) => (b.d ? b.d.pnl : -Infinity) - (a.d ? a.d.pnl : -Infinity),
@@ -80,7 +85,15 @@ export function DailyView({ stocks, onSelect, onQuotes }) {
           <SmallBtn onClick={load} disabled={loading}>{loading ? "🔄 取得中…" : "🔄 更新"}</SmallBtn>
         </div>
         {sums.length === 0 && <div style={{ fontSize: 12, color: "#8088ad", marginTop: 8 }}>{loading ? "株価を取得中…" : "株価を取得できませんでした"}</div>}
-        {[...sums, ...(comb ? [{ ...comb, currency: "JPY", comb: true }] : [])].map((c) => {
+        {all && (<>
+          <Fit max={25} style={{ fontFamily: mono, color: "#f2f4ff" }}>{`${fmtMoney(all.day, "JPY", true)}（${fmtDayPct(all.dayPct)}）`}</Fit>
+          <div style={{ fontSize: 10.5, color: "#8088ad", marginBottom: 5 }}>{[hasFund && all.dayIn ? "個別株＋積立の合計" : "個別株の合計", sums.length > 1 && (fx ? "円換算" : "ドルの株を除く")].filter(Boolean).join("・")}</div>
+          {sums.map((c) => <Row key={c.currency} label={`${c.currency === "JPY" ? "日本株" : "米国株"}（${md(c.date)}）`} color={signCol(c.pnl)}>{`${fmtMoney(c.pnl, c.currency, true)}（${fmtDayPct(c.pct)}）`}</Row>)}
+          {hasFund && <Row label={`積立（${md(fund.date)}）`} color={signCol(fund.dayPnl)}>{`${fmtMoney(fund.dayPnl, "JPY", true)}（${fmtDayPct(fund.value > fund.dayPnl ? (fund.dayPnl / (fund.value - fund.dayPnl)) * 100 : 0)}）`}</Row>}
+          {hasFund && !all.dayIn && <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 3 }}>積立の新しい基準価額は夜に決まるため、まだ合計に入れていません</div>}
+          <FoldBtn open={more} label="個別株をくわしく見る" onClick={() => setMore(!more)} />
+        </>)}
+        {(!all || more) && <>{[...sums, ...(comb ? [{ ...comb, currency: "JPY", comb: true }] : [])].map((c) => {
           const tug = c.up - c.down || 1;
           return (
             <div key={c.comb ? "comb" : c.currency} data-day-total={c.comb ? "comb" : c.currency} style={c.comb ? { marginTop: 12, paddingTop: 10, borderTop: "1px dashed rgba(255,255,255,.14)" } : { marginTop: 10 }}>
@@ -106,7 +119,7 @@ export function DailyView({ stocks, onSelect, onQuotes }) {
               {c.comb && <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 4 }}>1ドル＝{fx.rate.toFixed(2)}円（{ymd(fx.date)} {fx.time}・遅延）で換算。為替の動きによる増減は入っていません</div>}
             </div>
           );
-        })}
+        })}</>}
       </SectionFx>
 
       {/* 銘柄ごと */}

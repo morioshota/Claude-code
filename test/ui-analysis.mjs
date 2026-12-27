@@ -17,6 +17,7 @@ await runAll([
     assert.match(a, /日本 12\/24・米国 12\/24/);
     assert.ok(await overflowX(page) <= 0);
     await openTab(page, "今日");
+    await page.getByRole("button", { name: "▼ 個別株をくわしく見る" }).click();
     assert.match(await page.locator('[data-day-total="comb"]').innerText(), /\+28,000円/);
     assert.ok(await overflowX(page) <= 0);
     if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
@@ -114,14 +115,19 @@ await runAll([
     await page.getByRole("button", { name: "計算のしかた" }).last().click();
     await page.getByText("その日の終値に掛けて再現").waitFor();
   }],
-  ["パーティ分析は金額の割合で出る", async () => {
-    const page = await openApp({ stocks });
-    await page.waitForTimeout(600);
-    await page.getByRole("button", { name: "📊 パーティ" }).click();
-    await page.locator('[data-party="build"]').waitFor();
-    // 1000株×1050円=105万 / 小さい会社 10.5万 / ドル 2株×$1050×150円=31.5万
-    await page.getByText("合計 1,470,000円・円換算").waitFor();
-    assert.match(await page.locator('[data-party="build"]').innerText(), /71\.4%/);
-    assert.equal(await page.getByText("偏りは大きくありません").count(), 0);
+  ["何に投資しているか: 国・地域／タイプ／銘柄 を金額の割合で切り替えられる", async () => {
+    const page = await openApp({ stocks, width: 320 });
+    await openTab(page, "分析"); await page.locator('[data-asset-tab="all"]').click(); await page.locator("[data-mix]").waitFor();
+    // 1000株×1050円=105万 / 小さい会社 10.5万 / ドル 2株×$1050×150円=31.5万 → 合計147万
+    await page.locator("[data-mix]").getByRole("button", { name: "タイプ" }).click();
+    assert.match(await page.locator('[data-mix-row="build"]').innerText(), /1,050,000円[\s\S]*71\.4%/);
+    await page.locator("[data-mix]").getByRole("button", { name: "銘柄" }).click();
+    assert.equal(await page.locator("[data-mix-row]").count(), 3);
+    assert.ok(await overflowX(page) <= 0); assert.equal(await page.getByRole("button", { name: /パーティ/ }).count(), 0); assert.deepEqual(page.errors, []);
+  }],
+  ["期間の内わけは、ふだんは結果だけ。押すと足し算が出る", async () => {
+    const page = await open(320);
+    await page.locator('[data-row="損益の合計（取得額比）"]').waitFor(); assert.equal(await page.getByText("＝ 損益の合計").count(), 0);
+    await page.getByRole("button", { name: "▼ 内わけを見る" }).last().click(); await page.getByText("＝ 損益の合計").waitFor(); assert.ok(await overflowX(page) <= 0);
   }],
 ]);

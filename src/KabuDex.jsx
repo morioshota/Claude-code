@@ -21,7 +21,7 @@ import { RanchView } from "./components/Ranch.jsx";
 import { StockForm } from "./components/StockForm.jsx";
 import { TriggerCheckModal, dueForCheck } from "./components/TriggerCheck.jsx";
 import { FxLayer, EvoCeremony, ShinyCeremony, SpecialCeremony, burstConfetti } from "./components/fx.jsx";
-import { PartyModal, BadgeModal, DataPortModal } from "./components/modals.jsx";
+import { BadgeModal, DataPortModal } from "./components/modals.jsx";
 import { NoteEditor } from "./components/notes.jsx";
 import { btnStyle, PressButton, FilterChip, pageStyle } from "./components/ui.jsx";
 import { SHINY_RATE, STORAGE_KEY, noteKey, TYPES, STATUSES, ACHIEVEMENTS, SEED, BACKUP_FORMAT } from "./data/constants.js";
@@ -1098,7 +1098,7 @@ export default function KabuDex() {
         </>)}
 
         {view === "ranch" && <RanchView stocks={stocks} fund={fund.sum} activity={activity} quotes={quotes} onSelect={openDetail} guardian={guardianFrom(fund.sum)} onTree={() => goSeg("fund")} />}
-        {view === "today" && <DailyView stocks={stocks} onSelect={openDetail} onQuotes={(m) => setQuotes((q) => ({ ...q, ...m }))} />}
+        {view === "today" && <DailyView stocks={stocks} fund={fund.sum} onSelect={openDetail} onQuotes={(m) => setQuotes((q) => ({ ...q, ...m }))} />}
         {/* 分析の3つ(全体・個別株・積立)は、上から「大きい数字→推移→内わけ」の同じ形(parts.jsx) */}
         {view === "analysis" && <AssetTabs value={seg} onChange={pickSeg} />}
         {view === "analysis" && seg === "all" && <TotalView stocks={stocks} quotes={quotes} fund={fund} onFund={() => goSeg("fund")} />}
@@ -1119,8 +1119,8 @@ export default function KabuDex() {
         <PressButton title="記録をさがす" color="#4ade80" onClick={() => { findMemo.current = { q: search.trim() }; setFinding(true); }} style={{ padding: "0 10px", fontSize: 12 }}>📚 記録</PressButton>
         <PressButton color="#ffd166" filled onClick={() => { setSelectedId(null); setFormMode("add"); }} style={{ padding: "0 14px", fontSize: 13, fontWeight: 800 }}>＋ ゲット</PressButton>
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0,1fr))", gap: 6, marginBottom: 10 }}>
-          {[["#60a5fa", "party", "📊 パーティ"], ["#ffd166", "badges", `🎖 実績 ${unlockedCount}`], ["#fbbf24", "check", `🔔 点検${due.length ? ` ${due.length}` : ""}`], ["#4ade80", "data", "💾 控え"]].map(([c, k, l]) => (
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 6, marginBottom: 10 }}>
+          {[["#ffd166", "badges", `🎖 実績 ${unlockedCount}`], ["#fbbf24", "check", `🔔 点検${due.length ? ` ${due.length}` : ""}`], ["#4ade80", "data", "💾 控え"]].map(([c, k, l]) => (
             <PressButton key={k} color={c} onClick={() => setPanel(k)} style={{ padding: "6px 2px", fontSize: 12 }}>{l}</PressButton>
           ))}
         </div>
@@ -1219,7 +1219,6 @@ export default function KabuDex() {
       {panel === "ai" && selected && (
         <AiAssistant stock={selected} onSaveAsNote={saveAiDraft} onClose={() => setPanel(null)} />
       )}
-      {panel === "party" && <PartyModal stocks={stocks} quotes={quotes} onClose={() => setPanel(null)} />}
       {panel === "species" && <CollectionDexModal stocks={stocks} onSelect={openDetail} onClose={() => setPanel(null)} />}
       {panel === "badges" && <BadgeModal stocks={stocks} stamps={stamps.length} onClose={() => setPanel(null)} />}
       {panel === "data" && <DataPortModal stocks={stocks} onExport={exportAll} onImport={importAll} onBackupDone={markBackupDone} specials={getSpecials()} specialsVer={specialsVer} onSpecialPack={importSpecialPack} onClearSpecials={removeSpecialPack} onClose={() => setPanel(null)} />}

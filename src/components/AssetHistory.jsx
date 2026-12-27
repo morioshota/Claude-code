@@ -16,7 +16,7 @@ import { positionsOf, fetchCharts, buildHistory, flowBetween, stockFlows, benchm
 import { niceTicks } from "./Analysis.jsx";
 import { Help, Fit } from "./ui.jsx";
 import { SectionFx, PAGE_FX_RANK } from "./SectionFx.jsx";
-import { DayBar, SmallBtn } from "./parts.jsx";
+import { DayBar, SmallBtn, FoldBtn, Row } from "./parts.jsx";
 
 const PLUS = "#7dd3fc";   // 含み益の側
 const MINUS = "#c4b5fd";  // 含み損の側
@@ -82,6 +82,7 @@ export function AssetHistory({ stocks, onSelect }) {
   const [idx, setIdx] = useState(null); // なぞっている点(nullなら最新)
   // 銘柄ごとの棒の長さを何で決めるか: "pct"=含み損益率(既定。保有数の差に左右されない) / "amt"=金額(資産への効き方)
   const [barBy, setBarBy] = useState(() => { try { return localStorage.getItem("kabu-asset-bar") || "pct"; } catch (e) { return "pct"; } });
+  const [flowOpen, setFlowOpen] = useState(false); // 期間の内わけ。ふだんは結果の2行だけ
   const boxRef = useRef(null);
   const svgRef = useRef(null);
   const [boxW, setBoxW] = useState(340);
@@ -337,14 +338,17 @@ export function AssetHistory({ stocks, onSelect }) {
   const flowCard = i0 > 0 && P.items.length > 0 && (
     <div style={{ marginTop: 10, border: "1px solid #2a3050", borderRadius: 10, padding: "9px 11px", display: "grid", gap: 6 }}>
       <div style={{ fontSize: 12, color: "#8b93b8" }}>
-        🔀 {fromZero ? "保有なし（0円）" : fullDate(P0.date)} → {fullDate(P.date)} の内わけ
+        🔀 {fromZero ? "保有なし（0円）" : fullDate(P0.date)} → {fullDate(P.date)}まで
         <div style={{ fontSize: 10.5, color: "#8088ad" }}>
           {fromZero
             ? "期間のはじめはまだ何も持っていないので、評価額・含み損益は上の数字と一致します"
             : <>期間のはじめ（{fullDate(P0.date)}）の評価額 {fmtMoney(P0.value, H.currency)}・含み損益 {fmtMoney(P0.pnl, H.currency, true)} からの変化です</>}
         </div>
       </div>
-      {secTitle("💼 評価額", "いまの株価×株数")}
+      {!flowOpen && <><Row label="評価額の変化">{fmtMoney(flow.dValue, H.currency, true)}</Row>
+      <Row label="損益の合計（取得額比）" color={sign(flow.dMove)}>{`${fmtMoney(flow.dMove, H.currency, true)}（${pctOf(flow.dMove, P.cost) || "—"}）`}</Row></>}
+      <FoldBtn open={flowOpen} label="内わけを見る" onClick={() => setFlowOpen(!flowOpen)} style={{ textAlign: "left", padding: "3px 0" }} />
+      {flowOpen && <>      {secTitle("💼 評価額", "いまの株価×株数")}
       {flowRow("取得額の増減", flow.dCost, COST, "買った・売った株の取得額", pctOf(flow.dCost, P0.value, "はじめの評価額比 "))}
       {flowRow("＋ 含み損益の増減", flow.dPnl, sign(flow.dPnl), null, pctOf(flow.dPnl, P.cost, "取得額比 "))}
       <div style={{ borderTop: "1px dashed #2a3050" }} />
@@ -359,7 +363,7 @@ export function AssetHistory({ stocks, onSelect }) {
         売った株の損益は、売った時点で「確定した損益」になって手元のお金に移るので、評価額（持っている株）には入りません。
         そのため評価額の変化には含み損益の増減だけが入り、損益の合計には確定したぶんも足しています。
         <br />％の見方：「取得額比」＝その日の取得額（{fmtMoney(P.cost, H.currency)}・持っている株を買った金額）に対する割合（含み損益と同じ物差し）。「はじめの評価額比」＝期間のはじめの評価額{fromZero ? "（0円なので出しません）" : `（${fmtMoney(P0.value, H.currency)}）`}から何％増えた・減ったか。物差しが違うので、評価額のブロックの％どうしは足し算になりません。
-      </Help>
+      </Help></>}
     </div>
   );
 

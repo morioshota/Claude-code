@@ -16,7 +16,8 @@ const browser = await chromium.launch();
 let failed = 0;
 
 export async function openApp({ stocks, notes = {}, width = 393, font = true }) {
-  const ctx = await browser.newContext({ viewport: { width, height: 852 }, isMobile: true, hasTouch: true, serviceWorkers: "block", locale: "ja-JP", timezoneId: "Asia/Tokyo" });
+  const ctx = await browser.newContext({ viewport: { width, height: 852 }, deviceScaleFactor: Number(process.env.DSF || 1), // 人に見せる絵は DSF=2
+    isMobile: true, hasTouch: true, serviceWorkers: "block", locale: "ja-JP", timezoneId: "Asia/Tokyo" });
   const page = await ctx.newPage();
   page.setDefaultTimeout(8000);
   page.errors = [];

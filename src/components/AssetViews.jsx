@@ -3,6 +3,7 @@
    方針(CLAUDE.md): 事実の表示だけ。割合の良し悪し・将来の予測・売買の推奨は書かない。＋/−は空色/薄紫 */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { TYPES } from "../data/constants.js";
 import { Fit, Help, btnStyle } from "./ui.jsx";
 import { Box, Row, Big, DayBar, SmallBtn, FoldBtn } from "./parts.jsx";
 import { renderGuardian } from "./guardianTree.js";
@@ -80,7 +81,7 @@ export function TotalView({ stocks, quotes, fund, onFund }) {
   const usd = stocks.some((s) => /^[^0-9]/.test(String(s.code || "")) && (holdingOf(s) || s.status === "sold"));
   const fx = useUsdJpy(usd), rate = fx ? fx.rate : null, sum = fund.sum, day = today();
   const a = totalAssets({ stocks, quotes, fund: sum, rate });
-  const [range, setRange] = useState("all"), [charts, setCharts] = useState(null), [at, setAt] = useState(null);
+  const [mixBy, setMixBy] = useState("region"), [range, setRange] = useState("all"), [charts, setCharts] = useState(null), [at, setAt] = useState(null);
   useEffect(() => setAt(null), [range]);
   const pos = useMemo(() => positionsOf(stocks), [stocks]);
   const first = [firstHoldDate(pos), sum && sum.since].filter(Boolean).sort()[0] || "", since = sinceOf(range) > first ? sinceOf(range) : first, key = rangeForSince(since || null);
@@ -96,10 +97,13 @@ export function TotalView({ stocks, quotes, fund, onFund }) {
   }, [charts, fund.funds, fund.px, rate, since]); // eslint-disable-line react-hooks/exhaustive-deps
   // 始めてからの損益: 個別株の始めてからの損益(含み＋確定＋配当) ＋ 積立(評価額−入れたお金)
   const tl = totalsOf(stocks, quotes, day).list, life = sumJpy(Object.fromEntries(tl.map((t) => [t.currency, t.pnl])), rate || 0) + (sum ? sum.gain : 0);
-  const mix = {}; const put = (r, v) => { mix[r] = (mix[r] || 0) + v; };
-  stocks.forEach((s) => { const h = holdingOf(s), q = quotes[s.id]; if (h && q) put(F.regionOfStock(s), h.shares * q.close * (q.currency === "USD" ? rate || 0 : 1)); });
-  (sum ? sum.items : []).forEach((x) => put(F.regionOfName(x.name), x.value));
-  const mixes = Object.entries(mix).filter(([, v]) => v > 0).sort((p, q) => q[1] - p[1]), mt = mixes.reduce((q, [, v]) => q + v, 0) || 1;
+  // 何に投資しているか: 国・地域 / タイプ / 銘柄。図鑑の「パーティ分析」はここへまとめた(2026-12末・オーナー承認)
+  const mix = {}, put = (key, label, color, v) => { if (v > 0) (mix[key] ||= { key, label, color, v: 0 }).v += v; };
+  const region = (r, v) => put(r, F.REGIONS[r][0], F.REGIONS[r][1], v);
+  stocks.forEach((s) => { const h = holdingOf(s), q = quotes[s.id]; if (!h || !q) return; const v = h.shares * q.close * (q.currency === "USD" ? rate || 0 : 1), t = TYPES[s.type] || TYPES.metal;
+    if (mixBy === "region") region(F.regionOfStock(s), v); else if (mixBy === "type") put(s.type, `${t.icon} ${t.label}`, t.color, v); else put(s.id, s.name, t.color, v); });
+  (sum ? sum.items : []).forEach((x) => { if (mixBy === "region") region(F.regionOfName(x.name), x.value); else if (mixBy === "type") put("fund", "🌳 積立", MINT, x.value); else put(x.fund, x.name, MINT, x.value); });
+  const mixes = Object.values(mix).sort((p, q) => q.v - p.v), mt = mixes.reduce((q, m) => q + m.v, 0) || 1;
   const sp = a.value > 0 ? (a.stock.value / a.value) * 100 : 0;
   return (<>
     <Box color={GOLD} data-total-view>
@@ -122,9 +126,15 @@ export function TotalView({ stocks, quotes, fund, onFund }) {
       {hist ? <AreaChart dates={hist.dates} at={at} onAt={setAt} total={(j) => ["総資産", yen(hist.stock[j] + hist.fund[j])]} layers={[{ label: "積立", color: MINT, values: hist.fund, stack: true }, { label: "個別株", color: GOLD, values: hist.stock, stack: true }]} /> : <div style={{ ...small, minHeight: 205 }}>{charts ? "表示できる記録がまだありません" : "読みこみ中…"}</div>}
       <Help label="計算のしかた">今の記録と過去の値段から計算した試算です。ドルの株は、過去のぶんも今のレートで換算しています。購入日が無い株は、期間のはじめから持っていたものとして計算します。</Help>
     </Box>
-    {mixes.length > 0 && <Box title="🥧 何に投資しているか" color={GOLD}>
-      {mixes.map(([r, v]) => <div key={r} style={{ display: "grid", gridTemplateColumns: "50px minmax(0,1fr) 46px", gap: 8, alignItems: "center", margin: "6px 0", fontSize: 12 }}><span>{F.REGIONS[r][0]}</span><i style={{ height: 9, borderRadius: 5, background: "#1b2140", overflow: "hidden" }}><i style={{ display: "block", height: "100%", width: `${(v / mt) * 100}%`, background: F.REGIONS[r][1] }} /></i><b style={{ textAlign: "right" }}>{((v / mt) * 100).toFixed(1)}%</b></div>)}
-      <div style={{ ...small, fontSize: 10.5, color: "#8088ad" }}>名前と証券コードからの大まかな分け方です（全世界の中にも米国株や日本株が入っています）。割合の事実だけで、良し悪しの判定や推奨ではありません</div>
+    {mixes.length > 0 && <Box title="🥧 何に投資しているか" color={GOLD} data-mix>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 5, marginBottom: 9 }}>
+        {[["region", "国・地域"], ["type", "タイプ"], ["item", "銘柄"]].map(([k, l]) => <button key={k} aria-pressed={mixBy === k} onClick={() => setMixBy(k)} style={{ appearance: "none", font: "inherit", cursor: "pointer", fontSize: 12, fontWeight: 700, padding: "6px 0", borderRadius: 8, border: `1px solid ${mixBy === k ? GOLD : "#2a3050"}`, background: mixBy === k ? "#ffd1661f" : "transparent", color: mixBy === k ? GOLD : "#8b93b8" }}>{l}</button>)}
+      </div>
+      {mixes.map((m) => <div key={m.key} data-mix-row={m.key} style={{ margin: "8px 0" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto 48px", gap: 8, alignItems: "baseline", fontSize: 12 }}><span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{m.label}</span><span style={{ color: "#8b93b8" }}>{yen(m.v)}</span><b style={{ textAlign: "right", fontSize: 13 }}>{((m.v / mt) * 100).toFixed(1)}%</b></div>
+        <i style={{ display: "block", height: 7, borderRadius: 4, background: "#1b2140", overflow: "hidden", marginTop: 3 }}><i style={{ display: "block", height: "100%", width: `${(m.v / mt) * 100}%`, background: m.color }} /></i>
+      </div>)}
+      <div style={{ ...small, fontSize: 10.5, color: "#8088ad" }}>{mixBy === "region" ? "名前と証券コードからの大まかな分け方です（全世界の中にも米国株や日本株が入っています）。" : ""}割合の事実だけで、良し悪しの判定や推奨ではありません</div>
     </Box>}
   </>);
 }
