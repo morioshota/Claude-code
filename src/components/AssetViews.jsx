@@ -73,7 +73,7 @@ function AreaChart({ dates, layers, total, at: i, onAt: setI }) {
       <DayBar date={dates[at]} latest={at === n - 1} onReset={() => setI(null)} />
       <div data-chart-read style={{ display: "grid", gridTemplateColumns: `repeat(${layers.length + 1}, minmax(0,1fr))`, gap: 6, marginTop: 2 }}>
         {[["", ...total(at).slice(0, 2), "#f2f4ff", total(at)[2]], ...layers.map((l) => [l.dash ? "┅ " : "■ ", l.label, yen(l.values[at]), l.color])].map(([m, a, b, c, p]) => (
-          <div key={a + m} style={{ minWidth: 0 }}><Fit max={10.5} style={{ color: m ? c : "#8b93b8" }}>{m}{a}</Fit><Fit max={12.5} style={{ color: "#f2f4ff", fontWeight: 700 }}>{b || "\u00a0"}</Fit>{p !== undefined && <Fit max={10.5} style={{ color: "#8b93b8" }}>{p ? `入れたお金比 ${p}` : "\u00a0"}</Fit>}</div>
+          <div key={a + m} style={{ minWidth: 0 }}><Fit max={10.5} style={{ color: m ? c : "#8b93b8" }}>{m}{a}</Fit><Fit max={12.5} style={{ color: "#f2f4ff", fontWeight: 700 }}>{b || "\u00a0"}</Fit>{p !== undefined && <Fit max={10.5} style={{ color: "#8b93b8" }}>{p ? `取得額比 ${p}` : "\u00a0"}</Fit>}</div>
         ))}
       </div>
     </div>
@@ -91,8 +91,8 @@ export function AssetTabs({ value, onChange }) {
   );
 }
 
-/* 増えた金額の％(入れたお金比)。入れたお金より多く引き出していて0円以下のときは出さない */
-const gainPct = (gain, invested) => (invested > 0 ? fmtPct((gain / invested) * 100) : "");
+/* 含み損益の％(取得額比)。何も持っていない日は出さない */
+const costPct = (value, cost) => (cost > 0 ? fmtPct((value / cost - 1) * 100) : "");
 
 /* ================= 全体 ================= */
 export function TotalView({ stocks, quotes, fund, onFund }) {
@@ -274,16 +274,20 @@ export function FundsView({ fund }) {
       <div>
         <div>
           <div style={{ fontSize: 11.5, color: "#8b93b8" }}>🌳 積立の評価額</div><Fit max={25} style={{ fontFamily: mono, color: "#f2f4ff" }}>{yen(sum.value)}</Fit>
-          <Row label="増えた金額（入れたお金比）" color={sign(sum.gain)}>{`${yen(sum.gain, true)}${sum.invested > 0 ? `（${gainPct(sum.gain, sum.invested)}）` : ""}`}</Row><Row label="入れたお金">{yen(sum.invested)}</Row>
+          {/* 楽天証券の「保有商品一覧」と同じ見方(オーナー要望) */}
+          <Row label="含み損益（取得額比）" color={sign(sum.pnl)}>{`${yen(sum.pnl, true)}${sum.cost > 0 ? `（${costPct(sum.value, sum.cost)}）` : ""}`}</Row><Row label="取得額">{yen(sum.cost)}</Row>
           <Row label={sum.date ? `${Number(sum.date.slice(5, 7))}/${Number(sum.date.slice(8))} の増減` : "増減"} color={sign(sum.dayPnl)}>{`${yen(sum.dayPnl, true)}${sum.value - sum.dayPnl > 0 ? `（${fmtDayPct((sum.dayPnl / (sum.value - sum.dayPnl)) * 100)}）` : ""}`}</Row>
+          <div style={{ marginTop: 7, paddingTop: 4, borderTop: "1px dashed #2a3050" }}>
+            <Row label="始めてからの損益" color={sign(sum.gain)}>{yen(sum.gain, true)}</Row><Row label="入れたお金">{yen(sum.invested)}</Row>
+          </div>
         </div>
       </div>
       {!ready && <div style={{ ...small, color: "#fcd34d" }}>基準価額を読みこみ中…（取れるまでは目安です）</div>}
       {sum.short.length > 0 && <div style={{ ...small, color: "#fcd34d" }}>⚠ {sum.short.map(nameOf).join("・")} は、買った記録より多く売っています。もっと前からのCSVを読みこむと正しくなります</div>}
       {sum.noPrice.length > 0 && <div style={{ ...small, color: "#fcd34d" }}>⚠ {sum.noPrice.map(nameOf).join("・")} は基準価額を自動で取れないため、最後に取引した値段で計算しています</div>}
-      <Help label="ことばの意味">「入れたお金」は、買った金額から売った金額を引いたものです。リバランスは中で移すだけなので変わりません。「増えた金額」は評価額との差で、売って確定した利益も入っています（税金は引いていません）。「入れたお金比」は、増えた金額÷入れたお金です。始めてからの合計で、1年あたりではありません。ファンドごとの％は、いま持っているぶんの取得額に対する割合なので、物差しが違います。日付のついた「増減」の％は、増減する前の評価額に対する割合です。</Help>
+      <Help label="ことばの意味">「含み損益」は、いま持っているぶんの評価額と取得額の差です（楽天証券の保有商品一覧と同じ見方）。「入れたお金」は、買った金額から売った金額を引いたものです。リバランスは中で移すだけなので変わりません。「始めてからの損益」は評価額と入れたお金の差で、売って確定した損益も入っています（税金は引いていません）。利益の出たファンドを売って買い直すと、その利益のぶん取得額が増え、含み損益は小さくなります。日付のついた「増減」の％は、増減する前の評価額に対する割合です。</Help>
     </Box>}
-    {has && hist.length > 1 && <Box title="📈 入れたお金と評価額" color={MINT} extra={<Ranges value={range} onChange={setRange} />}><AreaChart at={at} onAt={setAt} total={(j) => ["増えた金額", yen(hist[j].value - hist[j].invested, true), gainPct(hist[j].value - hist[j].invested, hist[j].invested)]} dates={hist.map((p) => p.date)} layers={[{ label: "評価額", color: MINT, values: hist.map((p) => p.value) }, { label: "入れたお金", color: GRAY, values: hist.map((p) => p.invested), dash: true }]} /></Box>}
+    {has && hist.length > 1 && <Box title="📈 取得額と評価額" color={MINT} extra={<Ranges value={range} onChange={setRange} />}><AreaChart at={at} onAt={setAt} total={(j) => ["含み損益", yen(hist[j].value - hist[j].cost, true), costPct(hist[j].value, hist[j].cost)]} dates={hist.map((p) => p.date)} layers={[{ label: "評価額", color: MINT, values: hist.map((p) => p.value) }, { label: "取得額", color: GRAY, values: hist.map((p) => p.cost), dash: true }]} /></Box>}
     {has && <Box title="🌱 ファンド" color={MINT} data-fund-list extra={past ? <button onClick={() => setAt(null)} style={{ appearance: "none", font: "inherit", cursor: "pointer", fontSize: 11.5, fontWeight: 700, padding: "4px 10px", borderRadius: 999, border: `1px solid ${GOLD}88`, background: "#ffd1661f", color: GOLD }}>{md(seen.date)} ↩ 最新に戻す</button> : <button onClick={reload} style={{ appearance: "none", font: "inherit", border: 0, background: "none", color: "#8b93b8", fontSize: 11, cursor: "pointer" }}>🔄 更新</button>}>
       {past && !past.items.length && <div style={small}>この日は、まだ何も持っていませんでした</div>}
       {view.items.map((x) => <div key={x.fund} data-fund={x.fund} style={{ padding: "8px 0", borderTop: "1px solid #1f2540" }}>

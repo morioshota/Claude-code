@@ -60,7 +60,7 @@ t("記録がはじめまで届いていない・値段が取れないファン�
 });
 t("推移と、その日の増減(その日に買ったぶんは入れない)", () => {
   const px = { f: [["2024-01-04", 10000], ["2024-01-05", 11000], ["2024-01-09", 12000]] }, s = { tx: [{ id: "1", date: "2024-01-04", fund: "f", kind: "buy", units: 10000, amount: 10000 }, { id: "2", date: "2024-01-09", fund: "f", kind: "buy", units: 10000, amount: 12000 }] };
-  assert.deepEqual(F.fundHistory(s, px, "2024-01-31").map((p) => [p.value, p.invested]), [[10000, 10000], [11000, 10000], [24000, 22000]]); assert.equal(F.fundSummary(s, px, "2024-01-31").dayPnl, 1000);
+  assert.deepEqual(F.fundHistory(s, px, "2024-01-31").map((p) => [p.value, p.invested]), [[10000, 10000], [11000, 10000], [24000, 22000]]); { const h = F.fundHistory(s, px, "2024-01-31").pop(), n = F.fundSummary(s, px, "2024-01-31"); assert.equal(h.cost, n.cost); } assert.equal(F.fundSummary(s, px, "2024-01-31").dayPnl, 1000);
   assert.equal(thinPoints("x\n基準日,a\n2024/01/04,10000,1\n2024/01/05,10100").length, 2);
 });
 t("同期: 2台で足した取引はどちらも残り、消したものは消える。並びが違っても同じとみなす", () => {

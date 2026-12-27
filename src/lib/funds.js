@@ -226,7 +226,7 @@ export function fundAt(state, px, date) {
   return { ...s, items: s.items.filter((x) => x.units > 0).map((x) => ({ ...x, monthly: month[x.fund] || 0 })) };
 }
 
-/* 推移: [{date, value, invested}]。since から(無ければ最初の取引から)。点は多くても max 個 */
+/* 推移: [{date, value, cost, invested}]。since から(無ければ最初の取引から)。点は多くても max 個 */
 export function fundHistory(stateIn, px, today, since = "", max = 260) {
   const state = normFunds(stateIn), prices = pricesFor(state, px), tx = allTx(state, prices, today);
   if (!tx.length) return [];
@@ -237,9 +237,9 @@ export function fundHistory(stateIn, px, today, since = "", max = 260) {
   const h = {}, flow = { in: 0, realized: 0, short: new Set() }; let k = 0;
   return dates.map((date) => {
     while (k < tx.length && tx[k].date <= date) step(h, flow, tx[k++]);
-    let value = 0;
-    Object.entries(h).forEach(([f, p]) => { if (p.units > 0) { const n = navAt(prices[f], date); value += n ? (p.units * n) / 10000 : p.cost; } });
-    return { date, value, invested: flow.in };
+    let value = 0, cost = 0;
+    Object.entries(h).forEach(([f, p]) => { cost += p.cost; if (p.units > 0) { const n = navAt(prices[f], date); value += n ? (p.units * n) / 10000 : p.cost; } });
+    return { date, value, cost, invested: flow.in };
   });
 }
 
