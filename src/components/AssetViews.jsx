@@ -219,6 +219,7 @@ const Field = ({ label, hint, children }) => <label style={{ display: "block", m
 const Num = ({ label, value, onChange, ...p }) => <input aria-label={label} inputMode="decimal" value={value} onChange={(e) => onChange(e.target.value)} style={{ ...field, textAlign: "right" }} {...p} />;
 
 export function FundsView({ fund }) {
+  const [life, setLife] = useState(false); // 始めてからの損益・入れたお金は、ふだんはたたむ(オーナー要望)
   const { funds, px, sum, save, reload, ready } = fund, day = today(), month = day.slice(0, 7);
   const [form, setForm] = useState(null), [f, setF] = useState({}), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false);
   const [csv, setCsv] = useState(null), [range, setRange] = useState("all"), file = useRef(null), [at, setAt] = useState(null);
@@ -277,9 +278,10 @@ export function FundsView({ fund }) {
           {/* 楽天証券の「保有商品一覧」と同じ見方(オーナー要望) */}
           <Row label="含み損益（取得額比）" color={sign(sum.pnl)}>{`${yen(sum.pnl, true)}${sum.cost > 0 ? `（${costPct(sum.value, sum.cost)}）` : ""}`}</Row><Row label="取得額">{yen(sum.cost)}</Row>
           <Row label={sum.date ? `${Number(sum.date.slice(5, 7))}/${Number(sum.date.slice(8))} の増減` : "増減"} color={sign(sum.dayPnl)}>{`${yen(sum.dayPnl, true)}${sum.value - sum.dayPnl > 0 ? `（${fmtDayPct((sum.dayPnl / (sum.value - sum.dayPnl)) * 100)}）` : ""}`}</Row>
-          <div style={{ marginTop: 7, paddingTop: 4, borderTop: "1px dashed #2a3050" }}>
+          <button aria-expanded={life} onClick={() => setLife(!life)} style={{ appearance: "none", font: "inherit", border: 0, background: "none", cursor: "pointer", color: GOLD, fontSize: 11.5, padding: "8px 8px 4px 0" }}>{life ? "▲ たたむ" : "▼ 始めてからの損益を見る"}</button>
+          {life && <div data-fund-life style={{ paddingTop: 4, borderTop: "1px dashed #2a3050" }}>
             <Row label="始めてからの損益" color={sign(sum.gain)}>{yen(sum.gain, true)}</Row><Row label="入れたお金">{yen(sum.invested)}</Row>
-          </div>
+          </div>}
         </div>
       </div>
       {!ready && <div style={{ ...small, color: "#fcd34d" }}>基準価額を読みこみ中…（取れるまでは目安です）</div>}

@@ -16,7 +16,7 @@ await runAll([
     await page.getByLabel("取引履歴のCSV").setInputFiles({ name: "t.csv", mimeType: "text/csv", buffer: Buffer.from(rows.join("\r\n")) });
     const pv = page.locator("[data-csv-preview]"); await pv.getByText("26件（新しく足すのは26件）").waitFor(); assert.match(await pv.innerText(), /毎月30,000円の設定を作ります/); await shot(page, "f1");
     await pv.getByRole("button", { name: "取りこむ" }).click(); await page.getByText("26件を取りこみました").waitFor();
-    const inv = page.locator('[data-row="入れたお金"]'); assert.equal((await inv.innerText()).trim(), "600,000円"); await shot(page, "f2");
+    const inv = page.locator('[data-row="入れたお金"]'); assert.equal(await inv.count(), 0); await page.getByRole("button", { name: "▼ 始めてからの損益を見る" }).click(); assert.equal((await inv.innerText()).trim(), "600,000円"); await shot(page, "f2");
     assert.match(await page.locator('[data-row$="の増減"]').innerText(), /^\+240円（\+0\.03%）/); // 240÷(743,760−240)
     { const n = (t) => Number(t.replace(/[^\d.-]/g, "")), row = (l) => page.locator(`[data-row="${l}"]`).innerText(), [amt, pct] = (await row("含み損益（取得額比）")).split("（"), cost = n(await row("取得額")); // 楽天証券と同じ見方: 評価額−取得額。グラフの下(最新)とも同じ
       assert.equal(n(amt), 743760 - cost); assert.ok(Math.abs(n(pct) - (n(amt) / cost) * 100) < 0.06, `${amt} ${pct}`); assert.equal(n(await row("始めてからの損益")), 143760);
@@ -49,6 +49,6 @@ await runAll([
     await page.getByLabel("取引履歴のCSV").setInputFiles({ name: "x.csv", mimeType: "text/csv", buffer: Buffer.from("a,b\n1,2") }); await page.getByText(/見出しが見つかりません/).waitFor();
     await page.getByRole("button", { name: "今の口数から始める" }).click(); await page.getByLabel("ファンドを探す").fill("オルカン"); await page.getByRole("button", { name: "探す", exact: true }).click(); await page.getByRole("button", { name: "eMAXIS Slim 全世界株式(オール・カントリー)", exact: true }).click();
     await page.getByLabel("いまの口数", { exact: true }).fill("168,100"); await page.getByLabel("平均取得価額", { exact: true }).fill("28556"); await page.getByRole("button", { name: "記録する", exact: true }).click(); await page.getByText("記録しました").waitFor();
-    assert.equal((await page.locator('[data-row="入れたお金"]').innerText()).trim(), "480,026円"); assert.ok(await overflowX(page) <= 0); assert.deepEqual(page.errors, []);
+    await page.getByRole("button", { name: "▼ 始めてからの損益を見る" }).click(); assert.equal((await page.locator('[data-row="入れたお金"]').innerText()).trim(), "480,026円"); assert.ok(await overflowX(page) <= 0); assert.deepEqual(page.errors, []);
   }],
 ]);
