@@ -33,9 +33,9 @@ export const FoldBtn = ({ open, label, close = "たたむ", onClick, style, ...r
   <button {...rest} aria-expanded={open} onClick={(e) => { e.stopPropagation(); onClick(); }} style={{ appearance: "none", font: "inherit", border: 0, background: "none", cursor: "pointer", color: GOLD, fontSize: 12, fontWeight: 700, padding: "9px 10px 5px 0", ...style }}>{open ? <>▲ {close}</> : <>▼ {label}</>}</button>
 );
 /* 見ている日と「最新に戻す」。出し入れしても高さが変わらないように、隠すときも場所は残す */
-export const DayBar = ({ date, latest, onReset, note = "" }) => (
+export const DayBar = ({ date, latest, onReset, note = "", text, label, back = "↩ 最新に戻す" }) => (
   <div data-day-bar style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, minHeight: 28, marginTop: 6 }}>
-    <span style={{ fontSize: 13, color: latest ? MUTED : GOLD, fontWeight: 700 }}>📅 {ymd(date)}{latest ? "（最新）" : " の状態"}{note}</span>
-    <SmallBtn onClick={onReset} tabIndex={latest ? -1 : 0} style={{ visibility: latest ? "hidden" : "visible" }}>↩ 最新に戻す</SmallBtn>
+    <span style={{ fontSize: 13, color: latest ? MUTED : GOLD, fontWeight: 700 }}>📅 {text || ymd(date)}{label ?? (latest ? "（最新）" : " の状態")}{note}</span>
+    <SmallBtn onClick={onReset} tabIndex={latest ? -1 : 0} style={{ visibility: latest ? "hidden" : "visible" }}>{back}</SmallBtn>
   </div>
 );
