@@ -65,3 +65,15 @@ export function daySummary(stocks, quotes) {
   list.forEach((c) => { c.pct = c.base ? (c.pnl / c.base) * 100 : 0; });
   return list;
 }
+
+/* 円とドルの両方があるときの、今日の合計(円換算・参考。2026-12末・オーナー要望)。sums=daySummary の結果
+   ⚠ 日本と米国は取引の時間が違うので、同じ「今日」でも日付がずれる(日本の昼なら米国は前の晩のぶん)。dates を画面に必ず添えること。
+   ドルの損益を今の参考レートで円に直すだけで、為替の動きによる増減は入らない */
+export function dayTotalJpy(sums, rate) {
+  const jp = sums.find((c) => c.currency === "JPY"), us = sums.find((c) => c.currency === "USD");
+  if (!jp || !us || !(rate > 0)) return null;
+  const add = (k) => jp[k] + us[k] * rate, num = (k) => jp[k] + us[k];
+  const pnl = add("pnl"), base = add("base"), md = (d) => (d ? `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}` : "—");
+  return { pnl, base, pct: base ? (pnl / base) * 100 : 0, value: add("value"), total: add("total"), up: add("up"), down: add("down"),
+    upN: num("upN"), downN: num("downN"), evenN: num("evenN"), n: num("n"), dates: `日本 ${md(jp.date)}・米国 ${md(us.date)}` };
+}

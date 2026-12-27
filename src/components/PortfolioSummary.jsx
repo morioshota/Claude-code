@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Fit } from "./ui.jsx";
 import { fmtMoney, fmtPct } from "../lib/holdings.js";
 import { summarize } from "../lib/portfolio.js";
-import { daySummary, fmtDayPct } from "../lib/daily.js";
+import { daySummary, dayTotalJpy, fmtDayPct } from "../lib/daily.js";
 import { useUsdJpy, sumJpy } from "../lib/fx.js";
 import { totalAssets } from "../lib/assets.js";
 
@@ -36,7 +36,8 @@ export function FoldRows({ top, heads, rows, onOpen, label, empty, note }) {
 export function PortfolioSummary({ stocks, quotes, onOpen, onOpenToday, fund, onOpenTotal }) {
   const [open, setOpen] = useState(false); // くわしい内わけを開いているか
   const { list, missing, held } = summarize(stocks, quotes);
-  const days = Object.fromEntries(daySummary(stocks, quotes).map((d) => [d.currency, d]));
+  const daySums = daySummary(stocks, quotes);
+  const days = Object.fromEntries(daySums.map((d) => [d.currency, d]));
   // 円とドルの両方があるときだけ、参考レートで円にそろえた合計を出す(lib/fx.js)
   const both = list.some((c) => c.currency === "USD") && list.some((c) => c.currency === "JPY");
   const fx = useUsdJpy(both || (!!fund && list.some((c) => c.currency === "USD")));
@@ -45,6 +46,7 @@ export function PortfolioSummary({ stocks, quotes, onOpen, onOpenToday, fund, on
     const value = sumJpy(pick("value"), fx.rate), cost = sumJpy(pick("cost"), fx.rate), pnl = sumJpy(pick("pnl"), fx.rate);
     return { value, cost, pnl, pct: cost ? (pnl / cost) * 100 : 0 };
   })() : null;
+  const combDay = comb ? dayTotalJpy(daySums, fx.rate) : null;
   // 🌳積立を登録していれば、いちばん上に総資産(個別株＋積立)を1行
   const all = fund && fund.items.length ? totalAssets({ stocks, quotes, fund, rate: fx ? fx.rate : null }) : null;
   const top = all && (
@@ -111,6 +113,14 @@ export function PortfolioSummary({ stocks, quotes, onOpen, onOpenToday, fund, on
             <span style={{ fontSize: 12, color: "#f2f4ff" }}>含み損益 <b>{fmtMoney(comb.pnl, "JPY", true)}</b><span style={{ color: "#8b93b8" }}>（取得額比 {fmtPct(comb.pct)}）</span></span>
             <span style={{ fontSize: 11, color: "#8b93b8" }}>取得額 {fmtMoney(comb.cost, "JPY")}</span>
           </div>
+          {combDay && (
+            <div data-comb-day onClick={(e) => { if (onOpenToday) { e.stopPropagation(); onOpenToday(); } }}
+              style={{ fontSize: 12, color: "#dfe4ff", margin: "3px 0", fontVariantNumeric: "tabular-nums" }}>
+              📅 今日 <b>{fmtMoney(combDay.pnl, "JPY", true)}</b>
+              <span style={{ color: "#8b93b8" }}>（{fmtDayPct(combDay.pct)}）＋{combDay.upN}・−{combDay.downN}銘柄 ›</span>
+              <div style={{ fontSize: 10.5, color: "#8b93b8" }}>{combDay.dates} の値動き</div>
+            </div>
+          )}
           <div style={{ fontSize: 9.5, color: "#5b6284" }}>1ドル＝{fx.rate.toFixed(2)}円（{fx.date} {fx.time}・遅延）で換算。取得額も今のレートで換算した目安です</div>
         </div>
       )}

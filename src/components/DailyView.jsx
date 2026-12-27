@@ -8,7 +8,8 @@ import { SectionFx, PAGE_FX_RANK } from "./SectionFx.jsx";
 import { TYPES } from "../data/constants.js";
 import { rarityOf } from "../lib/stock.js";
 import { fetchHeldQuotes, holdingOf, fmtMoney, fmtPct } from "../lib/holdings.js";
-import { dayPnlOf, daySummary, fmtDayPct } from "../lib/daily.js";
+import { dayPnlOf, daySummary, dayTotalJpy, fmtDayPct } from "../lib/daily.js";
+import { useUsdJpy } from "../lib/fx.js";
 
 // 枠の光の色(今日のタブ)。銘柄ごとの行は、その銘柄のタイプ色と研究ステージで光る
 const FX_COL = "#ffd166";
@@ -46,6 +47,7 @@ export function DailyView({ stocks, onSelect, onQuotes }) {
   }, [sig]);
 
   const sums = daySummary(held, quotes);
+  const fx = useUsdJpy(sums.length > 1), comb = fx ? dayTotalJpy(sums, fx.rate) : null; // 円とドルの両方があるときだけ合計
   const rows = held.map((s) => ({ s, d: dayPnlOf(s, quotes[s.id]) }));
   const cmp = {
     pnlHi: (a, b) => (b.d ? b.d.pnl : -Infinity) - (a.d ? a.d.pnl : -Infinity),
@@ -78,12 +80,12 @@ export function DailyView({ stocks, onSelect, onQuotes }) {
           </button>
         </div>
         {sums.length === 0 && <div style={{ fontSize: 12, color: "#5b6284", marginTop: 8 }}>{loading ? "株価を取得中…" : "株価を取得できませんでした"}</div>}
-        {sums.map((c) => {
+        {[...sums, ...(comb ? [{ ...comb, currency: "JPY", comb: true }] : [])].map((c) => {
           const tug = c.up - c.down || 1;
           return (
-            <div key={c.currency} style={{ marginTop: 10 }}>
+            <div key={c.comb ? "comb" : c.currency} data-day-total={c.comb ? "comb" : c.currency} style={c.comb ? { marginTop: 12, paddingTop: 10, borderTop: "1px dashed rgba(255,255,255,.14)" } : { marginTop: 10 }}>
               <div style={{ fontSize: 11, color: "#8b93b8" }}>
-                {md(c.date)} {c.time} 時点{c.date && c.date !== todayStr() ? `（最新の取引日 ${md(c.date)} の値動き）` : ""}・{c.n}銘柄
+                {c.comb ? <>🌐 円とドルの合計（円換算・参考）・{c.n}銘柄<br />{c.dates} の値動き</> : <>{md(c.date)} {c.time} 時点{c.date && c.date !== todayStr() ? `（最新の取引日 ${md(c.date)} の値動き）` : ""}・{c.n}銘柄</>}
               </div>
               <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: "0 12px" }}>
                 <span style={{ fontFamily: mono, fontSize: 26, color: "#f2f4ff", fontVariantNumeric: "tabular-nums" }}>{fmtMoney(c.pnl, c.currency, true)}</span>
@@ -101,6 +103,7 @@ export function DailyView({ stocks, onSelect, onQuotes }) {
                 {c.evenN > 0 && <span style={{ color: "#8b93b8" }}>±0 {c.evenN}銘柄</span>}
                 <span style={{ color: MINUS }}>− {fmtMoney(Math.abs(c.down), c.currency)}<span style={{ color: "#8b93b8" }}>（{c.downN}銘柄）</span></span>
               </div>
+              {c.comb && <div style={{ fontSize: 9.5, color: "#5b6284", marginTop: 4 }}>1ドル＝{fx.rate.toFixed(2)}円（{fx.date} {fx.time}・遅延）で換算。為替の動きによる増減は入っていません</div>}
             </div>
           );
         })}
@@ -168,7 +171,7 @@ export function DailyView({ stocks, onSelect, onQuotes }) {
         株価はYahoo Financeの遅延データです{at ? `（最終取得 ${at.getHours()}:${String(at.getMinutes()).padStart(2, "0")}・表示中は3分ごとに更新）` : ""}。
         事実の表示で、良し悪しの判定や売買の推奨ではありません。
       </div>
-      <Help label="計算のしかた">今日の損益＝（最新値 − 前の取引日の終値）× 株数。その日に買い増し・一部売却した株は約定単価から数えます（📒売買の記録）。為替換算はしていません。</Help>
+      <Help label="計算のしかた">今日の損益＝（最新値 − 前の取引日の終値）× 株数。その日に買い増し・一部売却した株は約定単価から数えます（📒売買の記録）。円とドルの合計は、ドルの損益を参考レートで円に直して足した目安です（為替の動きによる増減は入りません）。日本と米国は取引の時間が違うので、日本の昼に見ると米国株は前の晩の値動きです。</Help>
     </div>
   );
 }
