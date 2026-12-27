@@ -180,7 +180,7 @@ export function estimateTx(state, prices, today) {
 /* 1件ずつ進める。h: {fund:{units,cost}} / flow: {in:入れたお金, realized:確定した損益} */
 function step(h, flow, t) {
   const p = (h[t.fund] ||= { units: 0, cost: 0, realized: 0 });
-  if (t.kind === "buy") { p.units += t.units; p.cost += t.amount; flow.in += t.amount; return; }
+  if (t.kind === "buy") { p.units += t.units; p.cost += t.amount; flow.in += t.amount; flow.peak = Math.max(flow.peak || 0, flow.in); return; }
   if (t.kind === "sell") {
     const u = Math.min(t.units, p.units), c = p.units > 0 ? (p.cost * u) / p.units : 0;
     if (t.units - p.units > 1) flow.short.add(t.fund); // 買った記録より多く売っている = 記録がはじめまで届いていない
@@ -192,7 +192,7 @@ function step(h, flow, t) {
   // set: はじめて置くぶんは「入れたお金」にも入れる(cash=実際に入れた金額が分かっていればそれ)。2回目からは口数のずれを直すだけ
   const cost = t.avg > 0 ? (t.avg * t.units) / 10000 : p.units > 0 ? (p.cost / p.units) * t.units : 0;
   if (!p.units && !p.cost) flow.in += t.cash >= 0 && t.cash !== undefined ? t.cash : cost;
-  p.units = t.units; p.cost = cost;
+  p.units = t.units; p.cost = cost; flow.peak = Math.max(flow.peak || 0, flow.in);
 }
 export const allTx = (state, prices, today) => normFunds({ tx: [...state.tx, ...estimateTx(state, prices, today)] }).tx.filter((t) => t.date <= today);
 
@@ -215,7 +215,15 @@ export function fundSummary(stateIn, px, today) {
   const months = new Set(tx.filter((t) => t.kind === "buy" && t.how === "tsumitate").map((t) => ym(t.date)));
   const value = sum("value");
   return { items, value, cost: sum("cost"), pnl: sum("pnl"), invested: flow.in, gain: value - flow.in, realized: flow.realized, date,
-    dayPnl: items.filter((x) => x.date === date).reduce((a, x) => a + x.dayPnl, 0), months: months.size, short: [...flow.short], noPrice, tx, since: tx.length ? tx[0].date : "" };
+    dayPnl: items.filter((x) => x.date === date).reduce((a, x) => a + x.dayPnl, 0), months: months.size, peakIn: flow.peak || 0, moves: new Set(tx.filter((t) => t.kind === "sell").map((t) => ym(t.date))).size, short: [...flow.short], noPrice, tx, since: tx.length ? tx[0].date : "" };
+}
+
+/* ある日の状態(グラフをなぞったとき)。値段も取引も、その日までのものだけで計算する */
+export function fundAt(state, px, date) {
+  const cut = Object.fromEntries(Object.entries(px).map(([f, pts]) => [f, pts.slice(0, indexAt(pts, date) + 1)]));
+  const s = fundSummary(state, cut, date), month = {};
+  s.tx.forEach((t) => { if (t.kind === "buy" && t.how === "tsumitate" && ym(t.date) === ym(date)) month[t.fund] = (month[t.fund] || 0) + t.amount; });
+  return { ...s, items: s.items.filter((x) => x.units > 0).map((x) => ({ ...x, monthly: month[x.fund] || 0 })) };
 }
 
 /* 推移: [{date, value, invested}]。since から(無ければ最初の取引から)。点は多くても max 個 */
@@ -246,10 +254,12 @@ export function rebalanceTx({ date, sell, buy, amount }, prices) {
 }
 export const addPlan = (state, plan, names = {}) => normFunds({ ...state, names: { ...(state.names || {}), ...names }, plans: [...(state.plans || []), { id: hid(), to: "", ...plan }] });
 /* 積立額の変更: from の月から新しい金額。前の設定はその前の月で終了(同じ月から始まっていた設定は、金額だけ直す) */
-export const changePlan = (state, id, amount, from) => {
+// day を渡すと積立日も変える(金額が同じでもよい)
+export const changePlan = (state, id, amount, from, day0) => {
   const p = state.plans.find((x) => x.id === id); if (!p) return state;
-  if (from <= p.from) return normFunds({ ...state, plans: state.plans.map((x) => (x.id === id ? { ...x, amount } : x)) });
-  return normFunds({ ...state, plans: [...state.plans.map((x) => (x.id === id ? { ...x, to: addMonth(from, -1) } : x)), { ...p, id: hid(), amount, from, to: "" }] });
+  const day = day0 || p.day;
+  if (from <= p.from) return normFunds({ ...state, plans: state.plans.map((x) => (x.id === id ? { ...x, amount, day } : x)) });
+  return normFunds({ ...state, plans: [...state.plans.map((x) => (x.id === id ? { ...x, to: addMonth(from, -1) } : x)), { ...p, id: hid(), amount, day, from, to: "" }] });
 };
 export const endPlan = (state, id, to) => normFunds({ ...state, plans: state.plans.flatMap((p) => (p.id !== id ? [p] : to < p.from ? [] : [{ ...p, to }])) });
 
@@ -265,7 +275,3 @@ export const regionOfName = (n) => {
 };
 /* 個別銘柄: ETF(バスケット)は名前から。それ以外は、東証=日本株・ティッカー=米国株 */
 export const regionOfStock = (s) => { const base = /^[0-9]/.test(String(s.code)) ? "jp" : "us"; if (s.type !== "basket") return base; const r = regionOfName(s.name); return r === "other" ? base : r; };
-
-/* 牧場の「積立の大樹」: 続けた月数だけで育つ(損益・株価は関係しない) */
-export const TREE_STEPS = [[1, 0.55, "なえぎ"], [6, 0.8, "わかぎ"], [12, 1.1, "こだち"], [24, 1.5, "りっぱな木"], [48, 1.9, "大樹"], [96, 2.4, "ふるき大樹"], [180, 3, "千年樹"]];
-export const treeOf = (months) => { if (!(months > 0)) return null; const i = TREE_STEPS.reduce((a, s, k) => (months >= s[0] ? k : a), 0), n = TREE_STEPS[i + 1]; return { size: TREE_STEPS[i][1], name: TREE_STEPS[i][2], next: n ? n[0] - months : 0 }; };

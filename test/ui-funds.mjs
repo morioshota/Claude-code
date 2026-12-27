@@ -22,11 +22,21 @@ await runAll([
     await sel.first().selectOption("r100033"); await sel.first().selectOption("m253266"); await page.getByLabel("リバランスの金額").fill("50,000"); await page.getByRole("button", { name: "記録する", exact: true }).click(); await page.getByText("リバランスを記録しました").waitFor();
     assert.equal((await inv.innerText()).trim(), "600,000円"); assert.equal((await stored(page)).tx.filter((t) => t.how === "rebalance").length, 2);
     // 積立額の変更
-    await page.getByRole("button", { name: "金額を変える" }).click(); await page.getByLabel("新しい金額").fill("45000"); await page.getByRole("button", { name: "変える", exact: true }).click(); await page.getByText("積立額を変えました").waitFor();
-    assert.deepEqual((await stored(page)).plans.map((p) => [p.amount, !!p.to]).sort(), [[30000, true], [45000, false]]);
+    await page.getByRole("button", { name: "変える", exact: true }).click(); await page.getByLabel("新しい金額").fill("45000"); await page.getByLabel("約定する日").fill("7"); await page.getByRole("button", { name: "変える", exact: true }).last().click(); await page.getByText("毎月の設定を変えました").waitFor();
+    assert.deepEqual((await stored(page)).plans.map((p) => [p.amount, p.day, !!p.to]).sort(), [[30000, 8, true], [45000, 7, false]]);
+    // グラフをなぞると、ファンドの一覧もその日の数字になる。最新に戻せる
+    const list = page.locator("[data-fund-list]"), now = await list.innerText(), svg = page.locator("svg").filter({ has: page.locator("circle") }).first(); await svg.scrollIntoViewIfNeeded(); const bx = await svg.boundingBox();
+    await page.mouse.click(bx.x + bx.width * 0.3, bx.y + 60); await page.locator("[data-day-bar]").getByText("の状態").waitFor(); const then = await list.innerText(); assert.notEqual(then, now); assert.match(then, /この月の積立/); assert.doesNotMatch(then, /米国株式\(S&P500\)/); await shot(page, "f4");
+    await page.locator("[data-day-bar]").getByRole("button", { name: "最新に戻す" }).click(); assert.equal(await list.innerText(), now);
+    // 大樹・記録のたたみ方
+    await page.getByLabel("大樹に話しかける").click(); await page.getByRole("button", { name: /大樹の成長記録/ }).click(); await page.getByText("枝に小鳥が巣をつくった").waitFor(); assert.ok(await overflowX(page) <= 0);
+    await page.getByRole("button", { name: /すべて見る/ }).click(); assert.equal(await page.locator("[data-tx-year]").count(), 2); await page.locator('[data-tx-year="2025"]').click(); await page.locator('[data-tx-year="2025"]').scrollIntoViewIfNeeded(); await page.locator("[data-tx-fold]").click(); assert.equal(await page.locator("[data-tx]").count(), 5);
     // 全体と図鑑の上
     await page.locator('[data-asset-tab="all"]').click(); await page.locator("[data-total-view]").getByText("■ 積立").waitFor(); await page.locator("[data-chart-read]").waitFor(); await page.getByText("米国株", { exact: true }).waitFor(); await shot(page, "f3");
     await openTab(page, "図鑑"); assert.match(await page.locator("[data-total-line]").innerText(), /総資産[\s\S]*円/); await page.reload(); await page.locator("[data-total-line]").waitFor();
+    // 牧場: 大樹は1回目でひとこと、続けてもう一度で積立の画面へ
+    await openTab(page, "牧場"); const cv = page.locator("canvas").first(); await page.waitForTimeout(900); await cv.scrollIntoViewIfNeeded(); const tap = async () => { const b = await cv.boundingBox(), t = await cv.evaluate((e) => { const h = e._hitRects.find((x) => x.id === "__fundtree"); return { x: h.x + h.w / 2, y: h.y + h.h * 0.78 }; }); await page.mouse.click(b.x + t.x, b.y + t.y); };
+    await tap(); assert.equal(await cv.getAttribute("data-poke"), "__fundtree"); await page.waitForTimeout(120); if (process.env.SHOT) await cv.screenshot({ path: `${process.env.SHOT}/talk.png` }); await tap(); await page.locator("[data-funds]").waitFor();
     assert.deepEqual(page.errors, []);
   }],
   ["CSVが無くても、今の口数から始められる。違うCSVは断る", async () => {

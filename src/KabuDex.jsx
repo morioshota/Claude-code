@@ -45,6 +45,7 @@ import { CollectionDexModal } from "./components/CollectionDex.jsx";
 import { AssetTabs, TotalView, FundsView } from "./components/AssetViews.jsx";
 import { useFunds, loadFunds } from "./lib/useFunds.js";
 import { hasFunds } from "./lib/funds.js";
+import { guardianFrom } from "./lib/guardian.js";
 import { mergeFunds } from "./lib/sync.js";
 import { collectionOf } from "./lib/collection.js";
 import { withRebornInit } from "./lib/reborn.js";
@@ -1096,7 +1097,7 @@ export default function KabuDex() {
         )}
         </>)}
 
-        {view === "ranch" && <RanchView stocks={stocks} activity={activity} quotes={quotes} onSelect={openDetail} fundMonths={fund.sum ? fund.sum.months : 0} onTree={() => goSeg("fund")} />}
+        {view === "ranch" && <RanchView stocks={stocks} activity={activity} quotes={quotes} onSelect={openDetail} guardian={guardianFrom(fund.sum)} onTree={() => goSeg("fund")} />}
         {view === "today" && <DailyView stocks={stocks} onSelect={openDetail} onQuotes={(m) => setQuotes((q) => ({ ...q, ...m }))} />}
         {/* 分析タブにも、図鑑と同じ折りたたみの保有資産を出す(オーナー要望)。ここでは数字を押すと開くだけ */}
         {view === "analysis" && <AssetTabs value={seg} onChange={pickSeg} />}

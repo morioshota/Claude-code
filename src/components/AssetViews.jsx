@@ -2,9 +2,12 @@
    全体: 個別株＋積立の総資産・割合・推移・何に投資しているか / 積立: 入れたお金と評価額・ファンド・毎月の設定・リバランス・CSV
    方針(CLAUDE.md): 事実の表示だけ。割合の良し悪し・将来の予測・売買の推奨は書かない。＋/−は空色/薄紫 */
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Fit, Help, btnStyle } from "./ui.jsx";
 import { SectionFx, PAGE_FX_RANK } from "./SectionFx.jsx";
-import { renderTree } from "./buildArt.js";
+import { renderGuardian } from "./guardianTree.js";
+import { guardianFrom, guardianTalk, FRUIT_STEP } from "../lib/guardian.js";
+import { sceneUrl } from "../lib/scenery.js";
 import { seasonOf } from "./Ranch.jsx";
 import { fmtMoney, fmtPct, holdingOf } from "../lib/holdings.js";
 import { fmtDayPct } from "../lib/daily.js";
@@ -38,8 +41,16 @@ const Row = ({ label, children, color = "#f2f4ff" }) => (
 );
 
 /* 面と線のグラフ。layers: [{label,color,values,dash,stack}]。stack は下から積み上げ。なぞった日の値を下の固定の欄に出す */
-function AreaChart({ dates, layers, total }) {
-  const box = useRef(null), [w, setW] = useState(300), [i, setI] = useState(null), H = 150;
+/* 見ている日と「最新に戻す」。出し入れしても高さが変わらないように、隠すときも場所は残す */
+const DayBar = ({ date, latest, onReset }) => (
+  <div data-day-bar style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, minHeight: 28, marginTop: 6 }}>
+    <span style={{ fontSize: 12.5, color: latest ? "#8b93b8" : GOLD, fontWeight: 700 }}>📅 {md(date)}{latest ? "（最新）" : " の状態"}</span>
+    <button onClick={onReset} style={{ appearance: "none", font: "inherit", cursor: "pointer", visibility: latest ? "hidden" : "visible", fontSize: 11.5, fontWeight: 700, padding: "5px 11px", borderRadius: 999, border: `1px solid ${GOLD}88`, background: "#ffd1661f", color: GOLD }}>↩ 最新に戻す</button>
+  </div>
+);
+/* at=なぞっている点(null=最新)。親が持つ=グラフの外の数字も同じ日にそろえられる */
+function AreaChart({ dates, layers, total, at: i, onAt: setI }) {
+  const box = useRef(null), [w, setW] = useState(300), H = 150;
   useEffect(() => { const el = box.current, f = () => setW(Math.floor(el.clientWidth)); f(); if (typeof ResizeObserver === "undefined") return undefined; const ro = new ResizeObserver(f); ro.observe(el); return () => ro.disconnect(); }, []);
   const n = dates.length, at = i === null ? n - 1 : Math.min(i, n - 1);
   const tops = []; layers.forEach((l, k) => tops.push(l.values.map((v, j) => v + (l.stack && k ? tops[k - 1][j] : 0))));
@@ -59,8 +70,9 @@ function AreaChart({ dates, layers, total }) {
         {layers.map((l, k) => <circle key={l.label} cx={X(at)} cy={Y(tops[k][at])} r="3" fill={l.color} />)}
         {ticks.map((t, k) => <text key={k} x={k === 0 ? 1 : k === 1 ? w / 2 : w - 1} y={H + 12} fontSize="9.5" fill="#6b7394" textAnchor={["start", "middle", "end"][k]}>{ymText(new Date(t).toISOString().slice(0, 7))}</text>)}
       </svg>
-      <div data-chart-read style={{ display: "grid", gridTemplateColumns: `repeat(${layers.length + 1}, minmax(0,1fr))`, gap: 6, marginTop: 6 }}>
-        {[["", md(dates[at]), total ? yen(total(at)) : "", "#f2f4ff"], ...layers.map((l) => [l.dash ? "┅ " : "■ ", l.label, yen(l.values[at]), l.color])].map(([m, a, b, c]) => (
+      <DayBar date={dates[at]} latest={at === n - 1} onReset={() => setI(null)} />
+      <div data-chart-read style={{ display: "grid", gridTemplateColumns: `repeat(${layers.length + 1}, minmax(0,1fr))`, gap: 6, marginTop: 2 }}>
+        {[["", ...total(at), "#f2f4ff"], ...layers.map((l) => [l.dash ? "┅ " : "■ ", l.label, yen(l.values[at]), l.color])].map(([m, a, b, c]) => (
           <div key={a + m} style={{ minWidth: 0 }}><Fit max={10.5} style={{ color: m ? c : "#8b93b8" }}>{m}{a}</Fit><Fit max={12.5} style={{ color: "#f2f4ff", fontWeight: 700 }}>{b || "\u00a0"}</Fit></div>
         ))}
       </div>
@@ -84,7 +96,8 @@ export function TotalView({ stocks, quotes, fund, onFund }) {
   const usd = stocks.some((s) => /^[^0-9]/.test(String(s.code || "")) && (holdingOf(s) || s.status === "sold"));
   const fx = useUsdJpy(usd), rate = fx ? fx.rate : null, sum = fund.sum, day = today();
   const a = totalAssets({ stocks, quotes, fund: sum, rate });
-  const [range, setRange] = useState("all"), [charts, setCharts] = useState(null);
+  const [range, setRange] = useState("all"), [charts, setCharts] = useState(null), [at, setAt] = useState(null);
+  useEffect(() => setAt(null), [range]);
   const pos = useMemo(() => positionsOf(stocks), [stocks]);
   const first = [firstHoldDate(pos), sum && sum.since].filter(Boolean).sort()[0] || "", since = sinceOf(range) > first ? sinceOf(range) : first, key = rangeForSince(since || null);
   const sig = pos.map((p) => `${p.stock.id}:${p.shares}:${p.from}:${p.to}`).join("|");
@@ -123,7 +136,7 @@ export function TotalView({ stocks, quotes, fund, onFund }) {
       </div>
     </Box>
     <Box title="📈 全体の推移" color={GOLD} extra={<Ranges value={range} onChange={setRange} />}>
-      {hist ? <AreaChart dates={hist.dates} total={(j) => hist.stock[j] + hist.fund[j]} layers={[{ label: "積立", color: MINT, values: hist.fund, stack: true }, { label: "個別株", color: GOLD, values: hist.stock, stack: true }]} /> : <div style={{ ...small, minHeight: 205 }}>{charts ? "表示できる記録がまだありません" : "読みこみ中…"}</div>}
+      {hist ? <AreaChart dates={hist.dates} at={at} onAt={setAt} total={(j) => ["総資産", yen(hist.stock[j] + hist.fund[j])]} layers={[{ label: "積立", color: MINT, values: hist.fund, stack: true }, { label: "個別株", color: GOLD, values: hist.stock, stack: true }]} /> : <div style={{ ...small, minHeight: 205 }}>{charts ? "表示できる記録がまだありません" : "読みこみ中…"}</div>}
       <Help label="計算のしかた">今の記録と過去の値段から計算した試算です。ドルの株は、過去のぶんも今のレートで換算しています。購入日が無い株は、期間のはじめから持っていたものとして計算します。</Help>
     </Box>
     {mixes.length > 0 && <Box title="🥧 何に投資しているか" color={GOLD}>
@@ -134,10 +147,55 @@ export function TotalView({ stocks, quotes, fund, onFund }) {
 }
 
 /* ================= 積立 ================= */
-export function TreeImg({ months, max = 112 }) {
-  const t = F.treeOf(months), url = useMemo(() => { if (!t) return null; const r = renderTree(seasonOf(new Date().getMonth() + 1), "round", 1, t.size); return { src: r.cv.toDataURL(), w: r.cv.width, h: r.cv.height }; }, [t && t.size]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!url) return null; const z = Math.min(max / url.w, max / url.h, 1.6);
-  return <img alt={`積立の大樹（${t.name}）`} src={url.src} width={Math.round(url.w * z)} height={Math.round(url.h * z)} style={{ imageRendering: "pixelated", display: "block" }} />;
+/* 大樹の枠: いまの姿・つぎの変化・これまでの変化。タップでひとこと */
+const SEEN = "kabu-tree-seen";
+function GuardianBox({ g, sum }) {
+  const [say, setSay] = useState(""), [open, setOpen] = useState(false);
+  const [fresh] = useState(() => { try { const old = JSON.parse(localStorage.getItem(SEEN) || "null"); return old ? g.got.filter((x) => !old.includes(x.key)).map((x) => x.key) : []; } catch (e) { return []; } }); // 前に見たときから増えたもの
+  const keys = g.got.map((x) => x.key).join();
+  useEffect(() => { try { localStorage.setItem(SEEN, JSON.stringify(keys.split(","))); } catch (e) { /* 表示だけ */ } }, [keys]);
+  const season = seasonOf(new Date().getMonth() + 1);
+  const pic = useMemo(() => { const r = renderGuardian(g, season); return { src: r.cv.toDataURL(), w: r.cv.width, h: r.cv.height }; }, [g.height, g.fruits, g.gold, g.moves, g.regions.join(), keys, season.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const z = Math.min(1.5, 235 / pic.h), talk = () => { const l = guardianTalk(g, { funds: g.regions.length, since: sum.since }).filter((x) => x !== say); setSay(l[Math.floor(Math.random() * l.length)]); };
+  return (
+    <Box title="🌳 積立の大樹" color={MINT} data-guardian extra={<span style={{ fontSize: 12, fontWeight: 700, color: "#f2f4ff" }}>{Math.floor(g.months / 12) ? `${Math.floor(g.months / 12)}年` : ""}{g.months % 12 ? `${g.months % 12}か月` : ""}</span>}>
+      <button onClick={talk} aria-label="大樹に話しかける" style={{ appearance: "none", padding: 0, cursor: "pointer", width: "100%", height: 262, position: "relative", overflow: "hidden", borderRadius: 12, border: "1px solid #2a3050", display: "flex", alignItems: "flex-end", justifyContent: "center", backgroundImage: `url(${sceneUrl("life")})`, backgroundSize: "cover", backgroundPosition: "50% 100%", imageRendering: "pixelated" }}>
+        <img alt={`積立の大樹（${g.months}か月）`} src={pic.src} width={Math.round(pic.w * z)} height={Math.round(pic.h * z)} style={{ imageRendering: "pixelated", display: "block", maxWidth: "none", flexShrink: 0 }} />
+        <span style={{ position: "absolute", left: 10, right: 10, top: 8, display: "flex", justifyContent: "center" }}><span style={{ background: "#fffef2", color: "#2b2416", border: "1.5px solid #6b5a36", borderRadius: 9, padding: "4px 10px", fontSize: 11.5, fontWeight: 700 }}>{say || "（タップで 話しかける）"}</span></span>
+      </button>
+      {g.next.map((x) => <div key={x.key} data-tree-next={x.by} style={{ marginTop: 9 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "0 8px", fontSize: 11.5 }}><span style={{ color: GRAY }}>つぎ：{x.icon} {x.name}</span><span style={{ color: "#8b93b8" }}>{x.left}</span></div>
+        <div style={{ height: 7, borderRadius: 4, background: "#1b2140", overflow: "hidden", marginTop: 3 }}><i style={{ display: "block", height: "100%", width: `${Math.min(100, x.rate * 100)}%`, background: x.by === "months" ? MINT : GOLD }} /></div>
+      </div>)}
+      <button onClick={() => setOpen(!open)} aria-expanded={open} style={{ appearance: "none", font: "inherit", border: 0, background: "none", color: GOLD, fontSize: 12, padding: "10px 0 2px", cursor: "pointer" }}>{open ? "▲ 大樹の成長記録をたたむ" : `▼ 大樹の成長記録（${g.got.length}）`}{fresh.length > 0 && <b style={{ marginLeft: 6, color: "#2a1a00", background: GOLD, borderRadius: 6, padding: "1px 6px", fontSize: 10.5 }}>NEW {fresh.length}</b>}</button>
+      {open && [...g.got].reverse().map((x) => <div key={x.key} style={{ display: "grid", gridTemplateColumns: "26px minmax(0,1fr)", gap: 6, padding: "6px 0", borderTop: "1px solid #1f2540", fontSize: 11.5 }}><span style={{ fontSize: 17 }}>{x.icon}</span><span><b style={{ color: "#f2f4ff" }}>{x.name}</b>{fresh.includes(x.key) && <b style={{ color: GOLD }}> NEW</b>}<br /><span style={{ color: "#8b93b8" }}>{x.text}</span></span></div>)}
+      <Help label="大樹の育ち方">背の高さは、積み立てた月数で毎月のびます。くだものは入れたお金{Math.round(FRUIT_STEP / 1e4)}万円ごとに1つ、100万円ごとに金の実。実と花の色は持っているファンドの種類、きのこはリバランスした月の数です。評価額や損益では変わらず、相場が下がっても枯れません。遊びのしるしなので、金額を増やすほど良いという意味ではありません。</Help>
+    </Box>
+  );
+}
+
+/* これまでの記録。開くと年ごと。長くなるので「たたむ」は見出しの横と、画面の下に浮かぶボタンの両方に出す */
+function TxLog({ list, nameOf, how, onRemove }) {
+  const [more, setMore] = useState(false), [year, setYear] = useState(null), [near, setNear] = useState(false), ref = useRef(null);
+  useEffect(() => { if (!more || typeof IntersectionObserver === "undefined") { setNear(false); return undefined; } const io = new IntersectionObserver(([e]) => setNear(e.isIntersecting), { rootMargin: "0px 0px -140px 0px" }); io.observe(ref.current); return () => io.disconnect(); }, [more]);
+  const years = [...new Set(list.map((t) => t.date.slice(0, 4)))], openYear = year === null ? years[0] : year;
+  const fold = () => { setMore(false); setYear(null); const y = ref.current.getBoundingClientRect().top + window.scrollY - 90; if (y < window.scrollY) window.scrollTo({ top: y }); };
+  const btn = { appearance: "none", font: "inherit", cursor: "pointer", fontSize: 11.5, fontWeight: 700, padding: "5px 11px", borderRadius: 999, border: `1px solid ${GOLD}88`, background: "#ffd1661f", color: GOLD };
+  const row = (t) => <div key={t.id} data-tx={t.kind} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto auto", gap: 8, alignItems: "center", padding: "6px 0", borderTop: "1px solid #1f2540", fontSize: 12 }}>
+    <span style={{ minWidth: 0 }}><span style={small}>{md(t.date)}　{how(t)}</span><br />{nameOf(t.fund)}</span><b>{t.kind === "set" ? `${t.units.toLocaleString("ja-JP")}口` : `${t.kind === "sell" ? "−" : "＋"}${yen(t.amount)}`}</b>
+    {t.src === "hand" ? <button aria-label="この記録を消す" onClick={() => onRemove(t)} style={{ appearance: "none", border: 0, background: "none", color: "#8b93b8", cursor: "pointer", padding: 6 }}>✕</button> : <span style={{ width: 8 }} />}
+  </div>;
+  return (
+    <div ref={ref} data-tx-log>
+      <Box title="📒 これまでの記録" color={MINT} extra={list.length > 5 ? <button onClick={() => (more ? fold() : setMore(true))} style={btn}>{more ? "▲ たたむ" : `すべて見る（${list.length}件）`}</button> : <span style={small}>{list.length}件</span>}>
+        {!more ? list.slice(0, 5).map(row) : years.map((y) => { const l = list.filter((t) => t.date.startsWith(y)), on = y === openYear, put = l.filter((t) => t.kind === "buy").reduce((a, t) => a + t.amount, 0), out = l.filter((t) => t.kind === "sell").reduce((a, t) => a + t.amount, 0); return <div key={y}>
+          <button data-tx-year={y} aria-expanded={on} onClick={() => setYear(on ? "" : y)} style={{ appearance: "none", font: "inherit", cursor: "pointer", width: "100%", display: "grid", gridTemplateColumns: "auto minmax(0,1fr) auto", gap: 8, alignItems: "baseline", textAlign: "left", padding: "10px 0", border: 0, borderTop: "1px solid #2a3050", background: "none", color: on ? GOLD : GRAY, fontSize: 13, fontWeight: 700 }}><span>{on ? "▼" : "▶"} {y}年</span><span style={{ ...small, textAlign: "right" }}>買い {yen(put)}{out ? `・売り ${yen(out)}` : ""}</span><span style={small}>{l.length}件</span></button>
+          {on && l.map(row)}
+        </div>; })}
+      </Box>
+      {more && near && createPortal(<button data-tx-fold onClick={fold} style={{ ...btn, position: "fixed", right: 14, bottom: "calc(env(safe-area-inset-bottom, 0px) + 84px)", zIndex: 29, background: "#2a2410", fontSize: 13, padding: "10px 16px", boxShadow: "0 4px 14px rgba(0,0,0,.55)" }}>▲ 記録をたたむ</button>, document.body)}
+    </div>
+  );
 }
 
 /* ファンドを名前で探して選ぶ */
@@ -160,9 +218,13 @@ const Num = ({ label, value, onChange, ...p }) => <input aria-label={label} inpu
 export function FundsView({ fund }) {
   const { funds, px, sum, save, reload, ready } = fund, day = today(), month = day.slice(0, 7);
   const [form, setForm] = useState(null), [f, setF] = useState({}), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false);
-  const [csv, setCsv] = useState(null), [range, setRange] = useState("all"), [more, setMore] = useState(false), file = useRef(null);
+  const [csv, setCsv] = useState(null), [range, setRange] = useState("all"), file = useRef(null), [at, setAt] = useState(null);
+  useEffect(() => setAt(null), [range]);
   const hist = useMemo(() => (funds ? F.fundHistory(funds, px, day, sinceOf(range)) : []), [funds, px, day, range]);
+  const seen = at !== null && at < hist.length - 1 ? hist[at] : null; // グラフでなぞっている過去の日
+  const past = useMemo(() => (seen ? F.fundAt(funds, px, seen.date) : null), [seen && seen.date, funds, px]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!funds || !sum) return null;
+  const view = past || sum, guard = guardianFrom(sum);
   const has = F.hasFunds(funds), names = Object.entries(funds.names).map(([id, name]) => ({ id, name })), nameOf = (id) => funds.names[id] || id;
   const open = (k, init = {}) => { setForm(form === k ? null : k); setF({ date: day, from: F.addMonth(month, 1), day: "5", ...init }); setMsg(""); };
   const set = (k) => (v) => setF((o) => ({ ...o, [k]: v && v.target ? v.target.value : v }));
@@ -198,36 +260,37 @@ export function FundsView({ fund }) {
     const own = sum.items.find((x) => x.fund === f.sell.id); need(own && own.units >= tx[0].units - 1, "売った金額が、持っている評価額より大きくなっています");
     await commit(F.addTx(funds, tx, { [f.sell.id]: f.sell.name, [f.buy.id]: f.buy.name }), "リバランスを記録しました");
   });
-  const doChange = run(async () => { const a = numOf(f.amount); need(a > 0, "金額を入れてください"); await commit(F.changePlan(funds, f.id, a, f.from), "積立額を変えました"); });
+  const doChange = run(async () => { const a = numOf(f.amount), d = numOf(f.day); need(a > 0, "金額を入れてください"); need(d >= 1 && d <= 31, "日にちは1〜31で入れてください"); await commit(F.changePlan(funds, f.id, a, f.from, d), "毎月の設定を変えました"); });
   const act = (label, k, c = MINT, init) => <button key={k} aria-expanded={form === k} onClick={() => open(k, init)} style={{ ...btnStyle(c), opacity: form && form !== k ? 0.6 : 1 }}>{label}</button>;
   const box = { marginTop: 10, padding: "10px 12px", borderRadius: 11, background: "#0b0e1f", border: "1px solid #2a3050" };
-  const tree = F.treeOf(sum.months), list = [...sum.tx].reverse(), shown = more ? list : list.slice(0, 5);
+  const list = [...sum.tx].reverse();
   const HOW = { buy: (t) => (t.src === "est" ? "毎月の積立（目安）" : t.how === "tsumitate" ? "毎月の積立" : t.how === "rebalance" ? "🔁 リバランスで買い" : "買い"), sell: (t) => (t.how === "rebalance" ? "🔁 リバランスで売り" : "売り"), set: () => "✏️ 口数を合わせた" };
 
   return (<div data-funds>
     {has && <Box color={MINT}>
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", gap: 10, alignItems: "end" }}>
+      <div>
         <div>
           <div style={{ fontSize: 11.5, color: "#8b93b8" }}>🌳 積立の評価額</div><Fit max={25} style={{ fontFamily: mono, color: "#f2f4ff" }}>{yen(sum.value)}</Fit>
           <Row label="増えた金額" color={sign(sum.gain)}>{yen(sum.gain, true)}</Row><Row label="入れたお金">{yen(sum.invested)}</Row>
           <Row label={sum.date ? `${Number(sum.date.slice(5, 7))}/${Number(sum.date.slice(8))} の増減` : "増減"} color={sign(sum.dayPnl)}>{yen(sum.dayPnl, true)}</Row>
         </div>
-        {tree && <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 3, minWidth: 92 }}><TreeImg months={sum.months} /><span style={{ fontSize: 11, color: MINT, fontWeight: 700 }}>{tree.name}・{sum.months}か月</span><span style={{ fontSize: 9.5, color: "#6b7394" }}>{tree.next ? `あと${tree.next}か月で育つ` : "いちばん大きい姿"}</span></div>}
       </div>
       {!ready && <div style={{ ...small, color: "#fcd34d" }}>基準価額を読みこみ中…（取れるまでは目安です）</div>}
       {sum.short.length > 0 && <div style={{ ...small, color: "#fcd34d" }}>⚠ {sum.short.map(nameOf).join("・")} は、買った記録より多く売っています。もっと前からのCSVを読みこむと正しくなります</div>}
       {sum.noPrice.length > 0 && <div style={{ ...small, color: "#fcd34d" }}>⚠ {sum.noPrice.map(nameOf).join("・")} は基準価額を自動で取れないため、最後に取引した値段で計算しています</div>}
-      <Help label="ことばの意味">「入れたお金」は、買った金額から売った金額を引いたものです。リバランスは中で移すだけなので変わりません。「増えた金額」は評価額との差で、売って確定した利益も入っています（税金は引いていません）。大樹は積み立てた月数だけで育ち、損益では変わりません。</Help>
+      <Help label="ことばの意味">「入れたお金」は、買った金額から売った金額を引いたものです。リバランスは中で移すだけなので変わりません。「増えた金額」は評価額との差で、売って確定した利益も入っています（税金は引いていません）。</Help>
     </Box>}
-    {has && hist.length > 1 && <Box title="📈 入れたお金と評価額" color={MINT} extra={<Ranges value={range} onChange={setRange} />}><AreaChart dates={hist.map((p) => p.date)} layers={[{ label: "評価額", color: MINT, values: hist.map((p) => p.value) }, { label: "入れたお金", color: GRAY, values: hist.map((p) => p.invested), dash: true }]} /></Box>}
-    {has && <Box title="🌱 ファンド" color={MINT} extra={<button onClick={reload} style={{ appearance: "none", font: "inherit", border: 0, background: "none", color: "#8b93b8", fontSize: 11, cursor: "pointer" }}>🔄 更新</button>}>
-      {sum.items.map((x) => <div key={x.fund} data-fund={x.fund} style={{ padding: "8px 0", borderTop: "1px solid #1f2540" }}>
+    {has && hist.length > 1 && <Box title="📈 入れたお金と評価額" color={MINT} extra={<Ranges value={range} onChange={setRange} />}><AreaChart at={at} onAt={setAt} total={(j) => ["増えた金額", yen(hist[j].value - hist[j].invested, true)]} dates={hist.map((p) => p.date)} layers={[{ label: "評価額", color: MINT, values: hist.map((p) => p.value) }, { label: "入れたお金", color: GRAY, values: hist.map((p) => p.invested), dash: true }]} /></Box>}
+    {has && <Box title="🌱 ファンド" color={MINT} data-fund-list extra={past ? <button onClick={() => setAt(null)} style={{ appearance: "none", font: "inherit", cursor: "pointer", fontSize: 11.5, fontWeight: 700, padding: "4px 10px", borderRadius: 999, border: `1px solid ${GOLD}88`, background: "#ffd1661f", color: GOLD }}>{md(seen.date)} ↩ 最新に戻す</button> : <button onClick={reload} style={{ appearance: "none", font: "inherit", border: 0, background: "none", color: "#8b93b8", fontSize: 11, cursor: "pointer" }}>🔄 更新</button>}>
+      {past && !past.items.length && <div style={small}>この日は、まだ何も持っていませんでした</div>}
+      {view.items.map((x) => <div key={x.fund} data-fund={x.fund} style={{ padding: "8px 0", borderTop: "1px solid #1f2540" }}>
         <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,auto)", gap: 8, alignItems: "baseline" }}><b style={{ fontSize: 12.5 }}>{x.name}</b><b style={{ fontSize: 13 }}>{yen(x.value)}</b></div>
-        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: "0 8px", fontSize: 11, marginTop: 2 }}><span style={{ color: x.monthly ? "#86efac" : "#8b93b8" }}>{x.monthly ? `積立中・毎月${yen(x.monthly)}` : "積立は停止中・保有のみ"}</span><span style={{ color: sign(x.pnl) }}>{yen(x.pnl, true)}（{fmtPct(x.pct)}）</span></div>
+        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: "0 8px", fontSize: 11, marginTop: 2 }}><span style={{ color: x.monthly ? "#86efac" : "#8b93b8" }}>{past ? (x.monthly ? `この月の積立 ${yen(x.monthly)}` : "この月の積立なし") : x.monthly ? `積立中・毎月${yen(x.monthly)}` : "積立は停止中・保有のみ"}</span><span style={{ color: sign(x.pnl) }}>{yen(x.pnl, true)}（{fmtPct(x.pct)}）</span></div>
         <div style={{ ...small, fontSize: 10 }}>{Math.round(x.units).toLocaleString("ja-JP")}口・取得額 {yen(x.cost)}{x.nav ? `・基準価額 ${Math.round(x.nav).toLocaleString("ja-JP")}円（${Number(x.date.slice(5, 7))}/${Number(x.date.slice(8))}）` : ""}</div>
       </div>)}
-      {sum.realized !== 0 && <Row label="これまでに確定した損益" color={sign(sum.realized)}>{yen(sum.realized, true)}</Row>}
+      {view.realized !== 0 && <Row label={past ? "この日までに確定した損益" : "これまでに確定した損益"} color={sign(view.realized)}>{yen(view.realized, true)}</Row>}
     </Box>}
+    {guard && <GuardianBox g={guard} sum={sum} />}
     <Box title={has ? "✏️ 記録する" : "🌳 積立をはじめて登録する"} color={MINT}>
       {!has && <div style={{ ...small, fontSize: 11.5, marginBottom: 8 }}>楽天証券の取引履歴のCSVを読みこむと、過去の積立・リバランス・金額の変更をまとめて再現します。CSVが無くても、今の口数から始められます。</div>}
       <input ref={file} type="file" multiple accept=".csv,text/csv,text/plain,application/vnd.ms-excel" aria-label="取引履歴のCSV" onChange={onFile} style={{ display: "none" }} />
@@ -278,19 +341,13 @@ export function FundsView({ fund }) {
       {[...funds.plans].reverse().sort((p, q) => !!p.to - !!q.to).map((p) => { const over = p.to && p.to < month; return <div key={p.id} data-plan={p.fund} style={{ padding: "8px 0", borderTop: "1px solid #1f2540" }}>
         <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", gap: 8, fontSize: 12.5 }}><b style={{ color: over ? "#8b93b8" : "#f2f4ff" }}>{nameOf(p.fund)}</b><b>{yen(p.amount)}</b></div>
         <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "2px 8px", alignItems: "center" }}><span style={small}>{ymText(p.from)}〜{p.to ? ymText(p.to) : ""}・毎月{p.day}日ごろに約定</span>
-          {over ? <span style={small}>終了</span> : p.to ? <span style={small}>{ymText(p.to)}で終了</span> : <span style={{ display: "flex", gap: 6 }}>{act("金額を変える", `chg${p.id}`, MINT, { id: p.id, amount: String(p.amount) })}<button disabled={busy} onClick={run(async () => { if (window.confirm(`「${nameOf(p.fund)}」の積立を、今月ぶんまでで終わりにします。よろしいですか？（持っているぶんはそのまま残ります）`)) await commit(F.endPlan(funds, p.id, month), "積立を止めました"); })} style={btnStyle("#8b93b8")}>止める</button></span>}
+          {over ? <span style={small}>終了</span> : p.to ? <span style={small}>{ymText(p.to)}で終了</span> : <span style={{ display: "flex", gap: 6 }}>{act("変える", `chg${p.id}`, MINT, { id: p.id, amount: String(p.amount), day: String(p.day) })}<button disabled={busy} onClick={run(async () => { if (window.confirm(`「${nameOf(p.fund)}」の積立を、今月ぶんまでで終わりにします。よろしいですか？（持っているぶんはそのまま残ります）`)) await commit(F.endPlan(funds, p.id, month), "積立を止めました"); })} style={btnStyle("#8b93b8")}>止める</button></span>}
         </div>
-        {form === `chg${p.id}` && <div style={box}><div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 8 }}><Field label="新しい金額（円）"><Num label="新しい金額" value={f.amount} onChange={set("amount")} /></Field><Field label="いつから"><input type="month" aria-label="変更する月" min={p.from} value={f.from} onChange={set("from")} style={field} /></Field></div><button disabled={busy} onClick={doChange} style={{ ...btnStyle("#4ade80"), marginTop: 8 }}>変える</button></div>}
+        {form === `chg${p.id}` && <div style={box}><div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 8 }}><Field label="新しい金額（円）"><Num label="新しい金額" value={f.amount} onChange={set("amount")} /></Field><Field label="いつから"><input type="month" aria-label="変更する月" min={p.from} value={f.from} onChange={set("from")} style={field} /></Field></div><Field label="約定する日（毎月）" hint="海外のファンドは、積立日の次の営業日に約定します"><Num label="約定する日" value={f.day} onChange={set("day")} /></Field><button disabled={busy} onClick={doChange} style={{ ...btnStyle("#4ade80"), marginTop: 8 }}>変える</button></div>}
       </div>; })}
       <div style={{ ...small, fontSize: 9.5, color: "#5b6284" }}>この設定から、毎月の積立ぶんを自動で足します（口数は目安）。CSVを読みこむと、実際の数字に置き換わります</div>
     </Box>}
-    {list.length > 0 && <Box title="📒 これまでの記録" color={MINT} extra={<span style={small}>{list.length}件</span>}>
-      {shown.map((t) => <div key={t.id} data-tx={t.kind} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto auto", gap: 8, alignItems: "center", padding: "6px 0", borderTop: "1px solid #1f2540", fontSize: 12 }}>
-        <span style={{ minWidth: 0 }}><span style={small}>{md(t.date)}　{HOW[t.kind](t)}</span><br />{nameOf(t.fund)}</span><b>{t.kind === "set" ? `${t.units.toLocaleString("ja-JP")}口` : `${t.kind === "sell" ? "−" : "＋"}${yen(t.amount)}`}</b>
-        {t.src === "hand" ? <button aria-label="この記録を消す" onClick={run(async () => { if (window.confirm("この記録を消します。よろしいですか？")) await commit(F.removeTx(funds, t.id), "消しました"); })} style={{ appearance: "none", border: 0, background: "none", color: "#8b93b8", cursor: "pointer", padding: 6 }}>✕</button> : <span style={{ width: 8 }} />}
-      </div>)}
-      {list.length > 5 && <button onClick={() => setMore(!more)} style={{ appearance: "none", font: "inherit", border: 0, background: "none", color: GOLD, fontSize: 12, padding: "8px 0 0", cursor: "pointer" }}>{more ? "▲ たたむ" : `▼ すべて表示（ほか${list.length - 5}件）`}</button>}
-    </Box>}
+    {list.length > 0 && <TxLog list={list} nameOf={nameOf} how={(t) => HOW[t.kind](t)} onRemove={(t) => run(async () => { if (window.confirm("この記録を消します。よろしいですか？")) await commit(F.removeTx(funds, t.id), "消しました"); })()} />}
     <div style={{ ...small, fontSize: 9.5, color: "#5b6284", marginBottom: 12 }}>基準価額の出典：三菱UFJアセットマネジメント・楽天投信投資顧問。事実の集計で、売買の推奨や将来の予測ではありません</div>
   </div>);
 }

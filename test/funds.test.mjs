@@ -79,8 +79,8 @@ t("CSVを保存した日に、まだ約定していない積立は、値段が�
   assert.deepEqual(b.plans.map((p) => [p.fund, p.day]).sort(), [["sp", 26], ["tp", 25]]);
   assert.deepEqual(est(b, "2027-04-27", 200), [["2027-04-27", "sp", 10000]]);
 });
-t("分け方と大樹", () => {
+t("分け方", () => {
   assert.deepEqual(["eMAXIS Slim 米国株式(S&P500)", "eMAXIS Slim 全世界株式(オール・カントリー)", "eMAXIS Slim 国内株式(TOPIX)", "eMAXIS Slim 新興国株式インデックス", "eMAXIS Slim 先進国株式インデックス(除く日本)", "楽天・全米株式インデックス・ファンド"].map(F.regionOfName), ["us", "world", "jp", "em", "dev", "us"]);
-  assert.equal(F.treeOf(0), null); assert.equal(F.treeOf(48).name, "大樹"); assert.equal(F.treeOf(13).next, 11);
+ 
 });
 console.log(`${n}件 OK`);

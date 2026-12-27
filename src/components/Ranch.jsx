@@ -26,7 +26,8 @@ import { streaks } from "../lib/activity.js";
 import { dueForCheck } from "./TriggerCheck.jsx";
 import { renderBuilding, renderTree, renderFence } from "./buildArt.js";
 import { createCinema, drawCallouts, cinemaSaved, saveCinema } from "./ranchCinema.js";
-import { treeOf } from "../lib/funds.js";
+import { guardianTalk } from "../lib/guardian.js";
+import { renderGuardian } from "./guardianTree.js";
 import { aimStateOf, aimTextOf } from "../lib/aim.js";
 import { cry, startAmbience, stopAmbience } from "../lib/sound.js";
 
@@ -557,10 +558,10 @@ function bubblePool(stock, mood, phase, events) {
 
 /* ================= メインの牧場キャンバス ================= */
 
-function RanchKairo({ stocks, quotes, onSelect, fundMonths = 0, onTree }) {
-  const bigTree = treeOf(fundMonths); // 🌳積立の大樹(続けた月数だけで育つ。損益は関係しない)
+function RanchKairo({ stocks, quotes, onSelect, guardian = null, onTree }) {
+  const bigTree = guardian; // 🌳積立の大樹(続けた月数だけで育つ。損益は関係しない)
   const onTreeRef = useRef(onTree); onTreeRef.current = onTree;
-  const monthsRef = useRef(fundMonths); monthsRef.current = fundMonths;
+  const guardRef = useRef(guardian); guardRef.current = guardian;
   const wrapRef = useRef(null);
   const canvasRef = useRef(null);
   const stocksRef = useRef(stocks); stocksRef.current = stocks;
@@ -582,7 +583,7 @@ function RanchKairo({ stocks, quotes, onSelect, fundMonths = 0, onTree }) {
   const actives = stocks.filter((s) => s.status !== "sold");
   const sceneKey = actives
     .map((s) => `${s.id}:${s.status}:${stageOf(calcLevel(s)).no}:${moveTierOf(s)}:${s.shiny ? "S" : ""}:${s.evoPattern || ""}:${boostOf(pnlOf(s, quotes[s.id]))}:${Math.min(6, s.noteCount || 0)}:${conditionOf(s, quotes[s.id])}`)
-    .join("|") + `|s:${seasonOf(new Date().getMonth() + 1).key}|r:${isRainyToday() ? 1 : 0}|a:${evalAchievements(stocks).size}|t:${bigTree ? bigTree.size : 0}`;
+    .join("|") + `|s:${seasonOf(new Date().getMonth() + 1).key}|r:${isRainyToday() ? 1 : 0}|a:${evalAchievements(stocks).size}|t:${bigTree ? [bigTree.height, bigTree.fruits, bigTree.gold, bigTree.moves, bigTree.regions.join(), bigTree.got.length].join("/") : 0}`;
 
   useEffect(() => {
     const wrap = wrapRef.current, canvas = canvasRef.current;
@@ -604,15 +605,21 @@ function RanchKairo({ stocks, quotes, onSelect, fundMonths = 0, onTree }) {
     const ordered = [...holds].sort((a, b) => (a.no || 0) - (b.no || 0));
     const plots = new Map();
     let j0 = 2, maxI = 2;
-    for (let r = 0; r * 3 < ordered.length; r++) {
-      const row = ordered.slice(r * 3, r * 3 + 3);
+    // 🌳積立の大樹は村のまんなか(まんなかの列・段)に、広場つきで立つ。大きくなるほど広場も広くなる
+    let plaza = null;
+    const lots = [...ordered];
+    if (bigTree) lots.splice(Math.min(lots.length, Math.floor((Math.ceil((lots.length + 1) / 3) - 1) / 2) * 3 + 1), 0, null);
+    for (let r = 0; r * 3 < lots.length; r++) {
+      const row = lots.slice(r * 3, r * 3 + 3);
       const infos = row.map((s) => {
+        if (!s) return { tree: true, size: Math.max(4, Math.min(9, Math.round(bigTree.height / 44) + 2)) };
         const f = boostOf(pnlOf(s, quotesRef.current[s.id]));
         return { s, f, ...plotSizeOf(stageOf(calcLevel(s)).no, f) };
       });
       const rowH = Math.max(...infos.map((p) => p.size));
       let i0 = 2;
       infos.forEach((p) => {
+        if (p.tree) { plaza = { i0, j0, size: p.size, ci: i0 + p.size / 2 - 0.5, cj: j0 + p.size / 2 - 0.5, frontJ: j0 + rowH + 0.5 }; i0 += p.size + 1; return; }
         const bi = i0 + Math.floor(p.footTiles / 2) + 0.5;
         const bj = j0 + Math.floor(p.footTiles / 2) + 0.5;
         plots.set(p.s.id, {
@@ -639,7 +646,7 @@ function RanchKairo({ stocks, quotes, onSelect, fundMonths = 0, onTree }) {
       }
     }
     const inPlot = (i, j, margin = 0) =>
-      [...plots.values()].some((p) => i >= p.i0 - margin && i < p.i0 + p.size + margin && j >= p.j0 - margin && j < p.j0 + p.size + margin);
+      [...plots.values(), ...(plaza ? [plaza] : [])].some((p) => i >= p.i0 - margin && i < p.i0 + p.size + margin && j >= p.j0 - margin && j < p.j0 + p.size + margin);
     const inForest = (i, j) => i >= forest.i0 && i <= forest.i1 && j >= forest.j0 && j <= forest.j1;
 
     const rngMap = mulberry32(hashStr("kabu-ranch-map"));
@@ -667,7 +674,10 @@ function RanchKairo({ stocks, quotes, onSelect, fundMonths = 0, onTree }) {
       for (let di = 0; di < p.footTiles; di++) for (let dj = 0; dj < p.footTiles; dj++) blocked.add(bkey(p.i0 + di, p.j0 + dj));
     });
     pond.forEach(([i, j]) => blocked.add(bkey(i, j)));
-    if (bigTree) for (const di of [6, 7]) blocked.add(bkey(N - di, N - 4)); // 大樹の足もと
+    if (plaza) { // 大樹の根もと(歩いてぶつからない)
+      const r = Math.max(0.8, bigTree.height * 0.011);
+      for (let i = Math.floor(plaza.ci - r); i <= Math.ceil(plaza.ci + r); i++) for (let j = Math.floor(plaza.cj - r); j <= Math.ceil(plaza.cj + r); j++) if (Math.hypot(i - plaza.ci, j - plaza.cj) <= r) blocked.add(bkey(i, j));
+    }
     trees.forEach((tr) => blocked.add(bkey(tr.i, tr.j)));
     const walkable = (i, j) => i >= 1 && j >= 1 && i <= N - 2 && j <= N - 2 && !blocked.has(bkey(Math.round(i), Math.round(j)));
     const pathClear = (a, b) => {
@@ -718,6 +728,12 @@ function RanchKairo({ stocks, quotes, onSelect, fundMonths = 0, onTree }) {
         if (fi < p.i0 + p.size) groundType.set(gk(fi, fj), "field");
       }
     });
+    if (plaza) { // 広場: 丸い石畳のまわりを、みちが囲む
+      for (let i = plaza.i0 - 1; i <= plaza.i0 + plaza.size; i++) groundType.set(gk(i, Math.floor(plaza.frontJ)), "path");
+      const c = plaza.size / 2;
+      for (let i = plaza.i0; i < plaza.i0 + plaza.size; i++) for (let j = plaza.j0; j < plaza.j0 + plaza.size; j++) { const d = Math.hypot(i - plaza.ci, j - plaza.cj); if (d <= c + 0.1 && d > c - 1.1) groundType.set(gk(i, j), "floor"); }
+      for (let j = plaza.j0 + plaza.size - 1; j < Math.floor(plaza.frontJ); j++) groundType.set(gk(Math.round(plaza.ci), j), "path");
+    }
     pond.forEach(([i, j]) => groundType.set(gk(i, j), "pond"));
     paintGround(g, {
       N, ox, oy, TW, TH, W: worldW, H: worldH, season,
@@ -813,8 +829,8 @@ function RanchKairo({ stocks, quotes, onSelect, fundMonths = 0, onTree }) {
       const kind = r < 0.36 ? "pine" : r < 0.5 && !tr.big ? "bush" : "round";
       return { ...renderTree(season, kind, (hsh >> 8) % 6, tr.big), i: tr.i, j: tr.j };
     });
-    const TREE_AT = { i: N - 6, j: N - 4 }; // 手前の真ん中(研究所にも森にも重ならない)
-    const fundTree = bigTree ? { ...renderTree(season, "round", 1, bigTree.size), ...TREE_AT } : null;
+    const fundTree = plaza ? { ...renderGuardian(bigTree, season), i: plaza.ci, j: plaza.cj, shut: renderGuardian(bigTree, season, true).cv } : null;
+    let treeScr = null; // ふき出しの位置(大樹の顔のあたり)
     let signSprite = null;
     if (unlocked >= 6) {
       const cv = document.createElement("canvas");
@@ -921,6 +937,7 @@ function RanchKairo({ stocks, quotes, onSelect, fundMonths = 0, onTree }) {
       plots.forEach((p) => { const ci = p.i0 + p.footTiles / 2, cj = p.j0 + p.footTiles / 2; sx += ox + isoX(ci, cj); sy += oy + isoY(ci, cj) - 30; });
       pan.x = sx / plots.size; pan.y = sy / plots.size;
     }
+    if (plaza) { pan.x = ox + isoX(plaza.ci, plaza.cj); pan.y = oy + isoY(plaza.ci, plaza.cj) - bigTree.height * 0.42; } // 大樹がまんなかに見える位置から始める
     const clampPan = () => {
       const z = zoomRef.current;
       // マップが画面より小さい向きは真ん中に固定(全体表示のとき)
@@ -1123,7 +1140,7 @@ function RanchKairo({ stocks, quotes, onSelect, fundMonths = 0, onTree }) {
         });
       });
       treeSprites.forEach((tr) => sprites.push({ depth: tr.i + tr.j, cv: tr.cv, ax: tr.anchorX, ay: tr.anchorY, wi: tr.i, wj: tr.j, kind: "tree" }));
-      if (fundTree) sprites.push({ depth: fundTree.i + fundTree.j, cv: fundTree.cv, ax: fundTree.anchorX, ay: fundTree.anchorY, wi: fundTree.i, wj: fundTree.j, kind: "fundtree" });
+      if (fundTree) sprites.push({ depth: fundTree.i + fundTree.j, cv: bigTree.has.face && !reduced && now % 4300 < 170 ? fundTree.shut : fundTree.cv, ax: fundTree.anchorX, ay: fundTree.anchorY, wi: fundTree.i, wj: fundTree.j, kind: "fundtree" });
       snowmen.forEach((m) => sprites.push({ depth: m.i + m.j, cv: m.cv, ax: m.anchorX, ay: m.anchorY, wi: m.i, wj: m.j, kind: "snowman" }));
       if (signSprite) sprites.push({ depth: signSprite.i + signSprite.j, cv: signSprite.cv, ax: signSprite.anchorX, ay: signSprite.anchorY, wi: signSprite.i, wj: signSprite.j, kind: "sign" });
       if (statueSprite) sprites.push({ depth: statueSprite.i + statueSprite.j, cv: statueSprite.cv, ax: statueSprite.anchorX, ay: statueSprite.anchorY, wi: statueSprite.i, wj: statueSprite.j, kind: "statue" });
@@ -1181,8 +1198,20 @@ function RanchKairo({ stocks, quotes, onSelect, fundMonths = 0, onTree }) {
           const dw = sp.cv.width * z, dh = sp.cv.height * z;
           ctx.drawImage(sp.cv, Math.round(scr.x - sp.ax * z), Math.round(scr.y - sp.ay * z), dw, dh);
           if (sp.kind === "fundtree") {
-            hitRects.unshift({ x: scr.x - sp.ax * z, y: scr.y - sp.ay * z, w: dw, h: dh, id: "__fundtree", low: true });
-            callouts.push({ x: scr.x, y: scr.y - sp.ay * z * 0.8, title: `積立の${bigTree.name}`, sub: `${monthsRef.current}か月`, accent: "#5eead4" });
+            const H = fundTree.H * z;
+            hitRects.unshift({ x: scr.x - H * 0.3, y: scr.y - H * 0.95, w: H * 0.6, h: H * 0.98, id: "__fundtree", low: true });
+            treeScr = { x: scr.x, y: scr.y - H * 0.42 };
+            callouts.push({ x: scr.x, y: scr.y - H * 0.97, title: "積立の大樹", sub: `${guardRef.current ? guardRef.current.months : 0}か月`, accent: "#5eead4" });
+            if (bigTree.has.brow && !reduced) for (let b = 0; b < 2; b++) { // まわりを飛ぶ小鳥
+              const t = now / 5200 + b * 0.47, a = t * Math.PI * 2, bx = scr.x + Math.cos(a) * H * 0.58, by = scr.y - H * 0.72 + Math.sin(a) * H * 0.13, u = Math.max(1, Math.round(z)), dir = -Math.sin(a) > 0 ? 1 : -1;
+              ctx.fillStyle = b ? "#ffffff" : "#6fb7f2"; ctx.fillRect(Math.round(bx) - 3 * u, Math.round(by), 6 * u, 3 * u); ctx.fillRect(Math.round(bx) + dir * 3 * u, Math.round(by) - 2 * u, 3 * u, 3 * u);
+              ctx.fillStyle = "#ff9d3d"; ctx.fillRect(Math.round(bx) + dir * 6 * u, Math.round(by) - u, 2 * u, u);
+              ctx.fillStyle = b ? "#d6e2ee" : "#3f86c4"; ctx.fillRect(Math.round(bx) - u, Math.round(by) - (Math.sin(now / 70 + b) > 0 ? 3 * u : -2 * u), 3 * u, 3 * u);
+            }
+            if (bigTree.has.light && phase !== "day") for (let b = 0; b < 9; b++) { // 夜の光の玉
+              const a = b * 2.4 + now / 7000, q = 0.25 + (b % 4) * 0.1, bx = scr.x + Math.cos(a) * H * q, by = scr.y - H * (0.2 + (b % 5) * 0.15) + Math.sin(now / 900 + b) * 6 * z, r = 7 * z;
+              const gl = ctx.createRadialGradient(bx, by, 0, bx, by, r); gl.addColorStop(0, "rgba(255,248,190,.95)"); gl.addColorStop(1, "rgba(255,230,120,0)"); ctx.fillStyle = gl; ctx.fillRect(bx - r, by - r, r * 2, r * 2);
+            }
           }
           if (sp.kind === "bld") {
             hitRects.push({ x: scr.x - sp.ax * z, y: scr.y - sp.ay * z, w: dw, h: dh, id: sp.id, low: true });
@@ -1326,7 +1355,7 @@ function RanchKairo({ stocks, quotes, onSelect, fundMonths = 0, onTree }) {
         ctx.globalAlpha = 1;
       }
       bubbles.forEach((bb) => {
-        const c = crit.get(bb.id);
+        const c = bb.id === "__fundtree" ? { scr: treeScr } : crit.get(bb.id);
         if (!c || !c.scr) return;
         ctx.font = "bold 11px 'Hiragino Kaku Gothic ProN', sans-serif";
         const tw2 = Math.min(170, ctx.measureText(bb.text).width) + 14;
@@ -1384,7 +1413,15 @@ function RanchKairo({ stocks, quotes, onSelect, fundMonths = 0, onTree }) {
       const hits = (canvas._hitRects || []).filter((h) => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h);
       if (hits.length > 0) {
         const top = hits.find((h) => !h.low) || hits[hits.length - 1];
-        if (top.id === "__fundtree") { if (onTreeRef.current) onTreeRef.current(); return; }
+        const tnow = performance.now();
+        if (top.id === "__fundtree") { // 1回目は大樹がひとこと、続けてもう一度で積立の画面へ
+          if (poke && poke.id === top.id && tnow - poke.at < 3500) { poke = null; if (onTreeRef.current) onTreeRef.current(); return; }
+          poke = { id: top.id, at: tnow }; canvas.dataset.poke = top.id; cry(8088);
+          const pool = guardianTalk(guardRef.current || bigTree, { funds: bigTree.regions.length });
+          for (let k = bubbles.length - 1; k >= 0; k--) if (bubbles[k].id === top.id) bubbles.splice(k, 1);
+          bubbles.push({ id: top.id, text: pool[Math.floor(Math.random() * pool.length)], until: tnow + 3400 });
+          return;
+        }
         const now = performance.now(), s = stocksRef.current.find((q) => q.id === top.id);
         // クリーチャーは1回目でふれあい、3.5秒以内にもう一度で詳細。研究所・森の札などは従来どおり1回で詳細
         if (!top.low && s && !(poke && poke.id === top.id && now - poke.at < 3500)) {
@@ -1482,7 +1519,7 @@ function DigestTicker({ items }) {
 
 /* ---- 牧場ビュー ---- */
 
-function RanchView({ stocks, activity, onSelect, quotes: quotesProp, fundMonths = 0, onTree }) {
+function RanchView({ stocks, activity, onSelect, quotes: quotesProp, guardian = null, onTree }) {
   const [fetched, setFetched] = useState({});
   const quotes = quotesProp || fetched;
   const phase = PHASE_INFO[dayPhase()];
@@ -1580,7 +1617,7 @@ function RanchView({ stocks, activity, onSelect, quotes: quotesProp, fundMonths 
           まだなかまがいません。図鑑で銘柄をゲットすると牧場に研究所が建ちます
         </div>
       ) : (
-        <RanchKairo stocks={stocks} quotes={quotes} onSelect={onSelect} fundMonths={fundMonths} onTree={onTree} />
+        <RanchKairo stocks={stocks} quotes={quotes} onSelect={onSelect} guardian={guardian} onTree={onTree} />
       )}
 
       {Object.keys(totals).length > 0 && (
