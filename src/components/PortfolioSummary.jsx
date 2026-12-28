@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Fit } from "./ui.jsx";
 import { fmtMoney, fmtPct } from "../lib/holdings.js";
 import { summarize } from "../lib/portfolio.js";
-import { daySummary, dayTotalJpy, fmtDayPct } from "../lib/daily.js";
+import { daySummary, dayTotalJpy, splitFresh, fmtDayPct } from "../lib/daily.js";
 import { useUsdJpy, sumJpy } from "../lib/fx.js";
 import { totalAssets } from "../lib/assets.js";
 import { Row, FoldBtn, MARKET, STOCKS, FUND, TOTAL, signCol } from "./parts.jsx";
@@ -40,6 +40,7 @@ export function PortfolioSummary({ stocks, quotes, onOpen, onOpenToday, fund, on
   const [open, setOpen] = useState(false); // くわしい内わけを開いているか
   const { list, missing, held } = summarize(stocks, quotes);
   const daySums = daySummary(stocks, quotes);
+  const old = new Set(splitFresh(daySums).stale.map((d) => d.currency)); // 新しい取引のない市場は、日付を添える
   const days = Object.fromEntries(daySums.map((d) => [d.currency, d]));
   // 円とドルの両方があるときだけ、参考レートで円にそろえた合計を出す(lib/fx.js)
   const both = list.some((c) => c.currency === "USD") && list.some((c) => c.currency === "JPY");
@@ -73,7 +74,7 @@ export function PortfolioSummary({ stocks, quotes, onOpen, onOpenToday, fund, on
       rows={[...list.map((c) => { const d = days[c.currency]; return { key: c.currency, cells: [
         { main: fmtMoney(c.value, c.currency), top: all || list.length > 1 ? MARKET[c.currency] : "", onClick: onOpen },
         { main: fmtMoney(c.pnl, c.currency, true), sub: fmtPct(c.pct), color: c.pnl >= 0 ? PLUS : MINUS, onClick: onOpen },
-        { main: d ? fmtMoney(d.pnl, c.currency, true) : "—", sub: d ? fmtDayPct(d.pct) : "", color: d && d.pnl < 0 ? MINUS : PLUS, onClick: onOpenToday },
+        { main: d ? fmtMoney(d.pnl, c.currency, true) : "—", sub: d ? `${fmtDayPct(d.pct)}${old.has(c.currency) ? `（${+d.date.slice(5, 7)}/${+d.date.slice(8, 10)}）` : ""}` : "", color: d && d.pnl < 0 ? MINUS : PLUS, onClick: onOpenToday },
       ] }; }), ...(fundRow ? [fundRow] : [])]} />
   );
   /* 開いたとき: 個別株の合計(日本株＋米国株) → 日本株 → 米国株 → 積立。
@@ -103,7 +104,7 @@ export function PortfolioSummary({ stocks, quotes, onOpen, onOpenToday, fund, on
       <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: comb || list.length ? -24 : 0 }}><FoldBtn open onClick={() => setOpen(false)} style={{ padding: "2px 0 6px 12px", position: "relative", zIndex: 1 }} /></div>
       {list.length === 0 && held > 0 && <div style={{ fontSize: 12, color: "#8088ad", marginTop: 4 }}>参考株価を取得中…</div>}
       {comb && block({ key: "stocks", label: STOCKS, value: comb.value, cur: "JPY", pnl: comb.pnl, pct: comb.pct, cost: comb.cost, first: true, onClick: onOpen, day: combDay && { ...combDay, label: "直近の増減" },
-        extra: <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 3, lineHeight: 1.6 }}>{MARKET.JPY}＋{MARKET.USD}・円換算{combDay ? `（${combDay.dates} の値動き）` : ""}。1ドル＝{fx.rate.toFixed(2)}円（{ymd(fx.date)} {fx.time}・遅延）で、取得額も今のレートで直した目安です</div> })}
+        extra: <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 3, lineHeight: 1.6 }}>{MARKET.JPY}＋{MARKET.USD}・円換算{combDay ? `（${combDay.dates} の値動き）` : ""}。{combDay && combDay.note ? `${combDay.note}。` : ""}1ドル＝{fx.rate.toFixed(2)}円（{ymd(fx.date)} {fx.time}・遅延）で、取得額も今のレートで直した目安です</div> })}
       {list.map((c, i) => { const d = days[c.currency]; return block({ key: c.currency, label: MARKET[c.currency] || c.currency, value: c.value, cur: c.currency, pnl: c.pnl, pct: c.pct, cost: c.cost, first: !comb && i === 0, onClick: onOpen, day: d && { ...d, label: dayLabel(d.date) }, extra: <>{c.build > 0 && <><Row label="うち⚖️信用の含み損益" color={signCol(c.mPnl)}>{fmtMoney(c.mPnl, c.currency, true)}</Row><Row label="⚖️信用の建玉（別）">{fmtMoney(c.build, c.currency)}</Row></>}{tug(c)}</> }); })}
       {all && block({ key: "fund", label: FUND, value: fund.value, cur: "JPY", pnl: fund.pnl, pct: fund.cost > 0 ? (fund.pnl / fund.cost) * 100 : 0, cost: fund.cost, first: !list.length, onClick: onOpenFund, day: { pnl: fund.dayPnl, pct: fd.pct, label: dayLabel(fund.date) } })}
       <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 8 }}>

@@ -2,7 +2,7 @@
    方針(CLAUDE.md): 事実だけ。お知らせは「あなたが決めたラインに届いた」「決算まであと○日」まで。売買を勧める言葉は書かない */
 import { holdingOf, stopLossStateOf, fmtMoney, fmtPct } from "./holdings.js";
 import { summarize } from "./portfolio.js";
-import { daySummary, fmtDayPct } from "./daily.js";
+import { daySummary, splitFresh, fmtDayPct } from "./daily.js";
 import { hasAim, aimStateOf } from "./aim.js";
 import { nextEarningsOf } from "./earnings.js";
 import { calcLevel, stageOf } from "./stock.js";
@@ -54,9 +54,10 @@ export function noticesOf(stocks, quotes, date) {
 const clip = (s) => { const c = [...String(s || "")]; return c.length > 8 ? `${c.slice(0, 7).join("")}…` : c.join(""); };
 
 /* 表示する数字。円とドルの両方があるときは参考レートで円に直して足す(レートが無ければ円のぶんだけと明記) */
+const FLAG = { JPY: "🇯🇵", USD: "🇺🇸" }; // 片方の市場だけの増減のときの印
 export function widgetData(stocks, quotes, rate, date, fund = null) {
   const { list, missing, held } = summarize(stocks, quotes);
-  const days = daySummary(stocks, quotes);
+  const { fresh: days, stale } = splitFresh(daySummary(stocks, quotes));
   const usd = list.some((c) => c.currency === "USD"), jpy = list.some((c) => c.currency === "JPY");
   const both = usd && jpy, cur = jpy ? "JPY" : usd ? "USD" : "JPY";
   const sum = (arr, k) => arr.reduce((a, c) => a + (c.currency === cur ? c[k] : both && rate && c.currency === "USD" ? c[k] * rate : 0), 0);
@@ -69,7 +70,7 @@ export function widgetData(stocks, quotes, rate, date, fund = null) {
   if (fund && fund.items.length) { // 🌳積立があれば、個別株＋積立の総資産(2026-12末・オーナー指定)
     const a = totalAssets({ stocks, quotes, fund, rate }), why = [a.noRate && "ドル株を除く", missing && `${missing}銘柄 未取得`, fund.noPrice.length && "積立は目安"].filter(Boolean);
     return { ...base, title: `総資産${why.length ? `（${why.join("・")}）` : ""}`, value: yen(a.value, "JPY"),
-      rows: [{ label: a.date && a.date !== date ? md(a.date) : "今日", main: yen(a.day, "JPY", true), pct: fmtDayPct(a.dayPct), color: signColor(a.day) }, { label: "含み損益", main: yen(a.pnl, "JPY", true), pct: fmtPct(a.pct), color: signColor(a.pnl) }],
+      rows: [{ label: `${a.date && a.date !== date ? md(a.date) : "今日"}${FLAG[a.dayOnly] || ""}`, main: yen(a.day, "JPY", true), pct: fmtDayPct(a.dayPct), color: signColor(a.day) }, { label: "含み損益", main: yen(a.pnl, "JPY", true), pct: fmtPct(a.pct), color: signColor(a.pnl) }],
       time: a.time ? `${a.date === date ? "" : `${md(a.date)} `}${a.time}` : a.date ? md(a.date) : "" };
   }
   if (!held || !list.length) return { ...base, value: held ? "取得できません" : "保有の記録なし", rows: [], time: "" };
@@ -80,7 +81,7 @@ export function widgetData(stocks, quotes, rate, date, fund = null) {
     ...base,
     value: yen(sum(list, "value"), cur),
     rows: [
-      ...(days.length ? [{ label: day, main: yen(dPnl, cur, true), pct: fmtDayPct(dBase ? (dPnl / dBase) * 100 : 0), color: signColor(dPnl) }] : []),
+      ...(days.length ? [{ label: `${day}${stale.length && days.length === 1 ? FLAG[days[0].currency] || "" : ""}`, main: yen(dPnl, cur, true), pct: fmtDayPct(dBase ? (dPnl / dBase) * 100 : 0), color: signColor(dPnl) }] : []),
       { label: "含み損益", main: yen(pnl, cur, true), pct: fmtPct(cost ? (pnl / cost) * 100 : 0), color: signColor(pnl) },
     ],
     time: last.time ? `${last.date === date ? "" : `${md(last.date)} `}${last.time}` : "", // 株価の時刻(米国株は現地の日付と時刻)

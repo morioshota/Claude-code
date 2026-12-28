@@ -8,7 +8,7 @@ import { SectionFx, PAGE_FX_RANK } from "./SectionFx.jsx";
 import { TYPES } from "../data/constants.js";
 import { rarityOf } from "../lib/stock.js";
 import { fetchHeldQuotes, holdingOf, fmtMoney, fmtPct } from "../lib/holdings.js";
-import { dayPnlOf, daySummary, dayTotalJpy, fmtDayPct } from "../lib/daily.js";
+import { dayPnlOf, daySummary, dayTotalJpy, staleNote, fmtDayPct } from "../lib/daily.js";
 import { useUsdJpy } from "../lib/fx.js";
 import { ymd } from "../lib/util.js";
 import { SmallBtn, FoldBtn, Row, signCol, MARKET, STOCKS, FUND } from "./parts.jsx";
@@ -124,9 +124,10 @@ export function DailyView({ stocks, onSelect, onQuotes, fund = null, onFund }) {
         {sums.length === 0 && held.length > 0 && <div style={{ fontSize: 12, color: "#8088ad", marginTop: 8 }}>{loading ? "株価を取得中…" : "株価を取得できませんでした"}</div>}
         {all && (<>
           <Fit max={25} style={{ fontFamily: mono, color: "#f2f4ff" }}>{`${fmtMoney(all.day, "JPY", true)}（${fmtDayPct(all.dayPct)}）`}</Fit>
-          <div style={{ fontSize: 10.5, color: "#8088ad", marginBottom: 5 }}>{[hasFund && all.dayIn ? "個別株＋積立の合計" : "個別株の合計", sums.length > 1 && (fx ? "円換算" : "ドルの株を除く")].filter(Boolean).join("・")}</div>
+          <div style={{ fontSize: 10.5, color: "#8088ad", marginBottom: 5 }}>{[all.dayOnly ? `${all.dayOnly === "JPY" ? "日本" : "米国"}株だけ` : hasFund && all.dayIn ? "個別株＋積立の合計" : "個別株の合計", sums.length > 1 && (fx ? "円換算" : "ドルの株を除く")].filter(Boolean).join("・")}</div>
           {sums.map((c) => <Row key={c.currency} label={`${MARKET[c.currency]}（${md(c.date)}）`} color={signCol(c.pnl)}>{`${fmtMoney(c.pnl, c.currency, true)}（${fmtDayPct(c.pct)}）`}</Row>)}
           {hasFund && <Row label={`${FUND}（${md(fund.date)}）`} color={signCol(fund.dayPnl)}>{`${fmtMoney(fund.dayPnl, "JPY", true)}（${fmtDayPct(fund.value > fund.dayPnl ? (fund.dayPnl / (fund.value - fund.dayPnl)) * 100 : 0)}）`}</Row>}
+          {all.stale.length > 0 && <div data-day-stale style={{ fontSize: 10.5, color: "#8088ad", marginTop: 3 }}>{staleNote(all.stale)}</div>}
           {hasFund && !all.dayIn && <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 3 }}>積立の新しい基準価額は夜に決まるため、まだ合計に入れていません</div>}
           {sums.length > 0 && <FoldBtn open={more} label="くわしく見る" onClick={() => setMore(!more)} />}
         </>)}
@@ -153,7 +154,7 @@ export function DailyView({ stocks, onSelect, onQuotes, fund = null, onFund }) {
                 {c.evenN > 0 && <span style={{ color: "#8b93b8" }}>±0 {c.evenN}{c.key === "fund" ? "本" : "銘柄"}</span>}
                 <span style={{ color: MINUS }}>− {fmtMoney(Math.abs(c.down), c.currency)}<span style={{ color: "#8b93b8" }}>（{c.downN}{c.key === "fund" ? "本" : "銘柄"}）</span></span>
               </div>
-              {c.key === "comb" && <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 4 }}>{MARKET.JPY}＋{MARKET.USD}（{c.dates} の値動き）。1ドル＝{fx.rate.toFixed(2)}円（{ymd(fx.date)} {fx.time}・遅延）で換算。為替の動きによる増減は入っていません</div>}
+              {c.key === "comb" && <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 4 }}>{MARKET.JPY}＋{MARKET.USD}（{c.dates} の値動き）。{c.note && `${c.note}。`}1ドル＝{fx.rate.toFixed(2)}円（{ymd(fx.date)} {fx.time}・遅延）で換算。為替の動きによる増減は入っていません</div>}
             </div>
           );
         })}</>}
@@ -195,7 +196,7 @@ export function DailyView({ stocks, onSelect, onQuotes, fund = null, onFund }) {
         株価はYahoo Financeの遅延データ、積立は公表された基準価額です{at ? `（最終取得 ${at.getHours()}:${String(at.getMinutes()).padStart(2, "0")}・表示中は3分ごとに更新）` : ""}。
         事実の表示で、良し悪しの判定や売買の推奨ではありません。
       </div>
-      <Help label="計算のしかた">今日の損益＝（最新値 − 前の取引日の終値）× 株数。その日に買い増し・一部売却した株は約定単価から数えます（📒売買の記録）。個別株の合計は、ドルの損益を参考レートで円に直して足した目安です（為替の動きによる増減は入りません）。日本と米国は取引の時間が違うので、日本の昼に見ると米国株は前の晩の値動きです。</Help>
+      <Help label="計算のしかた">今日の損益＝（最新値 − 前の取引日の終値）× 株数。その日に買い増し・一部売却した株は約定単価から数えます（📒売買の記録）。個別株の合計は、ドルの損益を参考レートで円に直して足した目安です（為替の動きによる増減は入りません）。日本と米国は取引の時間が違うので、日本の昼に見ると米国株は前の晩の値動きです。合計に入れるのは、いちばん新しい取引日とその前の日までの市場だけです。月曜の昼や連休明けは、休み前の米国株の増減を入れず、日本株だけになります。</Help>
     </div>
   );
 }

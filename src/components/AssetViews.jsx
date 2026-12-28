@@ -11,7 +11,7 @@ import { guardianFrom, guardianTalk, FRUIT_STEP } from "../lib/guardian.js";
 import { sceneUrl } from "../lib/scenery.js";
 import { seasonOf } from "./Ranch.jsx";
 import { fmtMoney, fmtPct, holdingOf } from "../lib/holdings.js";
-import { fmtDayPct } from "../lib/daily.js";
+import { fmtDayPct, staleNote } from "../lib/daily.js";
 import { useUsdJpy, sumJpy } from "../lib/fx.js";
 import { positionsOf, fetchCharts, buildHistory, firstHoldDate, rangeForSince, totalsOf } from "../lib/portfolio.js";
 import { totalAssets } from "../lib/assets.js";
@@ -120,7 +120,7 @@ export function TotalView({ stocks, quotes, fund, onFund }) {
         </div>
       </>) : <button onClick={onFund} style={{ ...btnStyle(MINT), marginTop: 10 }}>🌳 積立を登録する</button>}
       <div style={{ ...small, fontSize: 10.5, color: "#8088ad", marginTop: 8 }}>
-        株価は遅延データ、積立は最新の基準価額（毎日夜に決まります）{a.fund > 0 && !a.dayIn ? "。積立の今日のぶんはまだ入っていません" : ""}{usd && rate ? `。1ドル＝${rate.toFixed(2)}円の参考レートで換算` : ""}{a.noRate ? "。レートを取れないため、ドルの株は入っていません" : ""}{a.missing ? `。株価を取れない${a.missing}銘柄は入っていません` : ""}{a.stock.build > 0 ? `。信用で買った金額（建玉 ${yen(a.stock.build)}）は入れず、含み損益だけを足しています` : ""}
+        株価は遅延データ、積立は最新の基準価額（毎日夜に決まります）{a.stale.length ? `。今日の増減に、${staleNote(a.stale)}` : ""}{a.fund > 0 && !a.dayIn ? "。積立の今日のぶんはまだ入っていません" : ""}{usd && rate ? `。1ドル＝${rate.toFixed(2)}円の参考レートで換算` : ""}{a.noRate ? "。レートを取れないため、ドルの株は入っていません" : ""}{a.missing ? `。株価を取れない${a.missing}銘柄は入っていません` : ""}{a.stock.build > 0 ? `。信用で買った金額（建玉 ${yen(a.stock.build)}）は入れず、含み損益だけを足しています` : ""}
       </div>
     </Box>
     <Box title="📈 全体の推移" color={GOLD} extra={<Ranges value={range} onChange={setRange} />}>

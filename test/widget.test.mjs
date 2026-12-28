@@ -6,6 +6,7 @@ process.env.SYNC_SETUP_CODE = "x";
 const { default: sync, __setRedis } = await import("../api/sync.js");
 const { default: widget } = await import("../api/widget.js");
 const { widgetData, noticesOf, mascotOf } = await import("../src/lib/widgetData.js");
+const { daySummary, dayTotalJpy } = await import("../src/lib/daily.js");
 const { widgetScript } = await import("../src/lib/widgetScript.js");
 
 const redis = mockRedis(); __setRedis(redis);
@@ -58,6 +59,15 @@ await t("数字: 円とドル・レートなし・株価の未取得・前の取
   const old = widgetData(S, Q, 150, "2026-12-26"); assert.equal(old.rows[0].label, "12/24"); assert.equal(old.time, "12/24 15:30");
   assert.equal(widgetData([st("a")], { a: q(900, 950) }, null, D).rows[0].main, "-¥5,000");
   assert.equal(widgetData([st("w", { status: "watch" })], {}, null, D).value, "保有の記録なし");
+});
+await t("今日の合計: 前の晩までの市場だけ。月曜の昼と連休明けは日本株だけ・土日は両方の金曜・日本が休みなら米国だけ", async () => {
+  const S = [st("a"), st("b", { shares: 1, avgPrice: 100 })], Q = (j, u) => ({ a: q(1100, 1050, "JPY", j), b: q(90, 100, "USD", u) }), both = 5000 - 10 * 150, fund = { items: [{}], value: 500000, cost: 400000, pnl: 100000, dayPnl: 5000, date: "2026-12-10", noPrice: [] };
+  for (const [name, j, u, now, label, want] of [["金曜の昼", "2026-12-18", "2026-12-17", "2026-12-18", "今日", both], ["土曜", "2026-12-18", "2026-12-18", "2026-12-19", "12/18", both], ["月曜の昼", "2026-12-21", "2026-12-18", "2026-12-21", "今日🇯🇵", 5000], ["月曜の夜", "2026-12-21", "2026-12-21", "2026-12-21", "今日", both],
+    ["クリスマス明け", "2026-12-28", "2026-12-24", "2026-12-28", "今日🇯🇵", 5000], ["日本が連休", "2026-12-30", "2027-01-04", "2027-01-04", "今日🇺🇸", -1500]]) {
+    for (const f of [null, fund]) { const r = widgetData(S, Q(j, u), 150, now, f).rows[0]; assert.deepEqual([r.label, Number(r.main.replace(/[^\d-]/g, ""))], [label, want], name); }
+    const sums = daySummary(S, Q(j, u)), c = dayTotalJpy(sums, 150); assert.equal(c.pnl, want, name); assert.equal(c.value, 110000 + 90 * 150); assert.equal(!!c.note, label.length > 5 || /🇯🇵|🇺🇸/u.test(label), name);
+  }
+  assert.match(dayTotalJpy(daySummary(S, Q("2026-12-28", "2026-12-24")), 150).note, /^米国株は新しい取引がないため、合計に入れていません（最後は12\/24）$/);
 });
 await t("積立があれば総資産。基準価額が株の取引日に追いつくまでは、今日のぶんに入れない", async () => {
   const fund = (date) => ({ items: [{}], value: 500000, cost: 400000, pnl: 100000, dayPnl: 5000, date, noPrice: [] }), Q = { a: q(1100, 1050) };
