@@ -9,10 +9,10 @@ export function totalAssets({ stocks, quotes, fund, rate }) {
   const { list, missing, held } = summarize(stocks, quotes), days = daySummary(stocks, quotes), { fresh, stale } = splitFresh(days);
   const usd = list.some((c) => c.currency === "USD"), noRate = usd && !rate;
   const sum = (arr, k) => arr.reduce((a, c) => a + (c.currency === "USD" ? (rate ? c[k] * rate : 0) : c[k]), 0);
-  const last = days.reduce((a, d) => (d.date > a.date || (d.date === a.date && d.time > a.time) ? d : a), { date: "", time: "" });
+  const last = days.reduce((a, d) => ({ date: d.date > a.date ? d.date : a.date, jst: d.jst > a.jst ? d.jst : a.jst }), { date: "", jst: "" }); // date=いちばん新しい取引日 / jst=いちばん新しい株価の日本時間
   const stock = { value: sum(list, "value"), cost: sum(list, "cost"), pnl: sum(list, "pnl"), day: sum(fresh, "pnl"), base: sum(fresh, "base"), costBase: sum(list, "base"), build: sum(list, "build"), mPnl: sum(list, "mPnl") };
   const f = fund && fund.items.length ? fund : null, dayIn = !!f && !!f.date && f.date >= last.date;
   const value = stock.value + (f ? f.value : 0), cost = stock.cost + (f ? f.cost : 0), pnl = stock.pnl + (f ? f.pnl : 0);
   const day = stock.day + (dayIn ? f.dayPnl : 0), base = stock.base + (dayIn ? f.value - f.dayPnl : 0);
-  return { value, cost, pnl, pct: stock.build + cost > 0 ? (pnl / (stock.build + cost)) * 100 : 0, day, dayPct: base > 0 ? (day / base) * 100 : 0, dayIn, stale, dayOnly: stale.length && fresh.length === 1 && !dayIn ? fresh[0].currency : "", date: last.date || (f ? f.date : ""), time: last.time, stock, fund: f ? f.value : 0, missing, held, noRate, any: list.length > 0 || !!f };
+  return { value, cost, pnl, pct: stock.build + cost > 0 ? (pnl / (stock.build + cost)) * 100 : 0, day, dayPct: base > 0 ? (day / base) * 100 : 0, dayIn, stale, dayOnly: stale.length && fresh.length === 1 && !dayIn ? fresh[0].currency : "", date: last.date || (f ? f.date : ""), jst: last.jst, stock, fund: f ? f.value : 0, missing, held, noRate, any: list.length > 0 || !!f };
 }

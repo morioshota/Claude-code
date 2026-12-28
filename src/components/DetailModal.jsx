@@ -22,7 +22,7 @@ import { currentEvoOf } from "../lib/reborn.js";
 import { sfx } from "../lib/sound.js";
 import { sceneUrl } from "../lib/scenery.js";
 import { SectionFx } from "./SectionFx.jsx";
-import { fetchQuote } from "../lib/quotes.js";
+import { fetchQuote, jstOf, jstText } from "../lib/quotes.js";
 import {
   holdingOf, pnlOf, moodOf, fmtMoney, fmtPct,
   stopLossRuleOf, stopLossStateOf, marginToStopLoss,
@@ -48,8 +48,7 @@ function QuoteRow({ stock, compact }) {
   const mood = moodOf(pnl);
   if (!quote && !holding) return null;
 
-  const d = (quote?.date || "").slice(5).replace("-", "/");
-  const t = (quote?.time || "").slice(0, 5);
+  const at = jstText(jstOf(quote)), jp = quote && quote.currency !== "JPY" ? "時刻は日本時間・" : ""; // 米国株も日本時間で
   const cur = quote?.currency || "JPY";
   const tile = { background: "rgba(10,13,28,.55)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 10, padding: "7px 4px 6px", textAlign: "center", minWidth: 0 };
   const cap = { fontSize: 10.5, color: "#aab2d5" }, val = { fontWeight: 800, color: "#f2f4ff" }, small = { color: "#aab2d5" };
@@ -65,7 +64,7 @@ function QuoteRow({ stock, compact }) {
           {quote && box("参考株価", fmtMoney(quote.close, cur))}
           {pnl && box("含み損益（取得額比）", `${fmtMoney(pnl.pnl, pnl.currency, true)}（${fmtPct(pnl.pct)}）`)}
         </div>
-        {quote && <div style={{ fontSize: 10.5, color: "#8b93b8", marginTop: 4, textAlign: "center" }}>{d} {t}・{quote.source}・売買判断には使用しないでください</div>}
+        {quote && <div style={{ fontSize: 10.5, color: "#8b93b8", marginTop: 4, textAlign: "center" }}>{at}・{jp}{quote.source}・売買判断には使用しないでください</div>}
         {(st === "over" || st === "near") && <StopLossRow stock={stock} quote={quote} />}
       </div>
     );
@@ -73,13 +72,13 @@ function QuoteRow({ stock, compact }) {
   return (
     <div style={{ marginTop: 12 }}>
       <div style={{ display: "grid", gridTemplateColumns: pnl ? "minmax(0,.9fr) minmax(0,1.05fr) minmax(0,1.05fr)" : "minmax(0,1fr)", gap: 7 }}>
-        {quote && box("参考株価", fmtMoney(quote.close, cur), holding && `平均 ${fmtMoney(holding.avg, cur)}`, `${d} ${t}`)}
+        {quote && box("参考株価", fmtMoney(quote.close, cur), holding && `平均 ${fmtMoney(holding.avg, cur)}`, at)}
         {pnl && !holding.spot && box("⚖️ 信用の建玉", fmtMoney(pnl.margin.build, pnl.currency), `${holding.shares.toLocaleString()}株`, "総資産には損益だけ")}
         {pnl && holding.spot && box(holding.margin ? "評価額（現物）" : "評価額", fmtMoney(pnl.spotValue, pnl.currency), `${holding.spot.shares.toLocaleString()}株`, holding.margin ? `⚖️ 信用 ${holding.margin.shares.toLocaleString()}株` : `取得額 ${fmtMoney(pnl.cost, pnl.currency)}`)}
         {pnl && box("含み損益", fmtMoney(pnl.pnl, pnl.currency, true), `取得額比 ${fmtPct(pnl.pct)}`, mood && `${mood.icon}${mood.label}`)}
       </div>
       {holding && !pnl && <div style={{ ...small, fontSize: 10.5, marginTop: 4, textAlign: "center" }}>保有 {holding.shares.toLocaleString()}株・平均 {fmtMoney(holding.avg, cur)}</div>}
-      {quote && <div style={{ fontSize: 10.5, color: "#8b93b8", marginTop: 4, textAlign: "center" }}>{quote.source}・売買判断には使用しないでください</div>}
+      {quote && <div style={{ fontSize: 10.5, color: "#8b93b8", marginTop: 4, textAlign: "center" }}>{jp}{quote.source}・売買判断には使用しないでください</div>}
       <StopLossRow stock={stock} quote={quote} />
     </div>
   );

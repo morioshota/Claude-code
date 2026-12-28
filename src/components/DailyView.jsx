@@ -13,6 +13,7 @@ import { useUsdJpy } from "../lib/fx.js";
 import { ymd } from "../lib/util.js";
 import { SmallBtn, FoldBtn, Row, signCol, MARKET, STOCKS, FUND } from "./parts.jsx";
 import { totalAssets } from "../lib/assets.js";
+import { quoteAtText } from "../lib/quotes.js";
 
 // 枠の光の色(今日のタブ)。銘柄ごとの行は、その銘柄のタイプ色と研究ステージで光る
 const FX_COL = "#ffd166";
@@ -136,7 +137,7 @@ export function DailyView({ stocks, onSelect, onQuotes, fund = null, onFund }) {
           return (
             <div key={c.key} data-day-total={c.key} style={i || all ? { marginTop: 10, paddingTop: 9, borderTop: "1px dashed #2a3050" } : { marginTop: 10 }}>
               <div style={{ fontSize: 12, color: "#8b93b8" }}>
-                <b style={{ color: "#c7cdec" }}>{c.label}</b>　{c.key === "comb" ? `${c.n}銘柄・円換算` : c.key === "fund" ? `${c.n}本・${md(c.date)} の基準価額` : `${c.n}銘柄・${md(c.date)} ${c.time} 時点`}
+                <b style={{ color: "#c7cdec" }}>{c.label}</b>　{c.key === "comb" ? `${c.n}銘柄・円換算` : c.key === "fund" ? `${c.n}本・${md(c.date)} の基準価額` : `${c.n}銘柄・${quoteAtText(c)}`}
               </div>
               <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: "0 12px" }}>
                 <span style={{ fontFamily: mono, fontSize: 22, color: "#f2f4ff", fontVariantNumeric: "tabular-nums" }}>{fmtMoney(c.pnl, c.currency, true)}</span>

@@ -7,6 +7,7 @@ const { default: sync, __setRedis } = await import("../api/sync.js");
 const { default: widget } = await import("../api/widget.js");
 const { widgetData, noticesOf, mascotOf } = await import("../src/lib/widgetData.js");
 const { daySummary, dayTotalJpy } = await import("../src/lib/daily.js");
+const { quoteAtText } = await import("../src/lib/quotes.js");
 const { widgetScript } = await import("../src/lib/widgetScript.js");
 
 const redis = mockRedis(); __setRedis(redis);
@@ -59,6 +60,14 @@ await t("数字: 円とドル・レートなし・株価の未取得・前の取
   const old = widgetData(S, Q, 150, "2026-12-26"); assert.equal(old.rows[0].label, "12/24"); assert.equal(old.time, "12/24 15:30");
   assert.equal(widgetData([st("a")], { a: q(900, 950) }, null, D).rows[0].main, "-¥5,000");
   assert.equal(widgetData([st("w", { status: "watch" })], {}, null, D).value, "保有の記録なし");
+});
+await t("時刻は日本時間。日本と米国で新しいほうを出し、取引日の判定は現地の日付のまま", async () => {
+  const S = [st("a"), st("b", { shares: 1, avgPrice: 100 })], Q = { a: { ...q(1100, 1050, "JPY", "2026-12-28"), jst: "2026-12-28 15:30" }, b: { ...q(90, 100, "USD", "2026-12-28"), time: "09:49:00", jst: "2026-12-28 23:49" } };
+  assert.equal(widgetData(S, Q, 150, "2026-12-28").time, "23:49");
+  Q.b = { ...Q.b, time: "16:00:00", jst: "2026-12-29 06:00" }; const d = widgetData(S, Q, 150, "2026-12-29"); assert.deepEqual([d.time, d.rows[0].label], ["06:00", "12/28"]);
+  const us = daySummary(S, Q).find((c) => c.currency === "USD"), jp = daySummary(S, Q).find((c) => c.currency === "JPY"); assert.equal(quoteAtText(us), "12/28 の取引・日本時間 12/29 06:00 時点"); assert.equal(quoteAtText({ ...us, jst: "2026-12-28 23:49" }), "日本時間 12/28 23:49 時点"); assert.equal(quoteAtText(jp), "12/28 15:30 時点");
+  const { quoteOf } = await import("../api/quote.js"), old = globalThis.fetch; globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ chart: { result: [{ meta: { regularMarketPrice: 1, chartPreviousClose: 1, currency: "USD", regularMarketTime: Date.parse("2026-12-28T21:00:00Z") / 1000, gmtoffset: -18000 } }] } }) });
+  const r = (await quoteOf("VOO")).body; globalThis.fetch = old; assert.deepEqual([r.date, r.time.slice(0, 5), r.jst], ["2026-12-28", "16:00", "2026-12-29 06:00"]);
 });
 await t("今日の合計: 前の晩までの市場だけ。月曜の昼と連休明けは日本株だけ・土日は両方の金曜・日本が休みなら米国だけ", async () => {
   const S = [st("a"), st("b", { shares: 1, avgPrice: 100 })], Q = (j, u) => ({ a: q(1100, 1050, "JPY", j), b: q(90, 100, "USD", u) }), both = 5000 - 10 * 150, fund = { items: [{}], value: 500000, cost: 400000, pnl: 100000, dayPnl: 5000, date: "2026-12-10", noPrice: [] };

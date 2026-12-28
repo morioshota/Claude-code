@@ -53,7 +53,8 @@ export async function quoteOf(symbol) {
       return { status: 404, body: { error: "この銘柄の株価データが見つかりません", symbol } };
     }
 
-    const { date, time } = localDateTime(meta.regularMarketTime || Math.floor(Date.now() / 1000), meta.gmtoffset);
+    const at = meta.regularMarketTime || Math.floor(Date.now() / 1000);
+    const { date, time } = localDateTime(at, meta.gmtoffset), jst = localDateTime(at, 9 * 3600);
     return { status: 200, body: {
       symbol: meta.symbol || symbol,
       close: price,
@@ -62,6 +63,7 @@ export async function quoteOf(symbol) {
       currency: meta.currency || (symbol.endsWith(".T") ? "JPY" : "USD"),
       date,
       time,
+      jst: `${jst.date} ${jst.time.slice(0, 5)}`, // 画面に出す時刻(日本時間)。date/time は取引所の現地=取引日の判定に使う
       source: "Yahoo Finance（遅延）",
     } };
   } catch (e) {

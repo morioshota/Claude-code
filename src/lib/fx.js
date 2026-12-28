@@ -3,14 +3,14 @@
    ⚠ 取得額・確定した損益も「今のレート」で換算するので、取得したときのレートとは違う＝あくまで参考の目安。画面にそう書くこと。
    レートが取れなければ合計は出さない(通貨ごとの表示はそのまま) */
 import { useEffect, useState } from "react";
-import { fetchSymbol } from "./quotes.js";
+import { fetchSymbol, jstOf } from "./quotes.js";
 
 export const fetchUsdJpy = async (opts) => {
   const q = await fetchSymbol("JPY=X", opts);
-  return q && q.close > 50 && q.close < 500 ? { rate: q.close, date: q.date, time: q.time } : null; // おかしな値は使わない
+  return q && q.close > 50 && q.close < 500 ? { rate: q.close, date: jstOf(q).slice(0, 10), time: jstOf(q).slice(11) } : null; // おかしな値は使わない
 };
 
-/* 画面で使う: { rate, date, time } か null */
+/* 画面で使う: { rate, date, time } か null。日時は日本時間 */
 export function useUsdJpy(enabled = true) {
   const [fx, setFx] = useState(null);
   useEffect(() => {

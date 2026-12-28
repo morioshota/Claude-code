@@ -53,3 +53,11 @@ export const fetchSymbol = async (symbol, { force = false } = {}) => {
   }
   return quote;
 };
+
+/* 画面に出す日時は日本時間(2026-12末・オーナー要望)。date=取引所の現地の取引日、jst="YYYY-MM-DD HH:MM"。
+   jst の無い前の版の控えは、現地の日時のまま */
+export const jstOf = (q) => (q && (q.jst || (q.date ? `${q.date} ${String(q.time || "").slice(0, 5)}`.trim() : ""))) || "";
+const md = (d) => (d ? `${+d.slice(5, 7)}/${+d.slice(8, 10)}` : "");
+export const jstText = (jst) => (jst ? `${md(jst)} ${jst.slice(11)}`.trim() : "");
+/* 「12/28 15:30 時点」/ 米国株は「日本時間 12/28 23:49 時点」。日付をまたいだら「12/28 の取引・日本時間 12/29 06:00 時点」 */
+export const quoteAtText = ({ currency, date, jst }) => (currency === "JPY" || !jst ? `${jstText(jst) || md(date)} 時点` : `${jst.slice(0, 10) !== date ? `${md(date)} の取引・` : ""}日本時間 ${jstText(jst)} 時点`);
