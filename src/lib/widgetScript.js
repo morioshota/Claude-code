@@ -1,5 +1,5 @@
 /* 📱 Scriptable(無料アプリ)に貼るウィジェットのコード。☁️同期の画面で、鍵を埋めこんで渡す。
-   数字・お知らせ・絵はすべて api/widget.js が作るので、見た目の中身を変えても貼り直しは要らないことが多い */
+   数字・お知らせ・絵・並べ方(lines)はすべて api/widget.js が作るので、中身や配置を変えても貼り直しは要らない */
 export const widgetScript = (origin, key) => `// 銘柄図鑑 KABU DEX ウィジェット（中サイズ用）
 // この中の KEY は「見るだけの鍵」です。人に渡さないでください
 const URL_BASE = ${JSON.stringify(origin)};
@@ -16,7 +16,7 @@ try {
   if (req.response.statusCode === 200) { data = got; fm.writeString(cache, JSON.stringify(got)); }
   else note = got.error || "読み込めませんでした";
 } catch (e) { note = "通信できませんでした"; }
-if (!data && fm.fileExists(cache)) { try { data = JSON.parse(fm.readString(cache)); } catch (e) {} }
+if (!data && fm.fileExists(cache)) { try { const old = JSON.parse(fm.readString(cache)); if (old.lines) data = old; } catch (e) {} }
 
 const w = new ListWidget();
 w.url = URL_BASE;
@@ -38,37 +38,27 @@ if (!data) {
   w.backgroundImage = Image.fromData(Data.fromBase64String(data.bg));
   w.setPadding(13, 17, 12, 14);
   const row = w.addStack();
-  row.topAlignContent();
   const left = row.addStack();
   left.layoutVertically();
-  left.size = new Size(208, 0);
-  text(left, data.title, Font.mediumSystemFont(11), "#a3abcf");
-  text(left, data.value, Font.boldSystemFont(28), "#f2f4ff");
-  left.addSpacer();
-  for (const r of data.rows) {
+  left.size = new Size(212, 0);
+  // 並べ方はサーバーが決める（data.lines）。配置を変えても、このコードの貼り直しはいりません
+  let warned = !note;
+  for (const l of data.lines) {
+    if (!l.cells) { if (l.gap === null) left.addSpacer(); else left.addSpacer(l.gap); continue; }
     const line = left.addStack();
     line.centerAlignContent();
-    const label = line.addStack();
-    label.size = new Size(56, 0);
-    text(label, r.label, Font.mediumSystemFont(12), "#a3abcf");
-    label.addSpacer();
-    text(line, r.main, Font.boldSystemFont(13), r.color);
-    line.addSpacer(5);
-    text(line, r.pct, Font.mediumSystemFont(11), r.color);
+    l.cells.forEach((c, i) => {
+      if (i && !l.cells[i - 1].width) line.addSpacer(l.space || 5);
+      let box = line;
+      if (c.width) { box = line.addStack(); box.size = new Size(c.width, 0); }
+      const head = !warned && (c.time || !data.lines.some((x) => x.cells && x.cells.some((y) => y.time))) ? "⚠️ 前回 " : "";
+      if (head) warned = true;
+      text(box, head + c.t, c.bold ? Font.boldSystemFont(c.size) : Font.mediumSystemFont(c.size), c.color);
+      if (c.width) box.addSpacer();
+    });
     line.addSpacer();
-    left.addSpacer(2);
   }
-  left.addSpacer();
-  const news = left.addStack();
-  data.notices.forEach((n, i) => {
-    if (i) news.addSpacer(9);
-    text(news, n.text, Font.mediumSystemFont(11), n.color);
-  });
-  news.addSpacer();
   row.addSpacer();
-  const time = text(row, (note ? "⚠️ 前回 " : data.time ? "遅延 " : "") + data.time, Font.mediumSystemFont(10), "#dfe4ff");
-  time.shadowColor = new Color("#000000", 0.7);
-  time.shadowRadius = 2;
 }
 Script.setWidget(w);
 if (!config.runsInWidget) await w.presentMedium();

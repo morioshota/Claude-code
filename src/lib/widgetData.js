@@ -88,3 +88,18 @@ export function widgetData(stocks, quotes, rate, date, fund = null) {
     time: last.jst ? clock(last.jst, date) : "", // いちばん新しい株価の時刻(日本時間)
   };
 }
+
+/* 配置(2026-12末・オーナー要望「時刻は背景に重ならない左上へ」)。lines=左側に上から並べるもの。貼ってあるコードは並べるだけなので、ここを変えれば貼り直さずに配置も変わる
+   1行={cells:[{t, size, color, bold?, width?, time?}], space?} / 余白={gap: 点数 | null(のびる余白)}。time=通信できず前回の内容を出すとき、コードが「⚠️ 前回」を付ける所
+   title/time は、lines を知らない前のコード用(右上の時刻をやめて「総資産　遅延 09:50」にまとめる) */
+const INK = "#f2f4ff", SUB = "#a3abcf";
+export function widgetLayout(d) {
+  const at = d.time ? `遅延 ${d.time}` : "", big = (t) => ({ cells: [{ t, size: 27, bold: true, color: INK }] });
+  const lines = [
+    ...(at ? [{ cells: [{ t: at, size: 10, color: SUB, time: true }] }, { gap: 5 }] : []),
+    { cells: [{ t: d.title, size: 11, color: SUB }] }, big(d.value), { gap: null },
+    ...d.rows.flatMap((r) => [{ space: 5, cells: [{ t: r.label, size: 12, color: SUB, width: 56 }, { t: r.main, size: 13, bold: true, color: r.color }, { t: r.pct, size: 11, color: r.color }] }, { gap: 2 }]),
+    { gap: null }, { space: 9, cells: d.notices.map((n) => ({ t: n.text, size: 11, color: n.color })) },
+  ];
+  return { ...d, title: at ? `${d.title}　${at}` : d.title, time: "", lines };
+}

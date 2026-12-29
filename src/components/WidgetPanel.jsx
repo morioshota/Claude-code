@@ -48,6 +48,7 @@ export function WidgetPanel() {
             <li>ホーム画面を長押し →「編集」→「ウィジェットを追加」→ Scriptable の<b>中サイズ（横長）</b></li>
             <li>置いたウィジェットを長押し →「ウィジェットを編集」→ Script で貼り付けたものを選ぶ</li>
           </ol>
+          <div style={{ ...small, marginTop: 6 }}><b>もうウィジェットを置いてある場合</b>：Scriptable で前のコードを開き、中身を全部消してから貼り付けて「Done」。置き直しはいりません。</div>
           <div style={{ ...small, color: "#fcd34d", marginTop: 6 }}>コードには鍵が入っています。人に渡さないでください。この画面を閉じると、同じコードはもう出せません（作り直しはできます）。</div>
         </>
       )}

@@ -5,7 +5,7 @@ import { mockRedis } from "./sync-mock.mjs";
 process.env.SYNC_SETUP_CODE = "x";
 const { default: sync, __setRedis } = await import("../api/sync.js");
 const { default: widget } = await import("../api/widget.js");
-const { widgetData, noticesOf, mascotOf } = await import("../src/lib/widgetData.js");
+const { widgetData, widgetLayout, noticesOf, mascotOf } = await import("../src/lib/widgetData.js");
 const { daySummary, dayTotalJpy } = await import("../src/lib/daily.js");
 const { quoteAtText } = await import("../src/lib/quotes.js");
 const { widgetScript } = await import("../src/lib/widgetScript.js");
@@ -95,6 +95,13 @@ await t("日替わりの1匹: その日のうちは同じ・次の日は交代�
   const S = [st("a", { code: "1301" }), st("b", { code: "1302" }), st("s", { code: "1303", special: "x" })];
   assert.equal(mascotOf(S, D).id, mascotOf(S, D).id);
   assert.deepEqual([...new Set(["2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27"].map((d) => mascotOf(S, d).id))].sort(), ["a", "b"]);
+});
+await t("配置: 時刻は左上の1行目・右上には出さない・前のコード用の項目も残す", () => {
+  const d = widgetData([st("a")], { a: q(1100, 1050) }, null, D), l = widgetLayout(d), c = l.lines.filter((x) => x.cells);
+  assert.deepEqual([l.time, l.title, l.value, l.rows], ["", `${d.title}　遅延 ${d.time}`, d.value, d.rows]);
+  assert.equal(c[0].cells[0].t, `遅延 ${d.time}`); assert.ok(c[0].cells[0].time); assert.equal(c[1].cells[0].t, d.title); assert.equal(c[2].cells[0].t, d.value);
+  assert.deepEqual(c.at(-1).cells.map((x) => x.t), d.notices.map((n) => n.text));
+  const none = widgetLayout(widgetData([], {}, null, D)); assert.ok(!none.lines.some((x) => x.cells?.some((y) => y.time))); assert.doesNotMatch(none.title, /遅延/);
 });
 await t("コード: 文法が正しい", () => { new (Object.getPrototypeOf(async () => {}).constructor)(widgetScript("https://example.com", "kdw_a")); });
 console.log(`${n}件 OK`);

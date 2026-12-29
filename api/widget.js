@@ -9,7 +9,7 @@
 import { R, widgetKeyOk } from "./sync.js";
 import { quoteOf } from "./quote.js";
 import { symbolFor } from "../src/lib/quotes.js";
-import { widgetTargets, widgetData, mascotOf } from "../src/lib/widgetData.js";
+import { widgetTargets, widgetData, widgetLayout, mascotOf } from "../src/lib/widgetData.js";
 import { widgetArt } from "../src/lib/widgetArt.js";
 import { fundPrices } from "./fund.js";
 import { fundSummary, normFunds, hasFunds } from "../src/lib/funds.js";
@@ -45,7 +45,7 @@ export default async function handler(req, res) {
     targets.forEach((s, i) => { if (bySymbol[symbols[i]]) quotes[s.id] = bySymbol[symbols[i]]; });
     const rate = fx && fx.close > 50 && fx.close < 500 ? fx.close : null;
 
-    return send(res, 200, { ...widgetData(doc.stocks, quotes, rate, date, F ? fundSummary(F, px, date) : null), bg: widgetArt(mascotOf(doc.stocks, date), phaseOfHour(hour)).toString("base64") });
+    return send(res, 200, { ...widgetLayout(widgetData(doc.stocks, quotes, rate, date, F ? fundSummary(F, px, date) : null)), bg: widgetArt(mascotOf(doc.stocks, date), phaseOfHour(hour)).toString("base64") });
   } catch (e) {
     return send(res, 500, { error: "ウィジェットのデータを作れませんでした" });
   }
