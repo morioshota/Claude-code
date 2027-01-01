@@ -29,7 +29,7 @@ await runAll([
     assert.match(await card.locator('[data-total-dividend="JPY"]').innerText(), /1,234/);
     assert.match(await card.innerText(), /\+?6,234円/); // 含み損益5,000円＋配当
     await card.getByRole("button", { name: "年ごとの配当" }).click();
-    assert.match(await card.innerText(), /2026年・円（1回）/);
+    assert.match(await card.innerText(), /2026年・日本株（1回）/);
     assert.deepEqual(page.errors, []);
   }],
   ["1株配当から税引き後を計算できる(特定口座/NISA)", async () => {

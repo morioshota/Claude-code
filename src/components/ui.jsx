@@ -392,7 +392,7 @@ const emOf = (t, mono) => [...String(t)].reduce((a, c) => a + (!mono && /[,.:]/.
 function Fit({ children, max = 15, style }) {
   const t = Array.isArray(children) ? children.join("") : String(children ?? "");
   return (
-    <span data-fit style={{ display: "block", containerType: "inline-size", minWidth: 0 }}>
+    <span data-fit style={{ display: "block", containerType: "inline-size", minWidth: 0, height: Math.round(max * 1.45), lineHeight: `${Math.round(max * 1.45)}px` /* 円とドルで使う字が変わっても、行の高さを変えない */ }}>
       <span style={{ ...style, display: "inline-block", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", fontSize: `min(${max}px, calc(100cqw / ${Math.max(1, emOf(t, /mono/.test((style && style.fontFamily) || ""))).toFixed(2)}))` }}>{t}</span>
     </span>
   );

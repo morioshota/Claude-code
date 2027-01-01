@@ -654,6 +654,9 @@ export default function KabuDex() {
     <div style={pageStyle}>
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=DotGothic16&display=swap');
+        /* 🇺🇸米国株のドル⇄円。同じ動きを2つ用意し、押すたびに入れ替えて毎回かかるようにする */
+        @keyframes kzCur1 { from{opacity:.08} to{opacity:1} } @keyframes kzCur2 { from{opacity:.08} to{opacity:1} }
+        .kzCurA { animation: kzCur1 .28s ease-out } .kzCurB { animation: kzCur2 .28s ease-out }
         @keyframes kzBounce { 0%{transform:scale(1)} 30%{transform:scale(1.35) rotate(-8deg)} 60%{transform:scale(.95)} 100%{transform:scale(1)} }
         @keyframes kzRise { 0%{opacity:0; transform:translate(-50%,10px)} 20%{opacity:1} 80%{opacity:1} 100%{opacity:0; transform:translate(-50%,-14px)} }
         @keyframes kzPop { 0%{opacity:0; transform:translate(-50%,-50%) scale(.6)} 40%{opacity:1; transform:translate(-50%,-50%) scale(1.08)} 70%{transform:translate(-50%,-50%) scale(1)} 100%{opacity:0; transform:translate(-50%,-50%) scale(1)} }

@@ -30,6 +30,18 @@ await runAll([
     await openTab(page, "分析"); await page.locator('[data-asset-tab="all"]').click(); await page.getByText(/今日の増減に、日本株は新しい取引がないため[\s\S]*積立は新しい基準価額がないため/).first().waitFor(); assert.ok(await overflowX(page) <= 0);
     assert.deepEqual(page.errors, []);
   }],
+  ...[320, 393].map((width) => [`米国株のドル⇄円: どの画面でもその場で切り替わり、枠の高さもスクロールも動かない（幅${width}）`, async () => {
+    const page = await openApp({ stocks: [makeStock(0, { name: "日本の会社" }), makeStock(1, { name: "米国の会社", code: "VOO", shares: 10, avgPrice: 900 })], width });
+    const btn = (box) => page.locator(`${box} [data-cur-btn]`).first(), H = () => page.evaluate(() => [document.documentElement.scrollHeight, window.scrollY]), shot = (n) => process.env.SHOT && page.screenshot({ path: `${process.env.SHOT}/cur-${width}-${n}.png` });
+    const flip = async (box, before, after) => { await btn(box).scrollIntoViewIfNeeded(); await page.waitForTimeout(350); const h = await H(); assert.match(await page.locator(box).first().innerText(), before); await btn(box).click(); assert.match(await page.locator(box).first().innerText(), after); await page.waitForTimeout(350); assert.deepEqual(await H(), h, box); assert.ok(await overflowX(page) <= 0); };
+    await btn("[data-fold]").waitFor(); await flip("[data-fold]", /\$10,500[\s\S]*\+\$1,500[\s\S]*\+\$200/, /1,575,000円[\s\S]*\+225,000円[\s\S]*\+30,000円/); assert.equal(await page.locator("[data-day-total]").count(), 0); await shot("dex"); // 1ドル=150円
+    await page.reload(); await page.getByText("トレーナーLv").waitFor(); await page.locator("[data-fold]").getByText("1,575,000円").waitFor(); // 端末に覚える
+    await page.getByLabel("保有資産をくわしく").click(); await flip('[data-asset-block="USD"]', /1,575,000円/, /\$10,500/);
+    await openTab(page, "今日"); await page.getByText("+$200（").first().waitFor(); await page.getByRole("button", { name: "🔄 更新" }).waitFor(); await page.waitForTimeout(200); const body = () => page.locator("body").innerText(); assert.match(await body(), /\+\$200（/); const h = await H();
+    await page.locator("[data-cur-btn]").first().click(); assert.match(await body(), /\+30,000円（\+1\.9%）/); assert.match(await body(), /\$1,030 → \$1,050/); assert.match(await body(), /評価額 1,575,000円/); assert.deepEqual(await H(), h); assert.ok(await overflowX(page) <= 0);
+    await page.waitForTimeout(350); await shot("today"); await page.locator("[data-cur-btn]").last().click(); assert.match(await body(), /\+\$200（/); assert.deepEqual(await H(), h); await page.getByRole("button", { name: "▼ くわしく見る" }).click(); await flip('body:has([data-day-total="USD"])', /\+\$200/, /30,000円/);
+    await openTab(page, "分析"); const fold = page.locator("[data-stock-top]").getByLabel("保有資産をくわしく"); await fold.click(); await flip('[data-stock-cur="USD"]', /1,575,000円/, /\$10,500/); await page.getByLabel("始めてからの損益をくわしく").click(); await flip('[data-life-cur="USD"]', /\+\$1,500/, /\+225,000円/); await shot("ana"); assert.deepEqual(page.errors, []);
+  }]),
   ["詳細を開いて閉じられる。✕とうら面が名前に被らず、スクロールしても残る", async () => {
     const page = await openApp({ stocks });
     await openCard(page, "とても長い名前");

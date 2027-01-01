@@ -6,10 +6,10 @@ import { useState } from "react";
 import { totalsOf } from "../lib/portfolio.js";
 import { dividendsByYear } from "../lib/dividends.js";
 import { today, ymd } from "../lib/util.js";
-import { useUsdJpy, sumJpy } from "../lib/fx.js";
+import { useUsdJpy, sumJpy, useUsMoney } from "../lib/fx.js";
 import { fmtMoney, fmtPct } from "../lib/holdings.js";
 import { Help } from "./ui.jsx";
-import { Box, Row, FoldBtn, MARKET, STOCKS } from "./parts.jsx";
+import { Box, Row, FoldBtn, CurBtn, MARKET, STOCKS } from "./parts.jsx";
 import { SectionFx, PAGE_FX_RANK } from "./SectionFx.jsx";
 
 const mono = "'DotGothic16', ui-monospace, monospace";
@@ -24,7 +24,7 @@ export function TotalPnl({ stocks, quotes, loading }) {
   const years = dividendsByYear(stocks);
   const { list, missingQuote, missingSale, noDate } = totalsOf(stocks, quotes || {}, today());
   const both = list.some((t) => t.currency === "USD") && list.some((t) => t.currency === "JPY");
-  const fx = useUsdJpy(both);
+  const fx = useUsdJpy(list.some((t) => t.currency === "USD")), us = useUsMoney(fx);
   const comb = both && fx ? (() => {
     const pick = (k) => Object.fromEntries(list.map((t) => [t.currency, t[k] || 0]));
     const pnl = sumJpy(pick("pnl"), fx.rate), avgCost = sumJpy(pick("avgCost"), fx.rate);
@@ -36,7 +36,7 @@ export function TotalPnl({ stocks, quotes, loading }) {
   const sign = (v) => (v >= 0 ? PLUS : MINUS);
   if (!open) return (
     <Box color="#ffd166" data-life-pnl>
-      {(comb ? [{ ...comb, currency: "JPY" }] : list).map((t) => <Row key={t.currency} label={<b style={{ color: "#f2f4ff" }}>💰 始めてからの損益</b>} color={sign(t.pnl)}>{fmtMoney(t.pnl, t.currency, true)}</Row>)}
+      {(comb ? [{ ...comb, currency: "JPY" }] : list).map((t) => <Row key={t.currency} label={<b style={{ color: "#f2f4ff" }}>💰 始めてからの損益</b>} color={sign(t.pnl)}>{us.m(t.pnl, t.currency, true)}</Row>)}
       <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "0 8px" }}>
         <FoldBtn open={false} label="内わけを見る" onClick={() => fold(true)} aria-label="始めてからの損益をくわしく" />
         <span style={{ fontSize: 10.5, color: "#8088ad" }}>含み損益＋確定した損益＋配当{comb ? "・円換算" : ""}</span>
@@ -67,17 +67,17 @@ export function TotalPnl({ stocks, quotes, loading }) {
       )}
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 12 }}>
         {list.map((t) => (
-          <div key={t.currency}>
-            {list.length > 1 && <div style={{ fontSize: 12, color: "#c7cdec", fontWeight: 700 }}>{MARKET[t.currency]}</div>}
-            <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
-              <span style={{ fontFamily: mono, fontSize: 22, color: "#f2f4ff", fontVariantNumeric: "tabular-nums" }}>{fmtMoney(t.pnl, t.currency, true)}</span>
+          <div key={t.currency} data-life-cur={t.currency} className={us.cls(t.currency)}>
+            {(list.length > 1 || t.currency === "USD") && <div style={{ fontSize: 12, color: "#c7cdec", fontWeight: 700 }}>{MARKET[t.currency]}{t.currency === "USD" && <span style={{ marginLeft: 10 }}><CurBtn us={us} /></span>}</div>}
+            <div style={{ display: "flex", alignItems: "baseline", gap: "0 10px", flexWrap: "wrap", ...(t.currency === "USD" ? { flexDirection: "column", alignItems: "flex-start" } : {}) /* ドル⇄円で折り返しが変わらないように */ }}>
+              <span style={{ fontFamily: mono, fontSize: 22, lineHeight: "32px", color: "#f2f4ff", fontVariantNumeric: "tabular-nums" }}>{us.m(t.pnl, t.currency, true)}</span>
               {t.pct !== null && <span style={{ fontSize: 13, color: sign(t.pnl) }}>平均取得額比 {fmtPct(t.pct)}</span>}
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "2px 12px", fontSize: 12, color: "#8b93b8", marginTop: 4, fontVariantNumeric: "tabular-nums" }}>
-              <span>含み損益（いま持っている{t.holdN}銘柄）</span><span style={{ textAlign: "right", color: "#dfe4ff" }}>{fmtMoney(t.unreal, t.currency, true)}</span>
-              <span>＋ 確定した損益（売却{t.soldN ? `・卒業${t.soldN}回` : ""}）</span><span style={{ textAlign: "right", color: "#dfe4ff" }}>{fmtMoney(t.realized, t.currency, true)}</span>
-              <span>＋ 受け取った配当（税引き後）</span><span data-total-dividend={t.currency} style={{ textAlign: "right", color: "#dfe4ff" }}>{fmtMoney(t.dividend, t.currency, true)}</span>
-              {t.avgCost !== null && <><span>平均取得額（{fmtSince(t.since)}から{fmtSpan(t.days)}の平均）</span><span style={{ textAlign: "right", color: "#dfe4ff" }}>{fmtMoney(t.avgCost, t.currency)}</span></>}
+            <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(96px,max-content)", gap: "2px 12px", fontSize: 12, color: "#8b93b8", marginTop: 4, fontVariantNumeric: "tabular-nums" }}>
+              <span>含み損益（いま持っている{t.holdN}銘柄）</span><span style={{ textAlign: "right", color: "#dfe4ff" }}>{us.m(t.unreal, t.currency, true)}</span>
+              <span>＋ 確定した損益（売却{t.soldN ? `・卒業${t.soldN}回` : ""}）</span><span style={{ textAlign: "right", color: "#dfe4ff" }}>{us.m(t.realized, t.currency, true)}</span>
+              <span>＋ 受け取った配当（税引き後）</span><span data-total-dividend={t.currency} style={{ textAlign: "right", color: "#dfe4ff" }}>{us.m(t.dividend, t.currency, true)}</span>
+              {t.avgCost !== null && <><span>平均取得額（{fmtSince(t.since)}から{fmtSpan(t.days)}の平均）</span><span style={{ textAlign: "right", color: "#dfe4ff" }}>{us.m(t.avgCost, t.currency)}</span></>}
             </div>
           </div>
         ))}
@@ -87,7 +87,7 @@ export function TotalPnl({ stocks, quotes, loading }) {
           <FoldBtn open={divOpen} label="年ごとの配当を見る" close="年ごとの配当をたたむ" onClick={() => setDivOpen((v) => !v)} />
           {divOpen && list.filter((t) => years[t.currency]).map((t) => years[t.currency].map((y) => (
             <div key={t.currency + y.year} style={{ display: "flex", justifyContent: "space-between", color: "#8b93b8", padding: "2px 0", fontVariantNumeric: "tabular-nums" }}>
-              <span>{y.year}年{list.length > 1 ? (t.currency === "JPY" ? "・円" : "・ドル") : ""}（{y.n}回）</span><span style={{ color: "#dfe4ff" }}>{fmtMoney(y.amount, t.currency)}</span>
+              <span>{y.year}年{list.length > 1 ? (t.currency === "JPY" ? "・日本株" : "・米国株") : ""}（{y.n}回）</span><span style={{ color: "#dfe4ff" }}>{us.m(y.amount, t.currency)}</span>
             </div>
           )))}
         </div>

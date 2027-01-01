@@ -21,9 +21,17 @@ export const Box = ({ title, color, children, extra, ...rest }) => (
 );
 /* 合計に入っているものを光らせて目立たせる(今日タブ)。動かさない(重さ対策) */
 export const LIT = { color: "#fff6d6", fontWeight: 700, textShadow: "0 0 5px rgba(255,209,102,.95), 0 0 13px rgba(255,209,102,.6)" };
-export const Row = ({ label, children, color = "#f2f4ff", lit = false }) => (
+/* 今日のぶんの数字を、＋−の色のままほんのり光らせる(図鑑の上・今日タブ) */
+export const glow = (c) => ({ textShadow: `0 0 4px ${c}cc, 0 0 11px ${c}88` });
+/* 🇺🇸 米国株のドル⇄円の切り替え(lib/fx.js の useUsMoney)。どこを押しても入れ替わる。押しやすいよう、見た目より広く反応する */
+export const CurBtn = ({ us, small }) => us.can && (
+  <button data-cur-btn aria-pressed={us.on} aria-label={us.on ? "米国株をドルで表示" : "米国株を円で表示"} onClick={(e) => { e.stopPropagation(); us.flip(); }} style={{ appearance: "none", border: 0, background: "none", font: "inherit", cursor: "pointer", flexShrink: 0, padding: "9px 7px", margin: "-9px -7px", lineHeight: 1 }}>
+    <span style={{ display: "inline-flex", borderRadius: 999, border: `1px solid ${GOLD}77`, overflow: "hidden", fontSize: small ? 10 : 10.5, fontWeight: 700 }}>{[["$", !us.on], ["円", us.on]].map(([t, on]) => <i key={t} style={{ fontStyle: "normal", width: small ? 15 : 19, padding: "2.5px 0", textAlign: "center", color: on ? "#1a1405" : GOLD, background: on ? GOLD : "transparent", transition: "background .2s, color .2s" }}>{t}</i>)}</span>
+  </button>
+);
+export const Row = ({ label, children, color = "#f2f4ff", lit = false, className }) => (
   <div style={{ display: "grid", gridTemplateColumns: "auto minmax(0,1fr)", gap: 8, alignItems: "baseline", fontSize: 13, marginTop: 3 }}>
-    <span data-lit={lit || undefined} style={lit ? LIT : { color: MUTED }}>{label}</span><div data-row={label} style={{ textAlign: "right", minWidth: 0 }}><Fit max={13} style={{ color, fontWeight: 700 }}>{children}</Fit></div>
+    <span data-lit={lit || undefined} style={lit ? LIT : { color: MUTED }}>{label}</span><div data-row={label} className={className} style={{ textAlign: "right", minWidth: 0 }}><Fit max={13} style={{ color, fontWeight: 700, ...(lit ? glow(color) : {}) }}>{children}</Fit></div>
   </div>
 );
 /* 枠のいちばん上の大きい数字 */
