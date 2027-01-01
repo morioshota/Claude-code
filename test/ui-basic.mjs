@@ -15,6 +15,18 @@ await runAll([
     await openTab(page, "分析"); assert.match(await page.locator("[data-comb-day]").innerText(), /\+2,000円[\s\S]*日本 12\/28 の値動き[\s\S]*最後は12\/24/); assert.ok(await overflowX(page) <= 0);
     await openTab(page, "図鑑"); assert.match(await page.locator("body").innerText(), /（12\/24）/); assert.ok(await overflowX(page) <= 0); assert.deepEqual(page.errors, []);
   }],
+  ["日本が休みで米国だけ開いた日(大みそか): 日本株と積立は合計に入れず、灰色の「前回」で出す", async () => {
+    const page = await openApp({ stocks: [makeStock(0, { name: "日本の会社", shares: 20000 }), makeStock(1, { name: "米国の会社", code: "VOO", shares: 1000, avgPrice: 900 })], width: 320 });
+    await page.route("**/api/quote**", (r) => { const u = decodeURIComponent(r.request().url()), fx = u.includes("JPY=X"), us = u.includes("VOO"); return r.fulfill({ json: { symbol: "X", close: fx ? 150 : us ? 1020 : 1050, prevClose: 1030, date: us ? "2026-12-31" : "2026-12-30", time: us ? "16:00" : "15:30", jst: us ? "2027-01-01 06:00" : "2026-12-30 15:30", currency: us ? "USD" : "JPY", source: "テスト" } }); });
+    await page.route("**/api/fund**", (r) => r.fulfill({ json: { points: [["2026-12-28", 20000], ["2026-12-29", 20100], ["2026-12-30", 20200]] } }));
+    await page.evaluate(() => { Object.keys(localStorage).filter((k) => /quote/.test(k)).forEach((k) => localStorage.removeItem(k)); localStorage.setItem("kabu-funds-v1", JSON.stringify({ tx: [{ id: "x1", date: "2026-12-28", fund: "m253425", name: "見本のファンド", kind: "buy", units: 500000, nav: 20000, amount: 1000000 }], plans: [] })); });
+    await page.reload(); await page.getByText("トレーナーLv").waitFor(); await openTab(page, "今日");
+    await page.locator("[data-day-stale]").getByText("日本株は新しい取引がないため、合計に入れていません（最後は12/30）").waitFor(); const t = await page.locator("body").innerText();
+    assert.match(t, /今日の損益[\s\S]*?-1,500,000円[\s\S]*?米国株だけ[\s\S]*?12\/30・前回[\s\S]*?\+400,000円/); assert.match(t, /積立（12\/30・前回）[\s\S]*積立は新しい基準価額がないため、合計に入れていません（最後は12\/30）/); assert.ok(await overflowX(page) <= 0);
+    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/stale-jp.png` }); 
+    await openTab(page, "分析"); await page.locator('[data-asset-tab="all"]').click(); await page.getByText(/今日の増減に、日本株は新しい取引がないため[\s\S]*積立は新しい基準価額がないため/).first().waitFor(); assert.ok(await overflowX(page) <= 0);
+    assert.deepEqual(page.errors, []);
+  }],
   ["詳細を開いて閉じられる。✕とうら面が名前に被らず、スクロールしても残る", async () => {
     const page = await openApp({ stocks });
     await openCard(page, "とても長い名前");

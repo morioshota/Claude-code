@@ -78,14 +78,17 @@ export function daySummary(stocks, quotes) {
 
 /* 「今日」の合計に入れる市場(2026-12末・オーナーと相談して決定): いちばん新しい取引日と、その前の日までに取引した市場だけ。
    火〜金の日中=日本＋前の晩の米国 / 土日=両方の金曜 / 月曜の日中・連休明け=日本だけ(金曜や休み前の米国の増減を、新しい週の「今日」に混ぜない)。
+   日本の休み(大みそか・正月・祝日)に米国だけ開いた=米国だけ。同じ日付なら日本が先に開くので、日本のほうが古いのは日本が休みのときだけ。だから日本は1日前でも入れない(2027-01・オーナー指摘)
    入れない市場も、評価額・含み損益には入る。返り値: {fresh, stale} */
 export function splitFresh(sums) {
-  const last = sums.reduce((a, c) => (c.date > a ? c.date : a), ""), ok = (c) => !last || !c.date || Date.parse(last) - Date.parse(c.date) <= 864e5;
+  const last = sums.reduce((a, c) => (c.date > a ? c.date : a), ""), ok = (c) => !last || !c.date || Date.parse(last) - Date.parse(c.date) <= (c.currency === "JPY" ? 0 : 864e5);
   return { fresh: sums.filter(ok), stale: sums.filter((c) => !ok(c)) };
 }
 const md = (d) => (d ? `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}` : "—"), NAME = { JPY: "日本", USD: "米国" };
 /* 入れなかった市場の説明。「米国株は新しい取引がないため入れていません（最後は12/24）」 */
 export const staleNote = (stale) => stale.map((c) => `${NAME[c.currency] || c.currency}株は新しい取引がないため、合計に入れていません（最後は${md(c.date)}）`).join("。");
+/* 積立を今日の合計に入れていないときの説明。a=totalAssets の結果。日本が休みの日は基準価額も出ない */
+export const fundNote = (a, fund) => (a.stale.some((c) => c.currency === "JPY" && fund.date >= c.date) ? `積立は新しい基準価額がないため、合計に入れていません（最後は${md(fund.date)}）` : "積立の新しい基準価額は夜に決まるため、まだ合計に入れていません");
 
 /* 円とドルの両方があるときの、今日の合計(円換算・参考。2026-12末・オーナー要望)。sums=daySummary の結果
    ⚠ 日本と米国は取引の時間が違うので、同じ「今日」でも日付がずれる(日本の昼なら米国は前の晩のぶん)。dates(入れた市場の日付)を画面に必ず添えること。
