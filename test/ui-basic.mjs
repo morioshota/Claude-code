@@ -23,7 +23,7 @@ await runAll([
     await page.reload(); await page.getByText("トレーナーLv").waitFor(); await openTab(page, "今日");
     await page.locator("[data-day-stale]").getByText("日本株は新しい取引がないため、合計に入れていません（最後は12/30）").waitFor(); const t = await page.locator("body").innerText();
     assert.match(t, /今日の損益[\s\S]*?-1,500,000円[\s\S]*?米国株だけ[\s\S]*?12\/30・前回[\s\S]*?\+400,000円/); assert.match(t, /積立（12\/30・前回）[\s\S]*積立は新しい基準価額がないため、合計に入れていません（最後は12\/30）/); assert.ok(await overflowX(page) <= 0);
-    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/stale-jp.png` }); 
+    assert.deepEqual(await page.locator("[data-lit]").allInnerTexts(), ["🇺🇸 米国株（12/31）"]); if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/stale-jp.png` }); 
     await openTab(page, "分析"); await page.locator('[data-asset-tab="all"]').click(); await page.getByText(/今日の増減に、日本株は新しい取引がないため[\s\S]*積立は新しい基準価額がないため/).first().waitFor(); assert.ok(await overflowX(page) <= 0);
     assert.deepEqual(page.errors, []);
   }],

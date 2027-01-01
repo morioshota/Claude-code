@@ -19,9 +19,11 @@ export const Box = ({ title, color, children, extra, ...rest }) => (
     {children}
   </SectionFx>
 );
-export const Row = ({ label, children, color = "#f2f4ff" }) => (
+/* 合計に入っているものを光らせて目立たせる(今日タブ)。動かさない(重さ対策) */
+export const LIT = { color: "#fff6d6", fontWeight: 700, textShadow: "0 0 5px rgba(255,209,102,.95), 0 0 13px rgba(255,209,102,.6)" };
+export const Row = ({ label, children, color = "#f2f4ff", lit = false }) => (
   <div style={{ display: "grid", gridTemplateColumns: "auto minmax(0,1fr)", gap: 8, alignItems: "baseline", fontSize: 13, marginTop: 3 }}>
-    <span style={{ color: MUTED }}>{label}</span><div data-row={label} style={{ textAlign: "right", minWidth: 0 }}><Fit max={13} style={{ color, fontWeight: 700 }}>{children}</Fit></div>
+    <span data-lit={lit || undefined} style={lit ? LIT : { color: MUTED }}>{label}</span><div data-row={label} style={{ textAlign: "right", minWidth: 0 }}><Fit max={13} style={{ color, fontWeight: 700 }}>{children}</Fit></div>
   </div>
 );
 /* 枠のいちばん上の大きい数字 */

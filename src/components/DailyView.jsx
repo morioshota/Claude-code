@@ -11,7 +11,7 @@ import { fetchHeldQuotes, holdingOf, fmtMoney, fmtPct } from "../lib/holdings.js
 import { dayPnlOf, daySummary, dayTotalJpy, staleNote, fundNote, fmtDayPct } from "../lib/daily.js";
 import { useUsdJpy } from "../lib/fx.js";
 import { ymd } from "../lib/util.js";
-import { SmallBtn, FoldBtn, Row, signCol, MARKET, STOCKS, FUND } from "./parts.jsx";
+import { LIT, SmallBtn, FoldBtn, Row, signCol, MARKET, STOCKS, FUND } from "./parts.jsx";
 import { totalAssets } from "../lib/assets.js";
 import { quoteAtText } from "../lib/quotes.js";
 
@@ -57,6 +57,7 @@ export function DailyView({ stocks, onSelect, onQuotes, fund = null, onFund }) {
   const hasFund = !!fund && fund.items.length > 0, sumUp = hasFund ? sums.length > 0 || !held.length : sums.length > 1;
   const all = sumUp ? totalAssets({ stocks, quotes, fund, rate: fx ? fx.rate : null }) : null;
   const old = (cur) => !!all && all.stale.some((c) => c.currency === cur); // 新しい取引がなく、合計に入れていない市場
+  const inDay = (cur) => !!all && !old(cur) && !(cur === "USD" && all.noRate); // 今日の合計に入っている市場=名前を光らせる
   const rows = held.map((s) => ({ s, d: dayPnlOf(s, quotes[s.id]) }));
   const cmp = {
     pnlHi: (a, b) => (b.d ? b.d.pnl : -Infinity) - (a.d ? a.d.pnl : -Infinity),
@@ -127,8 +128,8 @@ export function DailyView({ stocks, onSelect, onQuotes, fund = null, onFund }) {
         {all && (<>
           <Fit max={25} style={{ fontFamily: mono, color: "#f2f4ff" }}>{`${fmtMoney(all.day, "JPY", true)}（${fmtDayPct(all.dayPct)}）`}</Fit>
           <div style={{ fontSize: 10.5, color: "#8088ad", marginBottom: 5 }}>{[all.dayOnly ? `${all.dayOnly === "JPY" ? "日本" : "米国"}株だけ` : hasFund && all.dayIn ? "個別株＋積立の合計" : "個別株の合計", sums.length > 1 && (fx ? "円換算" : "ドルの株を除く")].filter(Boolean).join("・")}</div>
-          {sums.map((c) => <Row key={c.currency} label={`${MARKET[c.currency]}（${md(c.date)}${old(c.currency) ? "・前回" : ""}）`} color={old(c.currency) ? "#8b93b8" : signCol(c.pnl)}>{`${fmtMoney(c.pnl, c.currency, true)}（${fmtDayPct(c.pct)}）`}</Row>)}
-          {hasFund && <Row label={`${FUND}（${md(fund.date)}${all.dayIn ? "" : "・前回"}）`} color={all.dayIn ? signCol(fund.dayPnl) : "#8b93b8"}>{`${fmtMoney(fund.dayPnl, "JPY", true)}（${fmtDayPct(fund.value > fund.dayPnl ? (fund.dayPnl / (fund.value - fund.dayPnl)) * 100 : 0)}）`}</Row>}
+          {sums.map((c) => <Row key={c.currency} lit={inDay(c.currency)} label={`${MARKET[c.currency]}（${md(c.date)}${old(c.currency) ? "・前回" : ""}）`} color={old(c.currency) ? "#8b93b8" : signCol(c.pnl)}>{`${fmtMoney(c.pnl, c.currency, true)}（${fmtDayPct(c.pct)}）`}</Row>)}
+          {hasFund && <Row lit={all.dayIn} label={`${FUND}（${md(fund.date)}${all.dayIn ? "" : "・前回"}）`} color={all.dayIn ? signCol(fund.dayPnl) : "#8b93b8"}>{`${fmtMoney(fund.dayPnl, "JPY", true)}（${fmtDayPct(fund.value > fund.dayPnl ? (fund.dayPnl / (fund.value - fund.dayPnl)) * 100 : 0)}）`}</Row>}
           {all.stale.length > 0 && <div data-day-stale style={{ fontSize: 10.5, color: "#8088ad", marginTop: 3 }}>{staleNote(all.stale)}</div>}
           {hasFund && !all.dayIn && <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 3 }}>{fundNote(all, fund)}</div>}
           {sums.length > 0 && <FoldBtn open={more} label="くわしく見る" onClick={() => setMore(!more)} />}
@@ -181,7 +182,7 @@ export function DailyView({ stocks, onSelect, onQuotes, fund = null, onFund }) {
         const maxAbs = Math.max(barBy === "pct" ? 0.01 : 1, ...g.rows.map((r) => (r.d ? Math.abs(metric(r.d)) : 0)));
         return (
           <div key={g.c} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 8, marginBottom: 12 }}>
-            {groups.length + (fundRows.length ? 1 : 0) > 1 && <div style={{ fontSize: 12, color: "#8b93b8" }}>{MARKET[g.c]}{old(g.c) ? `（${md(sums.find((c) => c.currency === g.c).date)} の値動き）` : ""}</div>}
+            {groups.length + (fundRows.length ? 1 : 0) > 1 && <div style={{ fontSize: 12, ...(inDay(g.c) ? LIT : { color: "#8b93b8" }) }}>{MARKET[g.c]}{old(g.c) ? `（${md(sums.find((c) => c.currency === g.c).date)} の値動き）` : ""}</div>}
             {g.rows.map(({ s, d }) => line({ key: s.id, rank: rarityOf(s), color: (TYPES[s.type] || TYPES.metal).color, icon: <Creature stock={s} size={34} shadow={false} />, name: s.name, d, maxAbs, onClick: () => onSelect(s.id),
               sub: <>{s.code}・{holdingOf(s).shares.toLocaleString()}株{d && <>・{fmtMoney(d.prev, d.currency)} → {fmtMoney(d.close, d.currency)}（{fmtDayPct(d.changePct)}）</>}</> }))}
           </div>
@@ -189,7 +190,7 @@ export function DailyView({ stocks, onSelect, onQuotes, fund = null, onFund }) {
       })}
       {fundRows.length > 0 && (
         <div data-day-funds style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 8, marginBottom: 12 }}>
-          <div style={{ fontSize: 12, color: "#8b93b8" }}>{FUND}（{md(fund.date)} の基準価額）</div>
+          <div style={{ fontSize: 12, ...(all && all.dayIn ? LIT : { color: "#8b93b8" }) }}>{FUND}（{md(fund.date)} の基準価額）</div>
           {fundRows.map(({ x, d }) => line({ key: x.fund, rank: PAGE_FX_RANK, color: "#5eead4", icon: <span style={{ width: 34, textAlign: "center", fontSize: 22, flexShrink: 0 }}>🌳</span>, name: x.name, wrap: true, d, maxAbs: fundMax, onClick: onFund,
             sub: <>{Math.round(x.units).toLocaleString("ja-JP")}口{d && <>・{Math.round(x.prevNav).toLocaleString("ja-JP")}円 → {Math.round(x.nav).toLocaleString("ja-JP")}円</>}</> }))}
         </div>
