@@ -31,6 +31,8 @@ import { PlanSection } from "./PlanSection.jsx";
 import { EvoCeremony, atStage } from "./fx.jsx";
 import { EvoOdds } from "./Odds.jsx";
 import { ymd } from "../lib/util.js";
+import { useUs } from "../lib/fx.js";
+import { CurBtn } from "./parts.jsx";
 
 /* 参考株価と保有情報(表示のみ・推奨なし)。取得できないときは株価行を出さない。
    色付けや前日比・矢印などの演出は意図的に入れない(事実の提示のみ) */
@@ -46,14 +48,14 @@ function QuoteRow({ stock, compact }) {
   const holding = holdingOf(stock);
   const pnl = pnlOf(stock, quote);
   const mood = moodOf(pnl);
+  const cur = quote?.currency || "JPY", us = useUs(cur), m = us.m, btn = cur === "USD" && <CurBtn small us={us} />; // ドル⇄円。1株の値段はドルのまま
   if (!quote && !holding) return null;
 
   const at = jstText(jstOf(quote)), jp = quote && quote.currency !== "JPY" ? "時刻は日本時間・" : ""; // 米国株も日本時間で
-  const cur = quote?.currency || "JPY";
   const tile = { background: "rgba(10,13,28,.55)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 10, padding: "7px 4px 6px", textAlign: "center", minWidth: 0 };
   const cap = { fontSize: 10.5, color: "#aab2d5" }, val = { fontWeight: 800, color: "#f2f4ff" }, small = { color: "#aab2d5" };
   const box = (label, main, ...subs) => (
-    <div style={tile}><div style={cap}>{label}</div><Fit max={15} style={val}>{main}</Fit>{subs.filter(Boolean).map((x, i) => <Fit key={i} max={10.5} style={small}>{x}</Fit>)}</div>
+    <div style={tile} className={us.cls(cur)}><div style={{ ...cap, display: "flex", justifyContent: "center", alignItems: "center", gap: 6, minHeight: 17 }}>{label}</div><Fit max={15} style={val}>{main}</Fit>{subs.filter(Boolean).map((x, i) => <Fit key={i} max={10.5} style={small}>{x}</Fit>)}</div>
   );
   // 📊分析タブ: 1行だけ(グラフと指標を上に出すため)。にげるラインは、超過・まもなくのときだけ
   if (compact) {
@@ -62,9 +64,9 @@ function QuoteRow({ stock, compact }) {
       <div style={{ marginTop: 10 }}>
         <div style={{ display: "grid", gridTemplateColumns: pnl ? "minmax(0,1fr) minmax(0,1.5fr)" : "minmax(0,1fr)", gap: 7 }}>
           {quote && box("参考株価", fmtMoney(quote.close, cur))}
-          {pnl && box("含み損益（取得額比）", `${fmtMoney(pnl.pnl, pnl.currency, true)}（${fmtPct(pnl.pct)}）`)}
+          {pnl && box(<>含み損益（取得額比）{btn}</>, `${m(pnl.pnl, pnl.currency, true)}（${fmtPct(pnl.pct)}）`)}
         </div>
-        {quote && <div style={{ fontSize: 10.5, color: "#8b93b8", marginTop: 4, textAlign: "center" }}>{at}・{jp}{quote.source}・売買判断には使用しないでください</div>}
+        {quote && <div style={{ fontSize: 10.5, color: "#8b93b8", marginTop: 4, textAlign: "center" }}>{at}・{jp}{quote.source}・売買判断には使用しないでください{us.can ? `・円は1ドル＝${us.fx.rate.toFixed(2)}円（遅延）で直した目安` : ""}</div>}
         {(st === "over" || st === "near") && <StopLossRow stock={stock} quote={quote} />}
       </div>
     );
@@ -73,12 +75,12 @@ function QuoteRow({ stock, compact }) {
     <div style={{ marginTop: 12 }}>
       <div style={{ display: "grid", gridTemplateColumns: pnl ? "minmax(0,.9fr) minmax(0,1.05fr) minmax(0,1.05fr)" : "minmax(0,1fr)", gap: 7 }}>
         {quote && box("参考株価", fmtMoney(quote.close, cur), holding && `平均 ${fmtMoney(holding.avg, cur)}`, at)}
-        {pnl && !holding.spot && box("⚖️ 信用の建玉", fmtMoney(pnl.margin.build, pnl.currency), `${holding.shares.toLocaleString()}株`, "総資産には損益だけ")}
-        {pnl && holding.spot && box(holding.margin ? "評価額（現物）" : "評価額", fmtMoney(pnl.spotValue, pnl.currency), `${holding.spot.shares.toLocaleString()}株`, holding.margin ? `⚖️ 信用 ${holding.margin.shares.toLocaleString()}株` : `取得額 ${fmtMoney(pnl.cost, pnl.currency)}`)}
-        {pnl && box("含み損益", fmtMoney(pnl.pnl, pnl.currency, true), `取得額比 ${fmtPct(pnl.pct)}`, mood && `${mood.icon}${mood.label}`)}
+        {pnl && !holding.spot && box(<>⚖️ 信用の建玉{btn}</>, m(pnl.margin.build, pnl.currency), `${holding.shares.toLocaleString()}株`, "総資産には損益だけ")}
+        {pnl && holding.spot && box(<>{holding.margin ? "評価額（現物）" : "評価額"}{btn}</>, m(pnl.spotValue, pnl.currency), `${holding.spot.shares.toLocaleString()}株`, holding.margin ? `⚖️ 信用 ${holding.margin.shares.toLocaleString()}株` : `取得額 ${m(pnl.cost, pnl.currency)}`)}
+        {pnl && box("含み損益", m(pnl.pnl, pnl.currency, true), `取得額比 ${fmtPct(pnl.pct)}`, mood && `${mood.icon}${mood.label}`)}
       </div>
       {holding && !pnl && <div style={{ ...small, fontSize: 10.5, marginTop: 4, textAlign: "center" }}>保有 {holding.shares.toLocaleString()}株・平均 {fmtMoney(holding.avg, cur)}</div>}
-      {quote && <div style={{ fontSize: 10.5, color: "#8b93b8", marginTop: 4, textAlign: "center" }}>{jp}{quote.source}・売買判断には使用しないでください</div>}
+      {quote && <div style={{ fontSize: 10.5, color: "#8b93b8", marginTop: 4, textAlign: "center" }}>{jp}{quote.source}・売買判断には使用しないでください{us.can ? `・円は1ドル＝${us.fx.rate.toFixed(2)}円（遅延）で直した目安` : ""}</div>}
       <StopLossRow stock={stock} quote={quote} />
     </div>
   );

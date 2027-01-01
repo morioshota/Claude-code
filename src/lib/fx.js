@@ -33,9 +33,10 @@ let yen = false, used = false;
 try { yen = localStorage.getItem(KEY) === "1"; } catch (e) { /* 覚えられなくてもよい */ }
 const flip = () => { yen = !yen; used = true; try { localStorage.setItem(KEY, yen ? "1" : "0"); } catch (e) { /* 表示だけ */ } subs.forEach((f) => f({})); };
 /* fx=useUsdJpy の結果。返り値: can=切り替えられるか(レートがあるか) / on=円で表示中 / flip / m(値, 通貨, 符号)=金額の文字 / cls(通貨)=切り替えた瞬間だけふわっと出すクラス */
+export const useUs = (cur) => useUsMoney(useUsdJpy(cur === "USD")); // 1銘柄の画面用(米国株のときだけレートを取る)
 export function useUsMoney(fx) {
   const [, redraw] = useState(null);
   useEffect(() => { subs.add(redraw); return () => { subs.delete(redraw); }; }, []);
   const can = !!fx, on = can && yen;
-  return { can, on, flip, m: (v, cur, signed) => (on && cur === "USD" ? fmtMoney(v * fx.rate, "JPY", signed) : fmtMoney(v, cur, signed)), cls: (cur) => (cur === "USD" && used ? (on ? "kzCurA" : "kzCurB") : undefined) };
+  return { can, on, flip, fx, m: (v, cur, signed) => (on && cur === "USD" ? fmtMoney(v * fx.rate, "JPY", signed) : fmtMoney(v, cur, signed)), cls: (cur) => (cur === "USD" && used ? (on ? "kzCurA" : "kzCurB") : undefined) };
 }

@@ -7,16 +7,18 @@
    ・買った日/売った日(自分の記録)をグラフの下に印で置く
 
    方針(CLAUDE.md): 事実の表示のみ。予測・良し悪しの判定・売買推奨はしない。
-   ＋と−は赤/緑ではなく、評価を連想させない2色(空色/薄紫)で区別する。為替換算はしない */
+   ＋と−は赤/緑ではなく、評価を連想させない2色(空色/薄紫)で区別する。円に直すのは表示だけ(米国株のドル⇄円) */
 import { useState, useEffect, useRef, useMemo } from "react";
 import { TYPES } from "../data/constants.js";
 import { CHART_RANGES, fetchChartSymbol } from "../lib/fundamentals.js";
-import { fmtMoney, fmtPct } from "../lib/holdings.js";
+import { fmtPct } from "../lib/holdings.js";
+import { useUsdJpy, useUsMoney } from "../lib/fx.js";
+import { ymd } from "../lib/util.js";
 import { positionsOf, fetchCharts, buildHistory, flowBetween, stockFlows, benchmarkMoves, firstHoldDate, rangeForSince } from "../lib/portfolio.js";
 import { niceTicks } from "./Analysis.jsx";
 import { Help, Fit } from "./ui.jsx";
 import { SectionFx, PAGE_FX_RANK } from "./SectionFx.jsx";
-import { DayBar, SmallBtn, FoldBtn, Row, MARKET } from "./parts.jsx";
+import { DayBar, SmallBtn, FoldBtn, Row, CurBtn, MARKET } from "./parts.jsx";
 
 const PLUS = "#7dd3fc";   // 含み益の側
 const MINUS = "#c4b5fd";  // 含み損の側
@@ -139,6 +141,8 @@ export function AssetHistory({ stocks, onSelect }) {
   const chooseBench = (k) => { const n = { ...benchSel, [bCur]: k }; setBenchSel(n); try { localStorage.setItem("kabu-asset-bench", JSON.stringify(n)); } catch (e) { /* 表示だけ */ } };
   const cc = hists[cur] ? cur : curs[0];
   const H = cc ? hists[cc] : null;
+  // 🇺🇸米国株のドル⇄円。過去のぶんも今のレートで直すだけ(計算はドルのまま・表示だけ)
+  const fx = useUsdJpy(curs.includes("USD")), us = useUsMoney(fx), m$ = us.m, toYen = us.on && cc === "USD" ? fx.rate : 1;
 
   const box = { borderRadius: 14, padding: "12px 14px", marginBottom: 12 };
   const chip = (on, color) => ({
@@ -238,7 +242,7 @@ export function AssetHistory({ stocks, onSelect }) {
   else if (mode === "total") { const all = [...pts.map(totalOf), ...(benchLine || [])]; lo = Math.min(0, ...all); hi = Math.max(0, ...all); }
   else if (mode === "pnl") { lo = Math.min(0, ...pts.map((p) => p.loss)); hi = Math.max(0, ...pts.map((p) => p.gain)); }
   else { lo = 0; hi = Math.max(...pts.map((p) => p.value)); }
-  const tk = niceTicks(lo, hi, 4);
+  const nt = niceTicks(lo * toYen, hi * toYen, 4), tk = { lo: nt.lo / toYen, hi: nt.hi / toYen, ticks: nt.ticks.map((v) => v / toYen) }; // 目盛りは、見ている通貨できりのいい数字に
   const span = tk.hi - tk.lo || 1;
   const y = (v) => PADT + (1 - (v - tk.lo) / span) * (PLOTB - PADT);
   const path = (get) => pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(get(p)).toFixed(1)}`).join("");
@@ -270,12 +274,12 @@ export function AssetHistory({ stocks, onSelect }) {
     <div data-asset-read style={{ marginTop: 4 }}>
       <DayBar date={P.date} latest={idx === null} onReset={() => setIdx(null)} note={`・${P.items.length}銘柄`} />
       <div style={{ display: "flex", flexWrap: "nowrap", alignItems: "baseline", gap: 14, marginTop: 2, minWidth: 0 }}>
-        <span style={{ fontFamily: mono, fontSize: 22, color: "#f2f4ff", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{fmtMoney(P.value, cc)}</span>
-        <span style={{ fontSize: 12, color: "#c7cdec", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>取得額 {fmtMoney(P.cost, cc)}</span>
+        <span style={{ fontFamily: mono, fontSize: 22, lineHeight: "32px", color: "#f2f4ff", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{m$(P.value, cc)}</span>
+        <span style={{ fontSize: 12, color: "#c7cdec", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>取得額 {m$(P.cost, cc)}</span>
       </div>
-      {hasLot && <div style={{ fontSize: 12, color: "#c7cdec" }}>⚖️信用の建玉 {fmtMoney(P.build, cc)}<span style={{ fontSize: 10.5, color: "#8088ad" }}>（評価額には含み損益だけ）</span></div>}
+      {hasLot && <div style={{ fontSize: 12, color: "#c7cdec" }}>⚖️信用の建玉 {m$(P.build, cc)}<span style={{ fontSize: 10.5, color: "#8088ad" }}>（評価額には含み損益だけ）</span></div>}
       <div style={{ fontSize: 13, color: "#f2f4ff", marginTop: 2 }}>
-        含み損益 <b style={{ fontFamily: mono, fontSize: 15, fontVariantNumeric: "tabular-nums" }}>{fmtMoney(P.pnl, cc, true)}</b>
+        含み損益 <b style={{ fontFamily: mono, fontSize: 15, lineHeight: "22px", fontVariantNumeric: "tabular-nums" }}>{m$(P.pnl, cc, true)}</b>
         <span style={{ color: "#8b93b8" }}>（取得額比 {P.base ? fmtPct((P.pnl / P.base) * 100) : "—"}）</span>
       </div>
       {/* ＋と−の綱引きバー: 左が含み益の合計、右が含み損の合計。長さは金額の比 */}
@@ -284,8 +288,8 @@ export function AssetHistory({ stocks, onSelect }) {
         <div style={{ width: `${(-P.loss / tugTotal) * 100}%`, background: `linear-gradient(90deg, ${MINUS}, ${MINUS}66)`, transition: "width .15s" }} />
       </div>
       <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginTop: 4, fontVariantNumeric: "tabular-nums" }}>
-        <span style={{ color: PLUS }}>＋ {fmtMoney(P.gain, cc)}<span style={{ color: "#8b93b8" }}>（{P.gainN}銘柄）</span></span>
-        <span style={{ color: MINUS }}>− {fmtMoney(Math.abs(P.loss), cc)}<span style={{ color: "#8b93b8" }}>（{P.lossN}銘柄）</span></span>
+        <span style={{ color: PLUS }}>＋ {m$(P.gain, cc)}<span style={{ color: "#8b93b8" }}>（{P.gainN}銘柄）</span></span>
+        <span style={{ color: MINUS }}>− {m$(Math.abs(P.loss), cc)}<span style={{ color: "#8b93b8" }}>（{P.lossN}銘柄）</span></span>
       </div>
       {/* できごと欄: 高さを2行ぶんに固定して、買/売の日をなぞっても下のグラフが動かないようにする。
           同じ日に複数あれば1件目＋「ほか○件」 */}
@@ -296,7 +300,7 @@ export function AssetHistory({ stocks, onSelect }) {
           const e = evAt[0];
           return (
             <span style={{ color: "#dfe4ff", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
-              {evAt.length > 1 && <b style={{ color: "#ffd166" }}>{evAt.length}件 </b>}{e.kind === "buy" ? "📥" : "📤"} {e.label}：{e.name}（{e.shares ? `${e.shares.toLocaleString()}株・` : ""}{fmtMoney(e.amount, cc)}{e.kind === "sell" && e.realized != null ? `・確定した損益 ${fmtMoney(e.realized, cc, true)}` : ""}）
+              {evAt.length > 1 && <b style={{ color: "#ffd166" }}>{evAt.length}件 </b>}{e.kind === "buy" ? "📥" : "📤"} {e.label}：{e.name}（{e.shares ? `${e.shares.toLocaleString()}株・` : ""}{m$(e.amount, cc)}{e.kind === "sell" && e.realized != null ? `・確定した損益 ${m$(e.realized, cc, true)}` : ""}）
             </span>
           );
         })()}
@@ -323,8 +327,8 @@ export function AssetHistory({ stocks, onSelect }) {
         <div style={{ position: "absolute", top: 0, bottom: 0, borderRadius: 4, background: color,
           left: v >= 0 ? "50%" : `${50 - (Math.abs(v) / flowMax) * 50}%`, width: `${(Math.abs(v) / flowMax) * 50}%` }} />
       </div>
-      <span style={{ textAlign: "right", color: "#dfe4ff", fontFamily: mono, fontVariantNumeric: "tabular-nums", lineHeight: 1.25 }}>
-        {fmtMoney(v, cc, true)}
+      <span style={{ textAlign: "right", color: "#dfe4ff", fontFamily: mono, fontVariantNumeric: "tabular-nums", lineHeight: "16px" }}>
+        {m$(v, cc, true)}
         {pct && <span style={{ display: "block", fontSize: 10.5, color: "#8b93b8" }}>{pct}</span>}
       </span>
     </div>
@@ -341,14 +345,14 @@ export function AssetHistory({ stocks, onSelect }) {
     <div style={{ marginTop: 10, border: "1px solid #2a3050", borderRadius: 10, padding: "9px 11px", display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 6 }}>
       <div style={{ fontSize: 12, color: "#8b93b8" }}>
         🔀 {fromZero ? "保有なし（0円）" : fullDate(P0.date)} → {fullDate(P.date)}まで
-        <div style={{ fontSize: 10.5, color: "#8088ad" }}>
+        <div style={{ fontSize: 10.5, lineHeight: "16px", color: "#8088ad", ...(cc === "USD" ? { minHeight: 32 } : {}) }}>
           {fromZero
             ? "期間のはじめはまだ何も持っていないので、評価額・含み損益は上の数字と一致します"
-            : <>期間のはじめ（{fullDate(P0.date)}）の評価額 {fmtMoney(P0.value, H.currency)}・含み損益 {fmtMoney(P0.pnl, H.currency, true)} からの変化です</>}
+            : <>期間のはじめ（{fullDate(P0.date)}）の評価額 {m$(P0.value, H.currency)}・含み損益 {m$(P0.pnl, H.currency, true)} からの変化です</>}
         </div>
       </div>
-      {!flowOpen && <><Row label="評価額の変化">{fmtMoney(flow.dValue, H.currency, true)}</Row><div style={{ fontSize: 10.5, color: "#8088ad", textAlign: "right", marginTop: -4 }}>取得額の増減＋含み損益の増減</div>
-      <Row label="この期間の損益" color={sign(flow.dMove)}>{`${fmtMoney(flow.dMove, H.currency, true)}（${pctOf(flow.dMove, P.base) || "—"}）`}</Row><div style={{ fontSize: 10.5, color: "#8088ad", textAlign: "right", marginTop: -4 }}>含み損益の増減＋確定した損益<br />％は取得額比</div></>}
+      {!flowOpen && <><Row label="評価額の変化">{m$(flow.dValue, H.currency, true)}</Row><div style={{ fontSize: 10.5, color: "#8088ad", textAlign: "right", marginTop: -4 }}>取得額の増減＋含み損益の増減</div>
+      <Row label="この期間の損益" color={sign(flow.dMove)}>{`${m$(flow.dMove, H.currency, true)}（${pctOf(flow.dMove, P.base) || "—"}）`}</Row><div style={{ fontSize: 10.5, color: "#8088ad", textAlign: "right", marginTop: -4 }}>含み損益の増減＋確定した損益<br />％は取得額比</div></>}
       <FoldBtn open={flowOpen} label="内わけを見る" onClick={() => setFlowOpen(!flowOpen)} style={{ textAlign: "left", padding: "3px 0" }} />
       {flowOpen && <>      {secTitle("💼 評価額", "いまの株価×株数")}
       {flowRow("取得額の増減", flow.dCost, COST, "買った・売った株の取得額", pctOf(flow.dCost, P0.value, "はじめの評価額比 "))}
@@ -364,7 +368,7 @@ export function AssetHistory({ stocks, onSelect }) {
       <Help label="評価額と損益のちがい・％の見方">
         売った株の損益は、売った時点で「確定した損益」になって手元のお金に移るので、評価額（持っている株）には入りません。
         そのため評価額の変化には含み損益の増減だけが入り、この期間の損益には確定したぶんも足しています。
-        <br />％の見方：「取得額比」＝その日の取得額（{fmtMoney(P.cost, H.currency)}・持っている株を買った金額{hasLot ? "。信用の建玉も足した金額で割っています" : ""}）に対する割合（含み損益と同じ物差し）。「はじめの評価額比」＝期間のはじめの評価額{fromZero ? "（0円なので出しません）" : `（${fmtMoney(P0.value, H.currency)}）`}から何％増えた・減ったか。物差しが違うので、評価額のブロックの％どうしは足し算になりません。
+        <br />％の見方：「取得額比」＝その日の取得額（{m$(P.cost, H.currency)}・持っている株を買った金額{hasLot ? "。信用の建玉も足した金額で割っています" : ""}）に対する割合（含み損益と同じ物差し）。「はじめの評価額比」＝期間のはじめの評価額{fromZero ? "（0円なので出しません）" : `（${m$(P0.value, H.currency)}）`}から何％増えた・減ったか。物差しが違うので、評価額のブロックの％どうしは足し算になりません。
       </Help></>}
     </div>
   );
@@ -391,20 +395,20 @@ export function AssetHistory({ stocks, onSelect }) {
       const o = (m[s.type] ||= { key: `t-${s.type}`, label: `${t.icon || ""} ${t.label || "その他"}`, color: t.color || "#8b93b8", value: 0, pnl: 0, cost: 0, n: 0 });
       o.value += it.value; o.pnl += it.pnl; o.cost += it.base; o.n++;
     });
-    listRows = Object.values(m).map((o) => ({ ...o, w: comp(o), main: `${comp(o).toFixed(1)}%`, sub: `${o.n}銘柄・評価額 ${fmtMoney(o.value, cc)}・含み損益 ${fmtMoney(o.pnl, cc, true)}（${o.cost ? fmtPct((o.pnl / o.cost) * 100) : "—"}）` }));
+    listRows = Object.values(m).map((o) => ({ ...o, w: comp(o), main: `${comp(o).toFixed(1)}%`, sub: `${o.n}銘柄・評価額 ${m$(o.value, cc)}・含み損益 ${m$(o.pnl, cc, true)}（${o.cost ? fmtPct((o.pnl / o.cost) * 100) : "—"}）` }));
   } else {
     const ids = listBy === "move" ? moves.map((m) => m.id) : P.items.map((it) => it.id);
     listRows = ids.map((id) => {
       const s = H.stocks[id] || {}, it = itemOf[id], mv = moveOf[id] || 0;
       const w = listBy === "move" ? mv : listBy === "pnl" ? (barBy === "pct" ? it.pct : it.pnl) : comp(it);
-      const pnlTxt = it && `含み損益 ${fmtMoney(it.pnl, cc, true)}（${fmtPct(it.pct)}）`;
+      const pnlTxt = it && `含み損益 ${m$(it.pnl, cc, true)}（${fmtPct(it.pct)}）`;
       return { key: id, id, label: s.name, color: (TYPES[s.type] || {}).color || "#8b93b8", w,
-        main: listBy === "move" ? fmtMoney(mv, cc, true) : listBy === "pnl" ? (barBy === "pct" ? fmtPct(it.pct) : fmtMoney(it.pnl, cc, true)) : `${comp(it).toFixed(1)}%`,
+        main: listBy === "move" ? m$(mv, cc, true) : listBy === "pnl" ? (barBy === "pct" ? fmtPct(it.pct) : m$(it.pnl, cc, true)) : `${comp(it).toFixed(1)}%`,
         // 大きい数字に出したものは、下の行からは省く
         sub: !it ? "この期間に売却（確定した損益をふくむ）"
-          : listBy === "pnl" ? `${barBy === "pct" ? fmtMoney(it.pnl, cc, true) : fmtPct(it.pct)}・評価額 ${fmtMoney(it.value, cc)}（全体の${comp(it).toFixed(1)}%）`
-          : listBy === "comp" ? `評価額 ${fmtMoney(it.value, cc)}・${pnlTxt}`
-          : `評価額 ${fmtMoney(it.value, cc)}（${comp(it).toFixed(1)}%）・${pnlTxt}` };
+          : listBy === "pnl" ? `${barBy === "pct" ? m$(it.pnl, cc, true) : fmtPct(it.pct)}・評価額 ${m$(it.value, cc)}（全体の${comp(it).toFixed(1)}%）`
+          : listBy === "comp" ? `評価額 ${m$(it.value, cc)}・${pnlTxt}`
+          : `評価額 ${m$(it.value, cc)}（${comp(it).toFixed(1)}%）・${pnlTxt}` };
     });
   }
   listRows.sort((a, b) => b.w - a.w);
@@ -420,7 +424,7 @@ export function AssetHistory({ stocks, onSelect }) {
       </div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, minHeight: 24, marginBottom: 6 }}>
         <span style={{ fontSize: 10.5, color: "#8b93b8" }}>
-          {listBy === "move" ? <>合計 <b style={{ color: "#f2f4ff" }}>{fmtMoney(flow.dMove, cc, true)}</b>（上の「この期間の損益」と同じ）</> : listBy === "pnl" ? <>合計 <b style={{ color: "#f2f4ff" }}>{fmtMoney(P.pnl, cc, true)}</b></> : <>評価額 <b style={{ color: "#f2f4ff" }}>{fmtMoney(P.value, cc)}</b> のうち</>}
+          {listBy === "move" ? <>合計 <b style={{ color: "#f2f4ff" }}>{m$(flow.dMove, cc, true)}</b>（上の「この期間の損益」と同じ）</> : listBy === "pnl" ? <>合計 <b style={{ color: "#f2f4ff" }}>{m$(P.pnl, cc, true)}</b></> : <>評価額 <b style={{ color: "#f2f4ff" }}>{m$(P.value, cc)}</b> のうち</>}
         </span>
         <span style={{ display: "flex", gap: 4, flexShrink: 0 }}>
           {listBy === "pnl" && <>{miniChip(barBy === "pct", "％", () => setBar("pct"))}{miniChip(barBy === "amt", "金額", () => setBar("amt"))}</>}
@@ -449,7 +453,7 @@ export function AssetHistory({ stocks, onSelect }) {
                 </div>
                 <b style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", color: "#f2f4ff", whiteSpace: "nowrap" }}>{o.main}</b>
               </div>
-              <div style={{ fontSize: 10.5, color: "#8b93b8", marginTop: 1, paddingLeft: 13, fontVariantNumeric: "tabular-nums" }}>{o.sub}</div>
+              <div style={{ fontSize: 10.5, color: "#8b93b8", marginTop: 1, paddingLeft: 13, fontVariantNumeric: "tabular-nums", lineHeight: "16px", ...(cc === "USD" ? { minHeight: 32 } : {}) /* ドル⇄円で行数が変わっても動かない */ }}>{o.sub}</div>
             </div>
           );
         })}
@@ -469,6 +473,8 @@ export function AssetHistory({ stocks, onSelect }) {
         {MODES.map((m) => <button key={m.key} onClick={() => setMode(m.key)} style={{ ...chip(mode === m.key, "#dfe4ff"), padding: "4px 3px", textAlign: "center", boxSizing: "border-box", minWidth: 0 }}><Fit max={12}>{m.label}</Fit></button>)}
       </div>
 
+      {cc === "USD" && us.can && <div data-hist-cur style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginTop: 9 }}><span style={{ fontSize: 10.5, color: "#8088ad" }}>円は、過去のぶんも今のレート（1ドル＝{fx.rate.toFixed(2)}円・{ymd(fx.date)} {fx.time}・遅延）で直した目安です</span><CurBtn us={us} /></div>}
+      <div key="chart" className={us.cls(cc)}>
       <div ref={boxRef} className="kzChartGlass" style={{ marginTop: 10, "--kzChartCol": GOLD }}>
         <svg ref={svgRef} width={W} height={HH} viewBox={`0 0 ${W} ${HH}`}
           style={{ display: "block", touchAction: "pan-y", maxWidth: "100%", cursor: "crosshair" }}
@@ -484,7 +490,7 @@ export function AssetHistory({ stocks, onSelect }) {
           {tk.ticks.map((v) => (
             <g key={v}>
               <line x1={PADL} x2={plotR} y1={y(v)} y2={y(v)} stroke="#fff" strokeOpacity={v === 0 && (mode === "pnl" || mode === "total") ? 0.3 : 0.07} />
-              <text x={plotR + 6} y={y(v) + 4} fontSize="10.5" fill="#7c84a8">{fmtAxis(v, cc)}</text>
+              <text x={plotR + 6} y={y(v) + 4} fontSize="10.5" fill="#7c84a8">{fmtAxis(v * toYen, toYen === 1 ? cc : "JPY")}</text>
             </g>
           ))}
           {dateTicks.map((i, k) => (
@@ -547,8 +553,8 @@ export function AssetHistory({ stocks, onSelect }) {
             {[...(BENCH[cc] || []), { key: "off", label: "なし" }].map((b) => <button key={b.key} onClick={() => chooseBench(b.key)} style={{ ...chip(benchSel[cc] === b.key, b.key === "off" ? "#8b93b8" : BENCH_COL), padding: "2px 9px", fontSize: 10.5 }}>{b.label}</button>)}
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", gap: "3px 10px", fontSize: 12, color: "#c7cdec", fontVariantNumeric: "tabular-nums" }}>
-            <span><b style={{ color: "#f2f4ff" }}>━</b> あなたの株（{fullDate(P.date)}まで）</span><b data-bench-mine style={{ color: "#f2f4ff" }}>{fmtMoney(totalOf(P), cc, true)}</b>
-            {bSym !== "off" && <><span><b style={{ color: BENCH_COL }}>┅</b> 同じ日に同じ金額を{benchName}に入れていたら</span><b data-bench-value style={{ color: BENCH_COL }}>{benchLine ? fmtMoney(benchLine[i0], cc, true) : bench[bKey] === undefined ? "取得中…" : "取得できず"}</b></>}
+            <span><b style={{ color: "#f2f4ff" }}>━</b> あなたの株（{fullDate(P.date)}まで）</span><b data-bench-mine style={{ color: "#f2f4ff" }}>{m$(totalOf(P), cc, true)}</b>
+            {bSym !== "off" && <><span><b style={{ color: BENCH_COL }}>┅</b> 同じ日に同じ金額を{benchName}に入れていたら</span><b data-bench-value style={{ color: BENCH_COL }}>{benchLine ? m$(benchLine[i0], cc, true) : bench[bKey] === undefined ? "取得中…" : "取得できず"}</b></>}
           </div>
           {bSym !== "off" && (
             <Help label="指数との比べ方" style={{ marginTop: 3 }}>
@@ -570,6 +576,7 @@ export function AssetHistory({ stocks, onSelect }) {
 
       {flowCard}
       {breakdown}
+      </div>
 
       <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 8, lineHeight: 1.7 }}>
         過去の終値（遅延データ）からさかのぼって計算した<b>試算</b>で、良し悪しの判定や売買の推奨ではありません。
@@ -578,7 +585,7 @@ export function AssetHistory({ stocks, onSelect }) {
       </div>
       <Help label="計算のしかた">
         記録した株数・平均取得単価・購入日・売却日・「📒 売買の記録」を、その日の終値に掛けて再現しています（平均取得単価は移動平均）。
-        配当は入っていません（上の💰始めてからの損益に入ります）。為替換算はしていません。
+        配当は入っていません（上の💰始めてからの損益に入ります）。為替の動きによる増減は入っていません。
       </Help>
     </SectionFx>
   );

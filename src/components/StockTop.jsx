@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { fmtMoney, fmtPct } from "../lib/holdings.js";
 import { summarize } from "../lib/portfolio.js";
-import { daySummary, dayTotalJpy, fmtDayPct } from "../lib/daily.js";
+import { daySummary, dayTotalJpy, splitFresh, fmtDayPct } from "../lib/daily.js";
 import { useUsdJpy, sumJpy, useUsMoney } from "../lib/fx.js";
 import { ymd, today } from "../lib/util.js";
 import { Box, Row, Big, FoldBtn, CurBtn, MARKET, STOCKS, GOLD, PLUS, MINUS, MUTED, signCol } from "./parts.jsx";
@@ -17,7 +17,8 @@ export function StockTop({ stocks, quotes }) {
   if (!held) return null;
   if (!list.length) return <Box color={GOLD}><div style={{ fontSize: 12, color: MUTED }}>参考株価を取得中…</div></Box>;
   const dayOf = Object.fromEntries(days.map((d) => [d.currency, d]));
-  const dayRow = (d, cur, label) => d && <Row label={label} color={signCol(d.pnl)}>{`${m(d.pnl, cur, true)}（${fmtDayPct(d.pct)}）`}</Row>;
+  const old = new Set(splitFresh(days).stale.map((d) => d.currency)); // 新しい取引がなく、合計に入れていない市場=灰色＋「前回」
+  const dayRow = (d, cur, label, off) => d && <Row lit={!off} label={`${label}${off ? "・前回" : ""}`} color={off ? MUTED : signCol(d.pnl)}>{`${m(d.pnl, cur, true)}（${fmtDayPct(d.pct)}）`}</Row>;
   const dayLabel = (d) => (d && d.date === today() ? "今日" : `${md(d && d.date)} の増減`);
   // ⚖️信用: 評価額には含み損益だけ。建玉(借りて買った金額)は別に見せる
   const margin = (build, pnl, cur) => build > 0 && <div data-margin-rows style={{ marginTop: 6, paddingTop: 4, borderTop: "1px dashed #2a3050" }}>
@@ -27,7 +28,7 @@ export function StockTop({ stocks, quotes }) {
   const one = (c) => (<>
     <Row label="含み損益（取得額比）" color={signCol(c.pnl)}>{`${m(c.pnl, c.currency, true)}（${fmtPct(c.pct)}）`}</Row>
     <Row label="取得額">{m(c.cost, c.currency)}</Row>
-    {dayRow(dayOf[c.currency], c.currency, dayLabel(dayOf[c.currency]))}
+    {dayRow(dayOf[c.currency], c.currency, dayLabel(dayOf[c.currency]), old.has(c.currency))}
     {margin(c.build, c.mPnl, c.currency)}
   </>);
   const tug = (c) => (<>

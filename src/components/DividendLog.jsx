@@ -6,6 +6,7 @@ import { btnStyle, Help } from "./ui.jsx";
 import { today, uid, ymd } from "../lib/util.js";
 import { fmtMoney } from "../lib/holdings.js";
 import { currencyOf } from "../lib/trade.js";
+import { useUs } from "../lib/fx.js";
 import { dividendsOf, dividendTotalOf, sharesOn, netDividend } from "../lib/dividends.js";
 import { FoldBtn } from "./parts.jsx";
 
@@ -19,7 +20,7 @@ export function DividendLog({ stock, onSave }) {
   const [account, setAccount] = useState(() => { try { return localStorage.getItem("kabu-div-acct") || "tokutei"; } catch (e) { return "tokutei"; } });
   const [openAll, setOpenAll] = useState(false);
   const [err, setErr] = useState("");
-  const cur = currencyOf(stock);
+  const cur = currencyOf(stock), us = useUs(cur);
   const list = dividendsOf(stock);
   const all = Array.isArray(stock.dividends) ? stock.dividends : [];
 
@@ -55,7 +56,7 @@ export function DividendLog({ stock, onSave }) {
     <div style={{ background: "#141830", border: "1px solid #2a3050", borderRadius: 14, padding: 14, marginBottom: 12 }}>
       <div style={{ fontSize: 12, color: "#4ade80", fontWeight: 700, marginBottom: 6 }}>💴 配当の記録<span style={{ fontFamily: "inherit", fontSize: 10.5, color: "#8088ad", letterSpacing: 0, marginLeft: 8 }}>受け取った配当・税引き後</span></div>
       <div style={{ fontSize: 12, color: "#c7cdec", marginBottom: 8 }}>
-        {list.length ? <>受け取った合計 <b style={{ color: "#f2f4ff" }}>{fmtMoney(dividendTotalOf(stock), cur)}</b>（{list.length}回）</> : "まだ記録がありません"}
+        {list.length ? <>受け取った合計 <b style={{ color: "#f2f4ff" }}>{us.m(dividendTotalOf(stock), cur)}</b>（{list.length}回）</> : "まだ記録がありません"}
       </div>
       {!form && <button onClick={open} style={{ ...btnStyle("#4ade80"), padding: "7px 12px", fontSize: 12 }}>＋ 受け取った配当を記録</button>}
 

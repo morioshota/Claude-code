@@ -8,6 +8,7 @@ import { today, uid, ymd } from "../lib/util.js";
 import { fmtMoney, spotOf } from "../lib/holdings.js";
 import { fetchQuote } from "../lib/quotes.js";
 import { currencyOf } from "../lib/trade.js";
+import { useUs } from "../lib/fx.js";
 import { openLots, closedLots, marginLots, marginOf, buildOf, lotPnl, lotRealized, interestOf, addMonths, closeLot, reopenLot, DUE_DAYS } from "../lib/margin.js";
 
 const GREEN = "#4ade80";
@@ -23,7 +24,7 @@ export function MarginLog({ stock, onSave, onConvert }) {
   const [form, setForm] = useState(null); // {mode:"add"|"edit"|"close", id?, …}
   const [err, setErr] = useState(""), [open, setOpen] = useState(false), [all, setAll] = useState(false);
   const list = marginLots(stock), live = openLots(stock), done = closedLots(stock).reverse(), m = marginOf(stock), spot = spotOf(stock);
-  const cur = currencyOf(stock), unit = cur === "JPY" ? "円" : "ドル", day = today(), price = quote && quote.close;
+  const cur = currencyOf(stock), us = useUs(cur), unit = cur === "JPY" ? "円" : "ドル", day = today(), price = quote && quote.close;
   if (stock.status !== "hold" && !list.length) return null;
   const small = { fontSize: 10.5, color: "#8b93b8", lineHeight: 1.6 };
   const box = { background: "#141830", border: "1px solid #2a3050", borderRadius: 14, padding: 14, marginBottom: 12 };
@@ -77,11 +78,11 @@ export function MarginLog({ stock, onSave, onConvert }) {
       </div>
     </div>
   );
-  const pnlText = (v) => <b style={{ color: signCol(v) }}>{fmtMoney(v, cur, true)}</b>;
+  const pnlText = (v) => <b style={{ color: signCol(v) }}>{us.m(v, cur, true)}</b>;
   return (
     <div data-margin style={box}>
       {title}
-      {m && <div style={{ fontSize: 12, color: "#c7cdec", margin: "6px 0 2px" }}>建玉 <b style={{ color: "#f2f4ff" }}>{fmtMoney(m.build, cur)}</b>（{m.shares.toLocaleString()}株・平均 {fmtMoney(m.avg, cur)}）{price && <span style={{ display: "inline-block" }}>含み損益 {pnlText(m.lots.reduce((a, l) => a + lotPnl(l, price), 0))}</span>}</div>}
+      {m && <div style={{ fontSize: 12, color: "#c7cdec", margin: "6px 0 2px" }}>建玉 <b style={{ color: "#f2f4ff" }}>{us.m(m.build, cur)}</b>（{m.shares.toLocaleString()}株・平均 {fmtMoney(m.avg, cur)}）{price && <span style={{ display: "inline-block" }}>含み損益 {pnlText(m.lots.reduce((a, l) => a + lotPnl(l, price), 0))}</span>}</div>}
       {!list.length && <div style={{ ...small, fontSize: 12, marginTop: 6 }}>借りて買った株を、買った回ごとに記録します。総資産には含み損益だけが入ります。</div>}
       {live.map((l) => {
         const left = l.due ? Math.round((Date.parse(l.due) - Date.parse(day)) / 864e5) : null, near = left !== null && left <= DUE_DAYS, rate = interestOf(l, day);

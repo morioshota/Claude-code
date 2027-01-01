@@ -7,6 +7,7 @@ import { btnStyle, Help } from "./ui.jsx";
 import { fetchQuote } from "../lib/quotes.js";
 import { fmtMoney, fmtPct } from "../lib/holdings.js";
 import { currencyOf } from "../lib/trade.js";
+import { useUs } from "../lib/fx.js";
 import { replayTrades, initialTradesOf, hasTrades } from "../lib/lots.js";
 import { today, uid, ymd } from "../lib/util.js";
 import { FoldBtn } from "./parts.jsx";
@@ -20,7 +21,7 @@ export function TradeLog({ stock, onSave }) {
   const [openAll, setOpenAll] = useState(false); // 既定はたたんで新しい3件だけ(オーナー要望)
   const [quote, setQuote] = useState(null);
   const [err, setErr] = useState("");
-  const cur = currencyOf(stock);
+  const cur = currencyOf(stock), us = useUs(cur);
   useEffect(() => { let alive = true; fetchQuote(stock).then((q) => alive && setQuote(q)).catch(() => {}); return () => { alive = false; }; }, [stock.id, stock.code]);
 
   const readOnly = stock.status !== "hold";
@@ -75,7 +76,7 @@ export function TradeLog({ stock, onSave }) {
       <div style={{ fontSize: 12, color: "#ffd166", fontWeight: 700, marginBottom: 6 }}>📒 売買の記録<span style={{ fontFamily: "inherit", fontSize: 10.5, color: "#8088ad", letterSpacing: 0, marginLeft: 8 }}>買い増し・一部売却</span></div>
       <div style={{ fontSize: 12, color: "#c7cdec", marginBottom: 8 }}>
         いま {nowShares.toLocaleString()}株・平均取得単価 {nowShares > 0 ? fmtMoney(nowAvg, cur) : "—"}
-        {Math.abs(realized) > 0 && <span style={{ color: "#8b93b8" }}>・一部売却の確定した損益 {fmtMoney(realized, cur, true)}</span>}
+        {Math.abs(realized) > 0 && <span style={{ color: "#8b93b8" }}>・一部売却の確定した損益 {us.m(realized, cur, true)}</span>}
       </div>
 
       {!readOnly && !form && (
@@ -99,7 +100,7 @@ export function TradeLog({ stock, onSave }) {
           {preview && preview.st && (
             <div style={{ fontSize: 12, color: "#dfe4ff", marginTop: 8, lineHeight: 1.7 }}>
               記録すると → <b>{preview.after.shares.toLocaleString()}株</b>・平均取得単価 <b>{preview.after.shares > 0 ? fmtMoney(preview.after.avg, cur) : "—"}</b>
-              {form.kind === "sell" && preview.st.realized !== null && <>（この売却の確定した損益 <b>{fmtMoney(preview.st.realized, cur, true)}</b>{preview.after.avg > 0 && Number(form.price) > 0 ? `・${fmtPct((Number(form.price) / preview.after.avg - 1) * 100)}` : ""}）</>}
+              {form.kind === "sell" && preview.st.realized !== null && <>（この売却の確定した損益 <b>{us.m(preview.st.realized, cur, true)}</b>{preview.after.avg > 0 && Number(form.price) > 0 ? `・${fmtPct((Number(form.price) / preview.after.avg - 1) * 100)}` : ""}）</>}
               <div style={{ fontSize: 10.5, color: "#8088ad" }}>平均取得単価は移動平均（買うたびに平均し直し、売っても変わりません）</div>
             </div>
           )}
@@ -128,7 +129,7 @@ export function TradeLog({ stock, onSave }) {
                   </div>
                   <div style={{ fontSize: 10.5, color: "#8b93b8" }}>
                     → {st.shares.toLocaleString()}株・平均 {st.shares > 0 ? fmtMoney(st.avg, cur) : "—"}
-                    {st.realized !== null && <>・確定した損益 {fmtMoney(st.realized, cur, true)}{st.avg > 0 ? `（${fmtPct((Number(t.price) / st.avg - 1) * 100)}）` : ""}</>}
+                    {st.realized !== null && <>・確定した損益 {us.m(st.realized, cur, true)}{st.avg > 0 ? `（${fmtPct((Number(t.price) / st.avg - 1) * 100)}）` : ""}</>}
                   </div>
                 </div>
                 {!readOnly && (

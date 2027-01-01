@@ -89,7 +89,7 @@ export function PortfolioSummary({ stocks, quotes, onOpen, onOpenToday, fund, on
       <Fit max={18} style={{ fontFamily: mono, color: "#f2f4ff" }}>{m(value, cur)}</Fit>
       <Row label="含み損益（取得額比）" color={signCol(pnl)}>{`${m(pnl, cur, true)}（${fmtPct(pct)}）`}</Row>
       <Row label="取得額">{m(cost, cur)}</Row>
-      {day && <Row label={`${day.label}${day.off ? "・前回" : ""}`} color={day.off ? OFF : signCol(day.pnl)}>{`${m(day.pnl, cur, true)}（${fmtDayPct(day.pct)}）`}</Row>}
+      {day && <Row lit={!day.off} label={`${day.label}${day.off ? "・前回" : ""}`} color={day.off ? OFF : signCol(day.pnl)}>{`${m(day.pnl, cur, true)}（${fmtDayPct(day.pct)}）`}</Row>}
       {extra}
     </div>
   );

@@ -108,7 +108,7 @@ export function TotalView({ stocks, quotes, fund, onFund }) {
   return (<>
     <Box color={GOLD} data-total-view>
       <Big label="💼 総資産（個別株＋積立）">{yen(a.value)}</Big>
-      <Row label={a.date && a.date !== day ? `${Number(a.date.slice(5, 7))}/${Number(a.date.slice(8))} の増減` : "今日"} color={sign(a.day)}>{yen(a.day, true)}（{fmtDayPct(a.dayPct)}）</Row>
+      <Row label={a.date && a.date !== day ? `${Number(a.date.slice(5, 7))}/${Number(a.date.slice(8))} の増減` : "今日"} lit color={sign(a.day)}>{yen(a.day, true)}（{fmtDayPct(a.dayPct)}）</Row>
       <Row label="含み損益（取得額比）" color={sign(a.pnl)}>{yen(a.pnl, true)}（{fmtPct(a.pct)}）</Row>
       {a.stock.build > 0 && <Row label="うち⚖️信用の含み損益" color={sign(a.stock.mPnl)}>{yen(a.stock.mPnl, true)}</Row>}
       <Row label="始めてからの損益" color={sign(life)}>{yen(life, true)}</Row>
