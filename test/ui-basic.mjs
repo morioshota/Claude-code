@@ -45,6 +45,16 @@ await runAll([
     for (const by of ["この期間の損益", "含み損益", "構成比"]) { await hist.getByRole("button", { name: by, exact: true }).last().click(); if (await hb.getAttribute("aria-pressed") === "true") await hb.click(); await hb.scrollIntoViewIfNeeded(); await page.waitForTimeout(320); const h1 = await H(); assert.match(await page.locator("[data-asset-read]").innerText(), /\$10,500/); assert.match(await hist.locator("svg").first().innerHTML(), />\$[\d.]+k</); await hb.click(); assert.match(await page.locator("[data-asset-read]").innerText(), /1,575,000円[\s\S]*取得額 1,350,000円/); assert.match(await hist.locator("svg").first().innerHTML(), />[\d.]+万</); await page.waitForTimeout(320); assert.deepEqual(await H(), h1, by); assert.ok(await overflowX(page) <= 0); } await shot("hist");
     await openTab(page, "図鑑"); await openCard(page, "米国の会社"); const txt = () => page.locator("body").innerText(), db = page.getByLabel(/^米国株を(ドル|円)で表示$/).last(); await page.getByText("取得額 1,350,000円").waitFor(); assert.match(await txt(), /平均 \$900/); await page.waitForTimeout(350); await shot("detail"); const top = async () => (await page.getByText("① 確認事項").boundingBox()).y, y0 = await top(); await db.click(); await page.getByText("取得額 $9,000").waitFor(); await page.waitForTimeout(320); assert.equal(await top(), y0); assert.deepEqual(page.errors, []);
   }]),
+  ...[320, 393].map((width) => [`アルバムもドル⇄円で切り替わり、日本株→米国株の順。高さは動かない（幅${width}）`, async () => {
+    const sale = { status: "sold", buyDate: "2026-02-10", soldAt: "2026-10-01", avgPrice: 180.5, sellPrice: 226.4, shares: 20, sellShares: 20 };
+    const page = await openApp({ stocks: [makeStock(0, { name: "米国の卒業生", code: "AAPL", ...sale }), makeStock(1, { name: "日本の卒業生", ...sale, avgPrice: 1000, sellPrice: 1300 })], width });
+    await openTab(page, "アルバム"); await page.locator('[data-album-total="USD"] [data-cur-btn]').waitFor(); await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(900);
+    assert.deepEqual(await page.locator("[data-album-total]").evaluateAll((l) => l.map((e) => e.dataset.albumTotal)), ["JPY", "USD"]); const H = () => page.evaluate(() => document.documentElement.scrollHeight), h = await H(), both = async () => `${await page.locator('[data-album-total="USD"]').innerText()}|${await page.locator('[data-trade-sum="USD"]').first().innerText()}`;
+    assert.match(await both(), /\+\$918[\s\S]*\|[\s\S]*\+\$918/); await page.locator('[data-trade-sum="USD"] [data-cur-btn]').first().click(); assert.match(await both(), /\+137,700円[\s\S]*\|[\s\S]*\+137,700円[\s\S]*\$180\.5 → \$226\.4/); await page.waitForTimeout(320); assert.equal(await H(), h); assert.ok(await overflowX(page) <= 0); assert.ok(Math.min(...await page.locator("[data-trade-sum] [data-fit] > span").evaluateAll((l) => l.map((e) => parseFloat(getComputedStyle(e).fontSize)))) >= 11); assert.deepEqual(page.errors, []);
+  }]),
+  ["入力欄の字は16px以上（小さいとiPhoneが画面を拡大する）", async () => {
+    const page = await openApp({ stocks }); await page.getByRole("button", { name: /ゲット/ }).first().click(); const sizes = await page.locator("input:visible, textarea:visible, select:visible").evaluateAll((l) => l.map((e) => parseFloat(getComputedStyle(e).fontSize))); assert.ok(sizes.length > 5 && Math.min(...sizes) >= 16, `${sizes}`);
+  }],
   ["詳細を開いて閉じられる。✕とうら面が名前に被らず、スクロールしても残る", async () => {
     const page = await openApp({ stocks });
     await openCard(page, "とても長い名前");
@@ -106,7 +116,7 @@ await runAll([
     await openCard(page, "テスト2");
     await page.getByPlaceholder("例: 決算発表は8/8").fill("テストのメモ");
     await page.getByRole("button", { name: "＋記録" }).click();
-    await page.getByText("研究度（調査記録0件×3 ＋ メモ1件）").waitFor();
+    await page.getByText("研究度（調査0・メモ1）").waitFor();
     assert.equal((await stored(page))[1].logs[0].text, "テストのメモ");
   }],
   ...[320, 393].flatMap((w) => ["図鑑", "今日", "牧場", "分析", "アルバム"].map((t) => [`${t}タブ: 幅${w}で横にはみ出さず、エラーも出ない`, async () => {

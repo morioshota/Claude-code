@@ -8,6 +8,7 @@ import { fetchQuote } from "../lib/quotes.js";
 import { fmtMoney, fmtPct } from "../lib/holdings.js";
 import { currencyOf } from "../lib/trade.js";
 import { useUs } from "../lib/fx.js";
+import { marginOf } from "../lib/margin.js";
 import { replayTrades, initialTradesOf, hasTrades } from "../lib/lots.js";
 import { today, uid, ymd } from "../lib/util.js";
 import { FoldBtn } from "./parts.jsx";
@@ -75,7 +76,7 @@ export function TradeLog({ stock, onSave }) {
     <div style={{ background: "#141830", border: "1px solid #3a3320", borderRadius: 14, padding: 14, marginBottom: 12 }}>
       <div style={{ fontSize: 12, color: "#ffd166", fontWeight: 700, marginBottom: 6 }}>📒 売買の記録<span style={{ fontFamily: "inherit", fontSize: 10.5, color: "#8088ad", letterSpacing: 0, marginLeft: 8 }}>買い増し・一部売却</span></div>
       <div style={{ fontSize: 12, color: "#c7cdec", marginBottom: 8 }}>
-        いま {nowShares.toLocaleString()}株・平均取得単価 {nowShares > 0 ? fmtMoney(nowAvg, cur) : "—"}
+        {!(nowShares > 0) && marginOf(stock) ? "現物は持っていません（信用で買った株は、下の「⚖️ 信用取引」にあります）" : <>いま {nowShares.toLocaleString()}株・平均取得単価 {nowShares > 0 ? fmtMoney(nowAvg, cur) : "—"}</>}
         {Math.abs(realized) > 0 && <span style={{ color: "#8b93b8" }}>・一部売却の確定した損益 {us.m(realized, cur, true)}</span>}
       </div>
 
@@ -112,7 +113,7 @@ export function TradeLog({ stock, onSave }) {
         </div>
       )}
 
-      {timeline.length === 0 ? (
+      {timeline.length === 0 && marginOf(stock) ? null : timeline.length === 0 ? (
         <div style={{ fontSize: 12, color: "#8088ad", lineHeight: 1.7 }}>
           まだ保有情報がありません。「購入を記録」か「✏️ 編集」で株数と平均取得単価を入れてください。
         </div>
@@ -134,9 +135,9 @@ export function TradeLog({ stock, onSave }) {
                 </div>
                 {!readOnly && (
                   <span style={{ display: "flex", gap: 2 }}>
-                    <button onClick={() => edit(t)} title="この記録を直す" style={{ all: "unset", cursor: "pointer", color: "#8b93b8", fontSize: 13, padding: "2px 6px" }}>✏️</button>
+                    <button onClick={() => edit(t)} title="この記録を直す" className="kzHit" style={{ all: "unset", cursor: "pointer", color: "#8b93b8", fontSize: 13, padding: "2px 6px" }}>✏️</button>
                     {!(t.initial && !hasTrades(stock)) && (
-                      <button onClick={() => remove(t)} title="この記録を消す" style={{ all: "unset", cursor: "pointer", color: "#8088ad", fontSize: 15, padding: "2px 6px" }}>✕</button>
+                      <button onClick={() => remove(t)} title="この記録を消す" className="kzHit" style={{ all: "unset", cursor: "pointer", color: "#8088ad", fontSize: 15, padding: "2px 6px" }}>✕</button>
                     )}
                   </span>
                 )}

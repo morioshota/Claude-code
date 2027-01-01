@@ -654,6 +654,10 @@ export default function KabuDex() {
     <div style={pageStyle}>
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=DotGothic16&display=swap');
+        /* 入力欄の字は16px以上(小さいとiPhoneが勝手に画面を拡大する)。見本の字だけ小さく */
+        input, select, textarea:not([readonly]) { font-size: 16px !important } input::placeholder, textarea::placeholder { font-size: 13px }
+        /* 見た目の小さいボタンの、押せる範囲だけを広げる */
+        .kzHit { position: relative !important } .kzHit::after { content: ""; position: absolute; inset: -9px -5px }
         /* 🇺🇸米国株のドル⇄円。同じ動きを2つ用意し、押すたびに入れ替えて毎回かかるようにする */
         @keyframes kzCur1 { from{opacity:.08} to{opacity:1} } @keyframes kzCur2 { from{opacity:.08} to{opacity:1} }
         .kzCurA { animation: kzCur1 .28s ease-out } .kzCurB { animation: kzCur2 .28s ease-out }
@@ -970,7 +974,7 @@ export default function KabuDex() {
             <span title="保有" style={{ color: "#4ade80" }}>⭐{holdCount}</span>
             <span title="ウォッチ中" style={{ color: "#60a5fa" }}>👀{watchCount}</span>
             {/* 🔍 コレクション図鑑。タップで一覧へ */}
-            <button onClick={() => setPanel("species")} aria-label="コレクション図鑑" style={{ all: "unset", cursor: "pointer", color: "#5eead4" }}>📖{coll.got}/{coll.total}<span style={{ color: "#8088ad" }}> ›</span></button>
+            <button onClick={() => setPanel("species")} aria-label="コレクション図鑑" className="kzHit" style={{ all: "unset", cursor: "pointer", color: "#5eead4" }}>📖{coll.got}/{coll.total}<span style={{ color: "#8088ad" }}> ›</span></button>
             {syncSt.on && (
               <span onClick={() => setPanel("data")} style={{ cursor: "pointer", fontSize: 12, color: syncSt.phase === "error" || syncSt.phase === "login" ? "#fca5a5" : "#7dd3fc" }}>
                 {syncSt.phase === "syncing" ? "☁️…" : syncSt.phase === "login" ? "☁️要ログイン" : syncSt.phase === "error" ? "☁️エラー" : "☁️✓"}
@@ -1047,7 +1051,7 @@ export default function KabuDex() {
         {/* お知らせ と あしあと: ふだんは1行。押すと下に開く。🚨にげるラインと👀ねらいめラインは、上にいつも出す(オーナー指定) */}
         {view === "dex" && (
           <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 8, marginBottom: 8 }}>
-            {[["notice", noticeN ? `🔔 お知らせ ${noticeN}件` : "🔔 お知らせなし", noticeN ? "#fcd34d" : "#6b7394"],
+            {[["notice", noticeN ? `🔔 お知らせ ${noticeN}件` : "🔔 お知らせなし", noticeN ? "#fcd34d" : "#8b93b8"],
               ["heat", `${births.length ? "🎂" : wishOk ? "💮" : "🎯"} 今日の研究 ${todayCount}回${streakNow > 1 ? `・🔥${streakNow}日` : ""}`, todayCount ? "#4ade80" : "#8b93b8"]].map(([k, label, c]) => (
               <button key={k} aria-expanded={topOpen === k} onClick={() => setTopOpen(topOpen === k ? null : k)} style={{ all: "unset", cursor: "pointer", boxSizing: "border-box", display: "flex", justifyContent: "space-between", gap: 4, border: `1.5px solid ${topOpen === k ? c : "#252b48"}`, background: "#0e1122", borderRadius: 10, padding: "8px 11px", fontSize: 12, color: c, fontWeight: 700, whiteSpace: "nowrap" }}>
                 <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{label}</span><span style={{ color: "#8088ad" }}>{topOpen === k ? "▲" : "▼"}</span>
@@ -1102,7 +1106,7 @@ export default function KabuDex() {
             <button onClick={() => {
               setBackupNagDismissed(true);
               try { localStorage.setItem("kabu-backupnag", today()); } catch (e) { /* 保存できなくても今セッションは消える */ }
-            }} style={{ all: "unset", cursor: "pointer", color: "#8b93b8", fontSize: 16, padding: 4 }}>✕</button>
+            }} className="kzHit" style={{ all: "unset", cursor: "pointer", color: "#8b93b8", fontSize: 16, padding: 4 }}>✕</button>
           </div>
         )}
 
@@ -1117,7 +1121,7 @@ export default function KabuDex() {
             <button onClick={() => {
               setCheckNagDismissed(true);
               try { localStorage.setItem("kabu-checknag", today()); } catch (e) { /* 保存できなくても今セッションは消える */ }
-            }} style={{ all: "unset", cursor: "pointer", color: "#8b93b8", fontSize: 16, padding: 4 }}>✕</button>
+            }} className="kzHit" style={{ all: "unset", cursor: "pointer", color: "#8b93b8", fontSize: 16, padding: 4 }}>✕</button>
           </div>
         )}
         </>)}
@@ -1172,7 +1176,7 @@ export default function KabuDex() {
 
         {/* 並び替え */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 12 }}>
-          <button onClick={() => setFilterOpen(!filterOpen)} aria-expanded={filterOpen} style={{ all: "unset", cursor: "pointer", fontSize: 12, color: filterType !== "all" ? "#ffd166" : "#8b93b8" }}>
+          <button className="kzHit" onClick={() => setFilterOpen(!filterOpen)} aria-expanded={filterOpen} style={{ all: "unset", cursor: "pointer", fontSize: 12, color: filterType !== "all" ? "#ffd166" : "#8b93b8" }}>
             {filterOpen ? "▲" : "▼"} タイプでしぼる{filterType !== "all" ? `・${TYPES[filterType].label}` : ""} <span style={{ color: "#8088ad" }}>{filtered.length}匹</span>
           </button>
           <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "#8b93b8" }}>

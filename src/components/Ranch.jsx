@@ -30,10 +30,10 @@ import { guardianTalk } from "../lib/guardian.js";
 import { renderGuardian, drawTreeGlow } from "./guardianTree.js";
 import { aimStateOf, aimTextOf } from "../lib/aim.js";
 import { cry, startAmbience, stopAmbience } from "../lib/sound.js";
-import { useUsdJpy } from "../lib/fx.js";
+import { useUsdJpy, useUsMoney } from "../lib/fx.js";
 import { totalAssets } from "../lib/assets.js";
 import { Help } from "./ui.jsx";
-import { MARKET, FUND, TOTAL } from "./parts.jsx";
+import { MARKET, FUND, TOTAL, CurBtn } from "./parts.jsx";
 
 /* ---- 実時間の演出パラメータ ---- */
 
@@ -1557,11 +1557,11 @@ function RanchView({ stocks, fund = null, activity, onSelect, quotes: quotesProp
   stocks.forEach((s) => {
     const pnl = pnlOf(s, quotes[s.id]);
     if (!pnl) return;
-    if (!totals[pnl.currency]) totals[pnl.currency] = { value: 0, pnl: 0 };
+    if (!totals[pnl.currency]) totals[pnl.currency] = { value: 0, pnl: 0, base: 0 };
     totals[pnl.currency].value += pnl.value;
-    totals[pnl.currency].pnl += pnl.pnl;
+    totals[pnl.currency].pnl += pnl.pnl; totals[pnl.currency].base += pnl.base; // ％の分母はほかの画面と同じ(取得額＋信用の建玉)
   });
-  const fx = useUsdJpy(!!totals.USD), all = fund && fund.items.length ? totalAssets({ stocks, quotes, fund, rate: fx ? fx.rate : null }) : null; // 🌳積立があれば総資産も
+  const fx = useUsdJpy(!!totals.USD), us = useUsMoney(fx), all = fund && fund.items.length ? totalAssets({ stocks, quotes, fund, rate: fx ? fx.rate : null }) : null; // 🌳積立があれば総資産も
   const days = activity ? activity.days : {};
   const todayN = days[today()] || 0;
   const { current } = streaks(days);
@@ -1612,16 +1612,16 @@ function RanchView({ stocks, fund = null, activity, onSelect, quotes: quotesProp
 
   return (
     <div>
-      <div style={{ display: "flex", gap: 8, marginBottom: 8, flexWrap: "wrap", alignItems: "center" }}>
-        <div style={panel}>{d.getMonth() + 1}月{d.getDate()}日・{season.label}・{phase.label}{rainy ? (season.key === "winter" ? "・ゆき" : "・あめ") : ""}</div>
-        <div style={panel}>なかま {actives.length}匹</div>
-        <div style={{ ...panel, marginLeft: "auto" }}>🌱今日の研究 {todayN}件{current > 0 ? `・🔥${current}日` : ""}</div>
+      <div style={{ display: "flex", gap: 6, marginBottom: 8, flexWrap: "wrap", alignItems: "center" }}>
+        <div style={{ ...panel, padding: "6px 9px" }}>{d.getMonth() + 1}月{d.getDate()}日・{season.label}・{phase.label}{rainy ? (season.key === "winter" ? "・ゆき" : "・あめ") : ""}</div>
+        <div style={{ ...panel, padding: "6px 9px" }}>なかま {actives.length}匹</div>
+        <div style={{ ...panel, padding: "6px 9px" }}>🌱研究 {todayN}件{current > 0 ? `・🔥${current}日` : ""}</div>
       </div>
 
       <DigestTicker items={digest} />
 
       {actives.length === 0 ? (
-        <div style={{ textAlign: "center", padding: "50px 20px", color: "#5b6284", border: "2px dashed #2a3050", borderRadius: 16, fontSize: 13 }}>
+        <div style={{ textAlign: "center", padding: "50px 20px", color: "#8088ad", border: "2px dashed #2a3050", borderRadius: 16, fontSize: 13 }}>
           <div style={{ fontSize: 34, marginBottom: 8 }}>🏞</div>
           まだなかまがいません。図鑑で銘柄をゲットすると牧場に研究所が建ちます
         </div>
@@ -1634,7 +1634,7 @@ function RanchView({ stocks, fund = null, activity, onSelect, quotes: quotesProp
           {all && <span style={{ width: "100%" }}>{TOTAL} {fmtMoney(all.value, "JPY")}{all.noRate ? "（ドル株を除く）" : "（個別株＋積立）"}</span>}
           {Object.entries(totals).map(([cur, t]) => (
             <span key={cur}>
-              {MARKET[cur]} {fmtMoney(t.value, cur)}（含み損益 {fmtMoney(t.pnl, cur, true)}・{fmtPct((t.pnl / (t.value - t.pnl)) * 100)}）
+              {MARKET[cur]} {us.m(t.value, cur)}（含み損益 {us.m(t.pnl, cur, true)}・{t.base > 0 ? fmtPct((t.pnl / t.base) * 100) : "—"}）{cur === "USD" && <span style={{ background: "#2a2410", borderRadius: 999, display: "inline-flex", verticalAlign: "middle" }}><CurBtn small us={us} /></span>}
             </span>
           ))}
           {all && <span>{FUND} {fmtMoney(fund.value, "JPY")}（含み損益 {fmtMoney(fund.pnl, "JPY", true)}・{fund.cost > 0 ? fmtPct((fund.pnl / fund.cost) * 100) : "—"}）</span>}

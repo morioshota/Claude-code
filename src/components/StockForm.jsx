@@ -68,7 +68,7 @@ function StockForm({ initial, onSave, onCancel }) {
             <button key={k} onClick={() => set("status", k)} style={{
               all: "unset", cursor: "pointer", padding: "6px 12px", borderRadius: 8,
               border: `1.5px solid ${f.status === k ? s.color : "#2a3050"}`,
-              color: f.status === k ? s.color : "#5b6284", fontSize: 12, fontWeight: 700,
+              color: f.status === k ? s.color : "#8088ad", fontSize: 12, fontWeight: 700,
             }}>{s.icon} {s.label}</button>
           ))}
         </div>
@@ -165,14 +165,14 @@ function StockForm({ initial, onSave, onCancel }) {
                   <button key={p} onClick={() => set("stopLossPct", -p)} style={{
                     all: "unset", cursor: "pointer", padding: "4px 10px", borderRadius: 999, fontSize: 12, fontWeight: 700,
                     border: `1.5px solid ${on ? "#f87171" : "#2a3050"}`,
-                    background: on ? "#f8717122" : "transparent", color: on ? "#fca5a5" : "#6b7394",
+                    background: on ? "#f8717122" : "transparent", color: on ? "#fca5a5" : "#8b93b8",
                   }}>-{p}%</button>
                 );
               })}
               <button onClick={() => set("stopLossPct", 0)} style={{
                 all: "unset", cursor: "pointer", padding: "4px 10px", borderRadius: 999, fontSize: 12, fontWeight: 700,
                 border: `1.5px solid ${f.stopLossPct === 0 ? "#8b93b8" : "#2a3050"}`,
-                background: f.stopLossPct === 0 ? "#8b93b822" : "transparent", color: f.stopLossPct === 0 ? "#c7cdec" : "#6b7394",
+                background: f.stopLossPct === 0 ? "#8b93b822" : "transparent", color: f.stopLossPct === 0 ? "#c7cdec" : "#8b93b8",
               }}>判定しない</button>
               <button onClick={() => set("stopLossPct", null)} style={{
                 all: "unset", cursor: "pointer", padding: "4px 10px", borderRadius: 999, fontSize: 12,
@@ -242,7 +242,7 @@ function StockForm({ initial, onSave, onCancel }) {
             style={{
               all: "unset", cursor: "pointer", flex: 1, textAlign: "center",
               background: f.name.trim() && f.code.trim() ? "#ffd166" : "#3a3f5c",
-              color: f.name.trim() && f.code.trim() ? "#221a00" : "#6b7394",
+              color: f.name.trim() && f.code.trim() ? "#221a00" : "#8b93b8",
               fontWeight: 800, borderRadius: 10, padding: "11px 0", fontSize: 15,
             }}>
             {initial ? "保存する" : "ゲットする！"}

@@ -107,8 +107,8 @@ function StopLossRow({ stock, quote }) {
         {rule.kind === "price"
           ? <>{box.icon} 撤退ライン <b>{fmtMoney(rule.price, cur)}</b></>
           : <>{box.icon} にげるライン <b>{rule.pct}%</b> ＝ <b>{fmtMoney(rule.price, cur)}</b></>}
-        {quote && <span style={{ color: "#8b93b8" }}>　現在 {fmtMoney(quote.close, cur)}</span>}
-        {state === "over" && <b style={{ marginLeft: 6 }}>・超過中</b>}
+        {quote && <span style={{ color: "#8b93b8", display: "inline-block" }}>　現在 {fmtMoney(quote.close, cur)}</span>}
+        {state === "over" && <b style={{ marginLeft: 6, display: "inline-block" }}>・超過中</b>}
         {state === "near" && margin !== null && <b style={{ marginLeft: 6 }}>・あと{margin.toFixed(1)}%</b>}
       </div>
       <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 3, lineHeight: 1.6 }}>
@@ -183,7 +183,7 @@ function CardBack({ stock, notes, t, stage, lv, fresh, onReplay }) {
               return (
                 <button key={x.no} data-grow={x.no} disabled={!play} onClick={play} style={{ appearance: "none", font: "inherit", color: "inherit", padding: "6px 2px 4px", borderRadius: 10, border: `1px solid ${got ? `${t.color}66` : "#252b48"}`, background: "rgba(10,13,28,.6)", cursor: play ? "pointer" : "default", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", gap: 3, minHeight: 74 }}>
                   {got ? <Creature stock={atStage(stock, x.no)} size={44} shadow={false} /> : <span style={{ fontSize: 18, color: "#3f4666" }}>？</span>}
-                  <span style={{ fontSize: 10.5, color: got ? "#c7cdec" : "#5b6284" }}>{x.name}</span>
+                  <span style={{ fontSize: 10.5, color: got ? "#c7cdec" : "#8088ad" }}>{x.name}</span>
                   {/* どの演出が流れるか(押す前に分かるように) */}
                   <span data-fx={play ? rep.kind : undefined} title={play ? EVO_FX[rep.kind].name : undefined} style={{ fontSize: 12, lineHeight: 1, height: 12 }}>{play ? EVO_FX[rep.kind].icon : ""}</span>
                 </button>
@@ -387,7 +387,7 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
                 fontFamily: "'DotGothic16', monospace", fontSize: 13, letterSpacing: 1,
                 border: `1.5px solid ${tab === k ? t.color : "#252b48"}`,
                 background: tab === k ? `${t.color}1a` : "transparent",
-                color: tab === k ? t.color : "#5b6284",
+                color: tab === k ? t.color : "#8088ad",
               }}>{label}</button>
             ))}
           </div>
@@ -516,8 +516,8 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
             <div style={{ display: "grid", gap: 8 }}>
               <div>
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#aab2d5", marginBottom: 3 }}>
-                  <span>研究度（調査記録{stock.noteCount || 0}件×3 ＋ メモ{stock.logs.length}件）</span>
-                  <span>{stage.no < STAGES.length ? `次のステージまで あとLv.${STAGES[stage.no].min - lv}` : `つぎの★${starsOf(stock) + 1}まで あとLv.${nextStarIn(lv)}`}</span>
+                  <span>研究度（調査{stock.noteCount || 0}・メモ{stock.logs.length}）</span>
+                  <span>{stage.no < STAGES.length ? `次のステージまで あと${STAGES[stage.no].min - lv}Lv` : `つぎの★${starsOf(stock) + 1}まで あと${nextStarIn(lv)}Lv`}</span>
                 </div>
                 <Gauge value={stage.no < STAGES.length ? lv : STAR_STEP - nextStarIn(lv)} max={stage.no < STAGES.length ? STAGES[stage.no].min : STAR_STEP} color="#ffd166" />
               </div>
@@ -540,7 +540,7 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
               </div>
             </div>
             <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 8 }}>
-              ※ Lv・CP・鮮度は研究の蓄積量と経過日数を表す指標です。投資判断の根拠にはなりません。
+              ※ 調査記録は1件3Lv・メモは1件1Lv。Lv・CP・鮮度は研究の蓄積量と経過日数を表す指標です。投資判断の根拠にはなりません。
             </div>
           </SectionFx>
 
@@ -584,8 +584,8 @@ function DetailModal({ stock, notes, notesLoading, onClose, onUpdate, onDelete, 
                     </div>
                     {onPatch && (
                       <span style={{ display: "flex", gap: 2 }}>
-                        <button onClick={() => setLogEdit({ i, text: l.text })} title="このメモを直す" style={{ all: "unset", cursor: "pointer", color: "#8b93b8", fontSize: 13, padding: "0 5px" }}>✏️</button>
-                        <button onClick={() => removeLog(i)} title="このメモを消す" style={{ all: "unset", cursor: "pointer", color: "#8088ad", fontSize: 15, padding: "0 5px" }}>✕</button>
+                        <button onClick={() => setLogEdit({ i, text: l.text })} title="このメモを直す" className="kzHit" style={{ all: "unset", cursor: "pointer", color: "#8b93b8", fontSize: 13, padding: "0 5px" }}>✏️</button>
+                        <button onClick={() => removeLog(i)} title="このメモを消す" className="kzHit" style={{ all: "unset", cursor: "pointer", color: "#8088ad", fontSize: 15, padding: "0 5px" }}>✕</button>
                       </span>
                     )}
                   </div>

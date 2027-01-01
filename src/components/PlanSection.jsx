@@ -27,7 +27,7 @@ const aimLine = (price, close) => {
   const d = (close / price - 1) * 100; // 正 = あと何%下がれば届く
   const hit = d <= 0, near = !hit && d <= AIM_NEAR_PCT;
   return (
-    <span style={{ display: "block", fontSize: 10.5, color: hit || near ? AIM_COLOR : "#6b7394", fontWeight: hit || near ? 700 : 400 }}>
+    <span style={{ display: "block", fontSize: 10.5, color: hit || near ? AIM_COLOR : "#8b93b8", fontWeight: hit || near ? 700 : 400 }}>
       {hit ? "👀 ねらいめに到達" : `${near ? "👀 " : ""}ねらいめまであと${d.toFixed(1)}%`}
     </span>
   );
@@ -56,7 +56,7 @@ function PastePanel({ stock, onApply, onCancel }) {
       {!parsed && (
         <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
           <button onClick={() => setParsed(parsePlanSummary(text))} disabled={!text.trim()} style={btnStyle(ACCENT)}>🔎 読み取る</button>
-          <button onClick={onCancel} style={btnStyle("#6b7394")}>やめる</button>
+          <button onClick={onCancel} style={btnStyle("#8b93b8")}>やめる</button>
         </div>
       )}
       {parsed && (
@@ -73,8 +73,8 @@ function PastePanel({ stock, onApply, onCancel }) {
           )}
           <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
             {parsed.found.length > 0 && <button onClick={() => onApply(preview)} style={{ ...btnStyle(ACCENT), background: `${ACCENT}22` }}>✓ 反映する</button>}
-            <button onClick={() => setParsed(null)} style={btnStyle("#6b7394")}>貼り直す</button>
-            <button onClick={onCancel} style={btnStyle("#6b7394")}>やめる</button>
+            <button onClick={() => setParsed(null)} style={btnStyle("#8b93b8")}>貼り直す</button>
+            <button onClick={onCancel} style={btnStyle("#8b93b8")}>やめる</button>
           </div>
         </div>
       )}
@@ -103,7 +103,7 @@ function EditPanel({ stock, onApply, onCancel }) {
           {PLAN_STEP_KEYS.map((k) => (
             <button key={k} onClick={() => set("step", f.step === k ? "" : k)} style={{
               all: "unset", cursor: "pointer", padding: "5px 10px", borderRadius: 8, fontSize: 12,
-              border: `1.5px solid ${f.step === k ? ACCENT : "#2a3050"}`, color: f.step === k ? ACCENT : "#6b7394",
+              border: `1.5px solid ${f.step === k ? ACCENT : "#2a3050"}`, color: f.step === k ? ACCENT : "#8b93b8",
               background: f.step === k ? `${ACCENT}1a` : "transparent",
             }}>{PLAN_STEPS[k].icon} {PLAN_STEPS[k].label}</button>
           ))}
@@ -130,7 +130,7 @@ function EditPanel({ stock, onApply, onCancel }) {
       </div>
       <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
         <button onClick={() => onApply(cleanPlan(f))} style={{ ...btnStyle(ACCENT), background: `${ACCENT}22` }}>✓ 保存</button>
-        <button onClick={onCancel} style={btnStyle("#6b7394")}>やめる</button>
+        <button onClick={onCancel} style={btnStyle("#8b93b8")}>やめる</button>
       </div>
     </div>
   );
@@ -207,7 +207,7 @@ function PlanSection({ stock, onSave }) {
           <button onClick={() => setMode("paste")} style={{ ...btnStyle(ACCENT), padding: "7px 12px", fontSize: 12 }}>📋 サマリーを貼る</button>
           <button onClick={() => setMode("edit")} style={{ ...btnStyle("#8b93b8"), padding: "7px 12px", fontSize: 12 }}>✏️ 手で直す</button>
           {plan && (!confirmClear
-            ? <button onClick={() => setConfirmClear(true)} style={{ ...btnStyle("#6b7394"), padding: "7px 12px", fontSize: 12 }}>消す</button>
+            ? <button onClick={() => setConfirmClear(true)} style={{ ...btnStyle("#8b93b8"), padding: "7px 12px", fontSize: 12 }}>消す</button>
             : <button onClick={() => apply(null)} style={{ ...btnStyle("#f87171"), padding: "7px 12px", fontSize: 12 }}>本当に消す？</button>)}
         </div>
         {plan && plan.updatedAt && (

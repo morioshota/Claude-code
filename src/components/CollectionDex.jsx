@@ -160,7 +160,7 @@ export function CollectionDexModal({ stocks, onSelect, onClose }) {
       <div data-collection style={{ background: "#0e1122", border: "2px solid #3b4470", borderRadius: 18, padding: 16 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <div style={{ fontSize: 15, color: "#ffd166", fontWeight: 700 }}>📖 コレクション図鑑 <span style={{ fontSize: 12, color: "#8b93b8" }}>{c.got}/{c.total}</span></div>
-          <button aria-label="図鑑を閉じる" onClick={onClose} style={{ all: "unset", cursor: "pointer", color: "#8b93b8", fontSize: 18, padding: "4px 8px" }}>✕</button>
+          <button aria-label="図鑑を閉じる" onClick={onClose} className="kzHit" style={{ all: "unset", cursor: "pointer", color: "#8b93b8", fontSize: 18, padding: "4px 8px" }}>✕</button>
         </div>
         <div style={{ height: 8, borderRadius: 4, background: "#1b2140", overflow: "hidden", margin: "10px 0" }}>
           <div style={{ width: `${(c.got / c.total) * 100}%`, height: "100%", background: "linear-gradient(90deg,#ffd16688,#ffd166)" }} />

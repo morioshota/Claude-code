@@ -6,7 +6,7 @@
 
 import { graduatesOf } from "../lib/graduation.js";
 import { useState, useEffect, useRef } from "react";
-import { Creature, TypeChip, btnStyle, Overlay } from "./ui.jsx";
+import { Creature, TypeChip, btnStyle, Overlay, Fit } from "./ui.jsx";
 import { TYPES } from "../data/constants.js";
 import { calcLevel, stageOf } from "../lib/stock.js";
 import { fmtMoney, fmtPct } from "../lib/holdings.js";
@@ -16,7 +16,8 @@ import { today, ymd } from "../lib/util.js";
 import { niceTicks } from "./Analysis.jsx";
 import { SectionFx, PAGE_FX_RANK } from "./SectionFx.jsx";
 import { GradPhoto } from "./GradPhoto.jsx";
-import { MARKET } from "./parts.jsx";
+import { MARKET, CurBtn } from "./parts.jsx";
+import { useUs, useUsdJpy, useUsMoney } from "../lib/fx.js";
 
 const mono = "'DotGothic16', monospace";
 const labelStyle = { fontSize: 12, color: "#8b93b8", fontWeight: 700, display: "block", marginTop: 12, marginBottom: 4 };
@@ -76,21 +77,21 @@ export function SaleFields({ f, set, jp }) {
 /* 確定した損益などの事実のまとめ(アルバム・詳細画面で共用) */
 export function TradeSummary({ stock, compact = false }) {
   const t = tradeOf(stock);
-  const cur = t.currency;
+  const cur = t.currency, us = useUs(cur); // ドル⇄円。1株の値段はドルのまま
   const row = (k, v, sub) => (
     <div style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 12, padding: "3px 0" }}>
       <span style={{ color: "#8b93b8", whiteSpace: "nowrap" }}>{k}</span>
-      <span style={{ color: "#dfe4ff", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{v}{sub && <span style={{ color: "#8b93b8" }}> {sub}</span>}</span>
+      <span style={{ color: "#dfe4ff", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{v}{sub && <span style={{ color: "#8b93b8", display: "inline-block" }}>&nbsp;{sub}</span>}</span>
     </div>
   );
   return (
-    <div className="kzGlassPanel" style={{ padding: compact ? "10px 12px" : "12px 14px" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
-        <span style={{ fontSize: 10.5, color: "#8b93b8", fontWeight: 700 }}>💴 確定した損益</span>
+    <div className="kzGlassPanel" data-trade-sum={cur} style={{ padding: compact ? "10px 12px" : "12px 14px" }}><div className={us.cls(cur)}>
+      <div style={{ display: "grid", gridTemplateColumns: "fit-content(43%) minmax(0,1fr)", alignItems: "center", gap: 10 }}>
+        <span style={{ fontSize: 10.5, color: "#8b93b8", fontWeight: 700, display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px 8px" }}>💴 確定した損益{cur === "USD" && <CurBtn us={us} />}</span>
         {t.pct !== null || t.margin ? (
-          <span style={{ fontFamily: mono, fontSize: 22, color: "#f2f4ff", fontVariantNumeric: "tabular-nums" }}>
-            {t.pnl !== null ? fmtMoney(t.pnl, cur, true) : ""}
-            {t.pct !== null && <span style={{ fontSize: 13, color: "#c7cdec", marginLeft: 6 }}>（{fmtPct(t.pct)}）</span>}
+          <span style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)", textAlign: "right" }}>
+            <Fit max={22} style={{ fontFamily: mono, color: "#f2f4ff" }}>{t.pnl !== null ? us.m(t.pnl, cur, true) : ""}</Fit>
+            {t.pct !== null && <span style={{ fontSize: 12, color: "#c7cdec", whiteSpace: "nowrap" }}>取得額比 {fmtPct(t.pct)}</span>}
           </span>
         ) : (
           <span style={{ fontSize: 12, color: "#8088ad" }}>平均取得単価と売却単価を入れると表示されます</span>
@@ -100,8 +101,8 @@ export function TradeSummary({ stock, compact = false }) {
         {row("購入日 → 売却日", `${ymd(t.buyDate) || "—"} → ${ymd(t.soldAt) || "—"}`)}
         {row("保有期間", fmtDays(t.days))}
         {row("平均取得単価 → 売却単価", `${t.avg ? fmtMoney(t.avg, cur) : "—"} → ${t.sell ? fmtMoney(t.sell, cur) : "—"}`, t.shares ? `× ${t.shares.toLocaleString()}株` : "")}
-        {t.partial !== 0 && row("うち一部売却で確定したぶん", fmtMoney(t.partial, cur, true), "📒売買の記録より")}
-        {t.margin && row(`⚖️ 信用で確定したぶん（${t.margin.n}件）`, fmtMoney(t.margin.pnl, cur, true), "諸経費を引いたあと")}
+        {t.partial !== 0 && row("うち一部売却で確定したぶん", us.m(t.partial, cur, true), "📒売買の記録より")}
+        {t.margin && row(`⚖️ 信用で確定したぶん（${t.margin.n}件）`, us.m(t.margin.pnl, cur, true), "諸経費を引いたあと")}
         {t.reason && row("売却の理由", `${t.reason.icon} ${t.reason.label}`)}
         {t.stop && t.sell && row(
           t.stop.price ? `撤退ライン（平均比 ${t.stop.pct.toFixed(1)}%）` : `にげるライン（${t.stop.pct}%）`,
@@ -109,7 +110,7 @@ export function TradeSummary({ stock, compact = false }) {
           t.stop.sellBelow ? "／売却単価はラインより下" : "／売却単価はラインより上",
         )}
       </div>
-    </div>
+    </div></div>
   );
 }
 
@@ -327,13 +328,13 @@ function AlbumCard({ stock, onSelect, onSaveLesson, onSaveTrade }) {
         )}
         {!tradeEdit && (
           <div style={{ display: "flex", gap: 12, marginTop: 6 }}>
-            <button onClick={() => setShowChart((v) => !v)} style={{ all: "unset", cursor: "pointer", fontSize: 12, color: "#c7cdec" }}>
+            <button className="kzHit" onClick={() => setShowChart((v) => !v)} style={{ all: "unset", cursor: "pointer", fontSize: 12, color: "#c7cdec" }}>
               📈 {showChart ? "振り返りチャートを閉じる" : "振り返りチャート"}
             </button>
             <button onClick={() => setTradeEdit({
               buyDate: stock.buyDate || "", soldAt: stock.soldAt || "", avgPrice: stock.avgPrice ?? null, shares: stock.shares ?? null,
               sellShares: stock.sellShares ?? null, sellPrice: stock.sellPrice ?? null, sellReason: stock.sellReason || "",
-            })} style={{ all: "unset", cursor: "pointer", fontSize: 12, color: "#8b93b8" }}>✏️ 売買の記録を編集</button>
+            })} className="kzHit" style={{ all: "unset", cursor: "pointer", fontSize: 12, color: "#8b93b8" }}>✏️ 売買の記録を編集</button>
           </div>
         )}
         {showChart && !tradeEdit && <div style={{ marginTop: 8 }}><ReviewChart stock={stock} color={t.color} /></div>}
@@ -343,7 +344,7 @@ function AlbumCard({ stock, onSelect, onSaveLesson, onSaveTrade }) {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
           <span style={{ fontSize: 10.5, color: "#fbbf24", fontWeight: 700 }}>📖 学んだこと</span>
           {!editing && (
-            <button onClick={() => { setDraft(stock.lesson || ""); setEditing(true); }} style={{ all: "unset", cursor: "pointer", fontSize: 10.5, color: "#8b93b8" }}>✏️ 編集</button>
+            <button onClick={() => { setDraft(stock.lesson || ""); setEditing(true); }} className="kzHit" style={{ all: "unset", cursor: "pointer", fontSize: 10.5, color: "#8b93b8" }}>✏️ 編集</button>
           )}
         </div>
         {stock.hypothesis && (
@@ -363,7 +364,7 @@ function AlbumCard({ stock, onSelect, onSaveLesson, onSaveTrade }) {
             </div>
           </div>
         ) : (
-          <div style={{ fontSize: 13, color: stock.lesson ? "#dfe4ff" : "#5b6284", lineHeight: 1.7, whiteSpace: "pre-wrap" }}>
+          <div style={{ fontSize: 13, color: stock.lesson ? "#dfe4ff" : "#8088ad", lineHeight: 1.7, whiteSpace: "pre-wrap" }}>
             {stock.lesson || "まだ書かれていません。振り返って一言残しておくと、次の研究に効きます"}
           </div>
         )}
@@ -385,15 +386,15 @@ function AlbumTotals({ grads }) {
     if (t.avg && t.shares) by[t.currency].cost += t.avg * t.shares;
     if (t.margin) by[t.currency].cost += t.margin.build; // ％の分母=売った株の取得額の合計
   });
-  const curs = Object.keys(by);
+  const curs = Object.keys(by).sort(), fx = useUsdJpy(curs.includes("USD")), us = useUsMoney(fx);
   if (curs.length === 0 && days.length === 0) return null;
   const avgDays = days.length ? Math.round(days.reduce((a, b) => a + b, 0) / days.length) : null;
   return (
     <SectionFx rank={PAGE_FX_RANK} color="#c084fc" className="kzGlassPanel" style={{ borderRadius: 14, padding: "10px 14px", marginBottom: 12, display: "flex", flexWrap: "wrap", gap: "6px 22px", alignItems: "baseline" }}>
       {curs.map((c) => (
-        <div key={c}>
-          <div style={{ fontSize: 10.5, color: "#8b93b8" }}>確定した損益の合計（{MARKET[c]}・{by[c].n}銘柄）</div>
-          <div style={{ fontFamily: mono, fontSize: 18, color: "#f2f4ff", fontVariantNumeric: "tabular-nums" }}>{fmtMoney(by[c].pnl, c, true)}
+        <div key={c} data-album-total={c} className={us.cls(c)} style={{ flex: "1 1 100%", minWidth: 0 }}>
+          <div style={{ fontSize: 10.5, color: "#8b93b8", display: "flex", alignItems: "center", gap: 10 }}>確定した損益の合計（{MARKET[c]}・{by[c].n}銘柄）{c === "USD" && <CurBtn us={us} />}</div>
+          <div style={{ display: "flex", alignItems: "baseline" }}><span style={{ fontFamily: mono, fontSize: 18, lineHeight: "26px", color: "#f2f4ff", fontVariantNumeric: "tabular-nums" }}>{us.m(by[c].pnl, c, true)}</span>
             {by[c].cost > 0 && <span style={{ fontSize: 12, color: "#8b93b8" }}>（{fmtPct((by[c].pnl / by[c].cost) * 100)}）</span>}</div>
         </div>
       ))}
@@ -403,6 +404,7 @@ function AlbumTotals({ grads }) {
           <div style={{ fontFamily: mono, fontSize: 18, color: "#f2f4ff" }}>{fmtDays(avgDays)}</div>
         </div>
       )}
+      {us.can && <div style={{ flex: "1 1 100%", fontSize: 10.5, color: "#8088ad" }}>円は、売ったときではなく今のレート（1ドル＝{fx.rate.toFixed(2)}円・{ymd(fx.date)} {fx.time}・遅延）で直した目安です</div>}
     </SectionFx>
   );
 }

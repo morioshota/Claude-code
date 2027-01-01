@@ -31,7 +31,7 @@ function BadgeModal({ stocks, stamps = 0, onClose }) {
           <div style={{ fontSize: 15, color: "#ffd166", fontWeight: 700 }}>
             🎖 実績バッジ <span style={{ fontSize: 12, color: "#8b93b8" }}>{unlocked.size}/{ACHIEVEMENTS.length}</span>
           </div>
-          <button onClick={onClose} style={{ all: "unset", cursor: "pointer", color: "#8b93b8", fontSize: 18, padding: 4 }}>✕</button>
+          <button onClick={onClose} className="kzHit" style={{ all: "unset", cursor: "pointer", color: "#8b93b8", fontSize: 18, padding: 4 }}>✕</button>
         </div>
         {/* 称号: バッジの数で上がる。次の称号まであと何個かを出す */}
         {(() => {
@@ -130,7 +130,7 @@ function DataPortModal({ stocks, onExport, onImport, onBackupDone, specials = []
         if (valid.length === 0) throw new Error("empty");
         setPreview({ data, stockCount: valid.length, noteCount: totalNotes(data.notes), exportedAt: data.exportedAt || "" });
       } catch (err) {
-        setMsg({ ok: false, text: "このファイルはKABU DEXのバックアップとして読み込めませんでした" });
+        setMsg({ ok: false, text: "このファイルはKABU DEXの控えとして読み込めませんでした" });
       }
     };
     reader.readAsText(file);
@@ -139,7 +139,7 @@ function DataPortModal({ stocks, onExport, onImport, onBackupDone, specials = []
 
   const doImport = async () => {
     if (!preview) return;
-    if (mode === "replace" && !window.confirm("現在の図鑑と調査記録をバックアップの内容で置き換えます。よろしいですか？\n（この操作は元に戻せません。先に「書き出し」で現状を保存しておくと安全です）")) return;
+    if (mode === "replace" && !window.confirm("現在の図鑑と調査記録を控えの内容で置き換えます。よろしいですか？\n（この操作は元に戻せません。先に「書き出し」で現状を保存しておくと安全です）")) return;
     setBusy(true); setMsg(null);
     try {
       const result = await onImport(preview.data, mode);
@@ -160,7 +160,7 @@ function DataPortModal({ stocks, onExport, onImport, onBackupDone, specials = []
       <div style={{ background: "#0e1122", border: "2px solid #3b4470", borderRadius: 18, padding: 18 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <div style={{ fontSize: 15, color: "#4ade80", fontWeight: 700 }}>💾 控え（同期・書き出し）</div>
-          <button onClick={onClose} style={{ all: "unset", cursor: "pointer", color: "#8b93b8", fontSize: 18, padding: 4 }}>✕</button>
+          <button onClick={onClose} className="kzHit" style={{ all: "unset", cursor: "pointer", color: "#8b93b8", fontSize: 18, padding: 4 }}>✕</button>
         </div>
         <div style={{ fontSize: 12, color: "#8b93b8", marginTop: 2, marginBottom: 14, lineHeight: 1.7 }}>
           データはブラウザ内（localStorage）に保存されているため、キャッシュ削除などで消えることがあります。定期的にファイルへ書き出しておくのがおすすめです。
@@ -183,7 +183,7 @@ function DataPortModal({ stocks, onExport, onImport, onBackupDone, specials = []
         <div style={{ border: "1px solid #2a3050", borderRadius: 14, padding: "12px 14px" }}>
           <div style={secTitle}>📥 読み込み（インポート）</div>
           <div style={{ fontSize: 12, color: "#8b93b8", marginBottom: 10 }}>
-            書き出したバックアップファイルを選んで復元します
+            書き出した控えのファイルを選んで復元します
           </div>
           <input ref={fileRef} type="file" accept=".json,application/json" onChange={onFile} style={{ display: "none" }} />
           <button onClick={() => fileRef.current && fileRef.current.click()} disabled={busy} style={{ ...btnStyle("#60a5fa"), opacity: busy ? 0.5 : 1 }}>
@@ -202,7 +202,7 @@ function DataPortModal({ stocks, onExport, onImport, onBackupDone, specials = []
                     all: "unset", cursor: "pointer", padding: "6px 11px", borderRadius: 999, fontSize: 12, fontWeight: 700,
                     border: `1.5px solid ${mode === k ? color : "#252b48"}`,
                     background: mode === k ? `${color}1a` : "transparent",
-                    color: mode === k ? color : "#5b6284",
+                    color: mode === k ? color : "#8088ad",
                   }}>{label}</button>
                 ))}
               </div>

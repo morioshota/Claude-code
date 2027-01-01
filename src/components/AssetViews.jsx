@@ -45,12 +45,12 @@ function AreaChart({ dates, layers, total, at: i, onAt: setI }) {
   return (
     <div ref={box}>
       <svg width={w} height={H + 16} onPointerDown={touch} onPointerMove={(e) => { if (e.buttons || e.pointerType === "mouse") touch(e); }} style={{ display: "block", touchAction: "pan-y", cursor: "crosshair" }}>
-        {[0.5, 1].map((k) => <g key={k}><line x1="0" x2={w} y1={Y((max / 1.06) * k)} y2={Y((max / 1.06) * k)} stroke="#252b48" strokeDasharray="2 4" /><text x="2" y={Y((max / 1.06) * k) + 10} fontSize="9.5" fill="#6b7394">{man((max / 1.06) * k)}</text></g>)}
+        {[0.5, 1].map((k) => <g key={k}><line x1="0" x2={w} y1={Y((max / 1.06) * k)} y2={Y((max / 1.06) * k)} stroke="#252b48" strokeDasharray="2 4" /><text x="2" y={Y((max / 1.06) * k) + 10} fontSize="9.5" fill="#8b93b8">{man((max / 1.06) * k)}</text></g>)}
         {layers.map((l, k) => <path key={l.label} d={`${line(tops[k])}${under(k)}Z`} fill={l.color} opacity={l.stack ? 0.42 : 0.15} />)}
         {layers.map((l, k) => <path key={l.label} d={line(tops[k])} fill="none" stroke={l.color} strokeWidth={l.dash ? 1.5 : 2} strokeDasharray={l.dash ? "4 3" : undefined} />)}
         <line x1={X(at)} x2={X(at)} y1="0" y2={H} stroke="#f2f4ff" opacity=".45" />
         {layers.map((l, k) => <circle key={l.label} cx={X(at)} cy={Y(tops[k][at])} r="3" fill={l.color} />)}
-        {ticks.map((t, k) => <text key={k} x={k === 0 ? 1 : k === 1 ? w / 2 : w - 1} y={H + 12} fontSize="9.5" fill="#6b7394" textAnchor={["start", "middle", "end"][k]}>{ymText(new Date(t).toISOString().slice(0, 7))}</text>)}
+        {ticks.map((t, k) => <text key={k} x={k === 0 ? 1 : k === 1 ? w / 2 : w - 1} y={H + 12} fontSize="9.5" fill="#8b93b8" textAnchor={["start", "middle", "end"][k]}>{ymText(new Date(t).toISOString().slice(0, 7))}</text>)}
       </svg>
       <DayBar date={dates[at]} latest={at === n - 1} onReset={() => setI(null)} />
       <div data-chart-read style={{ display: "grid", gridTemplateColumns: `repeat(${layers.length + 1}, minmax(0,1fr))`, gap: 6, marginTop: 2 }}>

@@ -53,7 +53,7 @@ function NoteEditor({ stock, hasPrev, onSave, onCancel }) {
           <button onClick={save} disabled={!body.trim() || saving} style={{
             all: "unset", cursor: body.trim() && !saving ? "pointer" : "default", flex: 1, textAlign: "center",
             background: body.trim() && !saving ? "#4ade80" : "#3a3f5c",
-            color: body.trim() && !saving ? "#03210f" : "#6b7394",
+            color: body.trim() && !saving ? "#03210f" : "#8b93b8",
             fontWeight: 800, borderRadius: 10, padding: "11px 0", fontSize: 15,
           }}>{saving ? "保存中…" : "記録を保存（＋3Lv）"}</button>
           <button onClick={onCancel} style={{ ...btnStyle("#8b93b8"), padding: "11px 18px" }}>やめる</button>

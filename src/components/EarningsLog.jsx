@@ -52,7 +52,7 @@ export function EarningsLog({ stock, onSave }) {
         {future && <span style={{ fontSize: 10.5, color: "#ffd166", marginRight: 6 }}>予定</span>}
         <span style={{ fontSize: 10.5, color: "#8088ad" }}>{e.auto ? "自動" : "手入力"}</span>
       </span>
-      <button onClick={() => remove(e)} title="この決算日を消す" style={{ all: "unset", cursor: "pointer", color: "#8088ad", fontSize: 15, padding: "0 6px" }}>✕</button>
+      <button onClick={() => remove(e)} title="この決算日を消す" className="kzHit" style={{ all: "unset", cursor: "pointer", color: "#8088ad", fontSize: 15, padding: "0 6px" }}>✕</button>
     </div>
   );
 

@@ -56,7 +56,7 @@ export function TriggerCheckModal({ due, onAnswer, onClose }) {
           <div style={{ fontSize: 15, color: "#fbbf24", fontWeight: 700 }}>
             🔔 トリガー点検 {queue.length > 0 && !finished && <span style={{ fontSize: 12, color: "#8b93b8" }}>{idx + 1}/{queue.length}</span>}
           </div>
-          <button onClick={onClose} style={{ all: "unset", cursor: "pointer", color: "#8b93b8", fontSize: 18, padding: 4 }}>✕</button>
+          <button onClick={onClose} className="kzHit" style={{ all: "unset", cursor: "pointer", color: "#8b93b8", fontSize: 18, padding: 4 }}>✕</button>
         </div>
         <div style={{ fontSize: 12, color: "#8b93b8", marginTop: 2, marginBottom: 14, lineHeight: 1.7 }}>
           登録した「にげるタイミング＝前提が崩れる条件」を読み返して答え合わせしましょう（30日ごと）

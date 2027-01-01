@@ -23,7 +23,7 @@ export function FoldRows({ top, heads, rows, onOpen, label, empty, note }) {
       {top}
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1.2fr) minmax(0,1.15fr) minmax(0,1fr) 18px", gap: "5px 10px", alignItems: "end" }}>
         {heads.map((h) => <Fit key={h} max={10} style={{ color: "#8b93b8" }}>{h}</Fit>)}
-        <button onClick={onOpen} aria-label={label} style={{ all: "unset", cursor: "pointer", color: "#ffd166", fontSize: 12, textAlign: "right", padding: "2px 0 8px", margin: "-2px 0 -8px" }}>▼</button>
+        <button onClick={onOpen} aria-label={label} className="kzHit" style={{ all: "unset", cursor: "pointer", color: "#ffd166", fontSize: 12, textAlign: "right", padding: "2px 0 8px", margin: "-2px 0 -8px" }}>▼</button>
         {empty && <span style={{ gridColumn: "1 / -1", fontSize: 12, color: "#8088ad" }}>{empty}</span>}
         {rows.map((r) => r.cells.map((c, i) => (
           <div key={r.key + i} className={c.cls} data-cell={`${r.key}-${i}`} data-lit-day={c.lit || undefined} onClick={c.onClick || onOpen} style={{ cursor: "pointer", minWidth: 0, gridColumn: i === 2 ? "3 / 5" : undefined, color: c.color || "#f2f4ff", ...(c.lit ? { ...glow(c.color), fontWeight: 700 } : {}) }}>

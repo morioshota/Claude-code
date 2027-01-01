@@ -186,7 +186,7 @@ function DexCard({ stock, onClick, stopLossState, aimState }) {
           {(over || near) && (
             <span style={{
               position: "absolute", top: -6, left: -6, zIndex: 3,
-              fontFamily: "'DotGothic16', monospace", fontSize: 9.5, fontWeight: 700, letterSpacing: 0.5,
+              fontFamily: "'DotGothic16', monospace", fontSize: 10.5, fontWeight: 700, letterSpacing: 0.5,
               background: over ? "#f87171" : "#fbbf24", color: "#2a0505",
               borderRadius: 5, padding: "1px 6px",
               animation: over ? "kzAura 1.1s ease-in-out infinite" : "none",
@@ -197,7 +197,7 @@ function DexCard({ stock, onClick, stopLossState, aimState }) {
           {!over && !near && (aimHit || aimNear) && (
             <span style={{
               position: "absolute", top: -6, left: -6, zIndex: 3,
-              fontFamily: "'DotGothic16', monospace", fontSize: 9.5, fontWeight: 700, letterSpacing: 0.5,
+              fontFamily: "'DotGothic16', monospace", fontSize: 10.5, fontWeight: 700, letterSpacing: 0.5,
               background: AIM_COLOR, color: "#042f2a", borderRadius: 5, padding: "1px 6px",
               animation: aimHit ? "kzAura 1.1s ease-in-out infinite" : "none",
             }}>
@@ -207,7 +207,7 @@ function DexCard({ stock, onClick, stopLossState, aimState }) {
           {stage.no >= 3 && !sold && (
             <>
               <span style={{ position: "absolute", top: 6, left: 8, color: t.color, fontSize: 10, opacity: .8 }}>✦</span>
-              <span style={{ position: "absolute", bottom: 8, right: 8, color: t.color, fontSize: 10, opacity: .8 }}>✦</span>
+              <span style={{ position: "absolute", bottom: 1, right: 4, color: t.color, fontSize: 10, opacity: .8 }}>✦</span>
             </>
           )}
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4, position: "relative" }}>
@@ -230,7 +230,7 @@ function DexCard({ stock, onClick, stopLossState, aimState }) {
           </div>
           <div style={{ textAlign: "center", marginBottom: 4 }}>
             <span style={{
-              fontFamily: "'DotGothic16', monospace", fontSize: 9.5, letterSpacing: 1,
+              fontFamily: "'DotGothic16', monospace", fontSize: 10.5, letterSpacing: 1,
               color: stage.no >= 4 ? "#ffd166" : stage.no >= 3 ? t.color : "#aab2d5", background: "rgba(10,13,28,.78)",
               border: `1px solid ${stage.no >= 4 ? "#ffd166" : stage.no >= 3 ? t.color : "#333a5c"}55`,
               borderRadius: 999, padding: "1px 8px",
@@ -244,7 +244,7 @@ function DexCard({ stock, onClick, stopLossState, aimState }) {
           </div>
           <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 5, height: 22, margin: "3px 0 8px", whiteSpace: "nowrap" }}>
             <TypeChip typeKey={stock.type} small />
-            {special && <span style={{ fontFamily: "'DotGothic16', monospace", fontSize: 9.5, color: "#ffd166", textShadow: "0 0 8px rgba(255,209,102,.6)" }}>🌟 とくべつ</span>}
+            {special && <span style={{ fontFamily: "'DotGothic16', monospace", fontSize: 10.5, color: "#ffd166", textShadow: "0 0 8px rgba(255,209,102,.6)" }}>🌟 とくべつ</span>}
             {/* 🧭 すすみぐあい(ウォッチ中)と、次に見る日が7日以内/過ぎている印 */}
             {planStep && <span title={`すすみぐあい: ${planStep.label}`} style={{ fontSize: 12 }}>{planStep.icon}</span>}
             {review && review.days <= 7 && <span title={`次に見る日 ${ymd(review.date)}`} style={{ fontSize: 12 }}>📌</span>}

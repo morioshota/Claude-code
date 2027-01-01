@@ -147,7 +147,7 @@ export function AssetHistory({ stocks, onSelect }) {
   const box = { borderRadius: 14, padding: "12px 14px", marginBottom: 12 };
   const chip = (on, color) => ({
     all: "unset", cursor: "pointer", padding: "4px 10px", borderRadius: 8, fontSize: 12, fontWeight: 700, whiteSpace: "nowrap",
-    border: `1px solid ${on ? color : "#2a3050"}`, background: on ? `${color}1f` : "transparent", color: on ? color : "#6b7394",
+    border: `1px solid ${on ? color : "#2a3050"}`, background: on ? `${color}1f` : "transparent", color: on ? color : "#8b93b8",
   });
 
   const dateInput = { background: "#0b0e1d", border: "1px solid #2a3050", borderRadius: 8, color: "#eef1ff", padding: "5px 8px", fontSize: 16, outline: "none", colorScheme: "dark" };

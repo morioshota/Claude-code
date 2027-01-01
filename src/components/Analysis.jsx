@@ -82,7 +82,7 @@ function PriceChart({ stock, color, reload }) {
           all: "unset", cursor: "pointer", padding: "3px 10px", borderRadius: 8, fontSize: 12, fontWeight: 700,
           border: `1px solid ${range === r.key ? color : "#2a3050"}`,
           background: range === r.key ? `${color}1f` : "transparent",
-          color: range === r.key ? color : "#6b7394",
+          color: range === r.key ? color : "#8b93b8",
         }}>{r.label}</button>
       ))}
     </div>
@@ -128,11 +128,18 @@ function PriceChart({ stock, color, reload }) {
   const plotR = W - PADR, plotB = H - PADB;
   const x = (i) => PADL + (i / Math.max(1, pts.length - 1)) * (plotR - PADL);
   const y = (v) => PADT + (1 - (v - lo) / span) * (plotB - PADT);
+  // 文字どうし・売買の丸と重ならない置き場所をさがす(高値→安値→決めた線の順に置く)
+  const busy = [], wOf = (t) => [...t].reduce((a, c) => a + (c.charCodeAt(0) > 255 ? 10.5 : 6), 0);
+  const place = (text, cands) => {
+    const bw = wOf(text), boxes = cands.map(([cx, by]) => { const l = Math.max(PADL + 2, Math.min(plotR - bw - 2, cx - bw / 2)); return { l, r: l + bw, t: by - 10, b: by + 3 }; });
+    const cost = (b) => busy.reduce((a, o) => a + Math.max(0, Math.min(b.r, o.r) - Math.max(b.l, o.l)) * Math.max(0, Math.min(b.b, o.b) - Math.max(b.t, o.t)), 0) + (b.t < 0 || b.b > plotB ? 400 : 0);
+    const best = boxes.reduce((m, b) => (cost(b) < cost(m) - 1 ? b : m)); busy.push(best); return { x: best.l, y: best.b - 3 };
+  };
   const line = pts.map((p, i) => `${i === 0 ? "M" : "L"}${x(i).toFixed(1)},${y(p[1]).toFixed(1)}`).join(" ");
   const area = `${line} L${x(pts.length - 1).toFixed(1)},${plotB} L${x(0).toFixed(1)},${plotB} Z`;
   const jpy = data.currency === "JPY";
   const fmtAxis = (v) => (jpy ? Math.round(v).toLocaleString("ja-JP") : v.toLocaleString("en-US", { maximumFractionDigits: v < 10 ? 2 : 1 }));
-  const fmtVal = (v) => (jpy ? `${Math.round(v).toLocaleString("ja-JP")}円` : `$${v.toFixed(2)}`);
+  const fmtVal = (v) => (jpy ? `${Math.round(v).toLocaleString("ja-JP")}円` : `$${v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
   const long = range === "3y" || range === "5y";
   const fmtDate = (d, full) => {
     const [yy, mm, dd] = String(d).split("-");
@@ -161,6 +168,8 @@ function PriceChart({ stock, color, reload }) {
     }
     return x(pts.length - 1);
   };
+  const tradeY = (t) => Math.max(PADT + 7, Math.min(plotB - 22, y(t.price)));
+  trades.forEach((t) => { const cx = xOfDate(t.date), cy = tradeY(t); busy.push({ l: cx - 9, r: cx + 9, t: cy - 9, b: cy + 9 }); });
   const earnX = earnIn.map((d) => ({ d, x: xOfDate(d) }));
   // なぞっている所に近い決算日(12px以内)。無ければ一覧で選んだ日、それも無ければ最新の決算日
   const nearEarn = h ? earnX.reduce((best, e) => (Math.abs(e.x - x(hover)) < 12 && (!best || Math.abs(e.x - x(hover)) < Math.abs(best.x - x(hover))) ? e : best), null) : null;
@@ -238,26 +247,21 @@ function PriceChart({ stock, color, reload }) {
           <path d={line} fill="none" stroke={color} strokeWidth="4" strokeOpacity="0.45" filter={`url(#kzGlow-${stock.id})`} />
           <path d={line} fill="none" stroke={color} strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" />
           {/* 期間の最高値・最安値(事実)。色は同じで、上下の区別は位置だけ */}
-          {[[iHi, hi0, "高"], [iLo, lo0, "安"]].map(([i, v, lb]) => (
+          {[[iHi, hi0, "高"], [iLo, lo0, "安"]].map(([i, v, lb]) => { const text = `${lb} ${fmtAxis(v)}`, up = [x(i), y(v) - 8], dn = [x(i), y(v) + 16], at = place(text, [...(lb === "高" ? [up, dn] : [dn, up]), ...[1, -1].flatMap((k) => [[x(i) + k * 42, y(v) + 4], [x(i) + k * 62, y(v) + 16], [x(i) + k * 62, y(v) - 8]])]); return (
             <g key={lb}>
               <circle cx={x(i)} cy={y(v)} r="3" fill="#0e1122" stroke="#dfe4ff" strokeWidth="1.3" />
-              <text x={Math.max(PADL + 30, Math.min(plotR - 30, x(i)))} y={lb === "高" ? y(v) - 8 : y(v) + 16}
-                textAnchor="middle" fontSize="10.5" fill="#dfe4ff"
-                stroke="#0e1122" strokeWidth="3" strokeLinejoin="round" style={{ paintOrder: "stroke" }}>{lb} {fmtAxis(v)}</text>
+              <text x={at.x} y={at.y} fontSize="10.5" fill="#dfe4ff"
+                stroke="#0e1122" strokeWidth="3" strokeLinejoin="round" style={{ paintOrder: "stroke" }}>{text}</text>
             </g>
-          ))}
-          {/* 線のラベルは折れ線より手前に(文字を横切って読めなくなるため)。近い線どうしは左右に振り分けて重ならないようにする */}
-          {[...(showAvg ? [{ v: avg, label: "平均取得単価", color: "#c7cdec" }] : []), ...myLines.filter((l) => l.near)].sort((a, b) => b.v - a.v).reduce((acc, l) => {
-            const yy = y(l.v), clash = acc.filter((o) => Math.abs(o.yy - yy) < 13);
-            const side = clash.some((o) => o.side === "L") ? "R" : "L";
-            return [...acc, { ...l, yy, side, dy: clash.length > 1 ? 13 : -5 }];
-          }, []).map((l) => (
-            <text key={l.label} x={l.side === "L" ? PADL + 4 : plotR - 4} y={l.yy + l.dy} textAnchor={l.side === "L" ? "start" : "end"} fontSize="10.5" fill={l.color}
-              stroke="#0e1122" strokeWidth="3.5" strokeLinejoin="round" style={{ paintOrder: "stroke" }}>{l.label} {fmtAxis(l.v)}</text>
-          ))}
+          ); })}
+          {/* 線のラベルは折れ線より手前に(文字を横切って読めなくなるため)。線の左右・上下のうち、ほかの文字や丸と重ならない所へ */}
+          {[...(showAvg ? [{ v: avg, label: "平均取得単価", color: "#c7cdec" }] : []), ...myLines.filter((l) => l.near)].sort((a, b) => b.v - a.v).map((l) => {
+            const text = `${l.label} ${fmtAxis(l.v)}`, yy = y(l.v), at = place(text, [[PADL, yy - 5], [plotR, yy - 5], [PADL, yy + 13], [plotR, yy + 13], [(PADL + plotR) / 2, yy - 5], [(PADL + plotR) / 2, yy + 13]]);
+            return <text key={l.label} x={at.x} y={at.y} fontSize="10.5" fill={l.color} stroke="#0e1122" strokeWidth="3.5" strokeLinejoin="round" style={{ paintOrder: "stroke" }}>{text}</text>;
+          })}
           {/* 自分の売買(📒売買の記録・購入日・売却日)。約定した日と値段の位置に置く */}
           {trades.map((t, k) => {
-            const cy = Math.max(PADT + 7, Math.min(plotB - 22, y(t.price))), col = t.kind === "buy" ? "#ffd166" : "#e2e8f0";
+            const cy = tradeY(t), col = t.kind === "buy" ? "#ffd166" : "#e2e8f0";
             return (
               <g key={k} data-my-trade={t.kind} pointerEvents="none">
                 <circle cx={xOfDate(t.date)} cy={cy} r="8" fill="#0e1122" stroke={col} strokeWidth="1.5" />
@@ -371,7 +375,7 @@ function MetricCard({ metric, cell, currency, color }) {
         {metric.label}
         {cell && cell.manual && <span style={{ fontSize: 10.5, color: "#fbbf24", border: "1px solid #fbbf2466", borderRadius: 4, padding: "0 3px" }}>手入力</span>}
       </div>
-      <div style={{ fontFamily: "'DotGothic16', monospace", fontSize: text ? 19 : 14, color: text ? "#f2f4ff" : "#3f4666", lineHeight: 1.35, marginTop: 1 }}>
+      <div style={{ fontFamily: "'DotGothic16', monospace", fontSize: text ? 19 : 14, color: text ? "#f2f4ff" : "#6f77a0", lineHeight: 1.35, marginTop: 1 }}>
         {text || "—"}
       </div>
       <div style={{ fontSize: 10.5, color: "#8088ad" }}>{metric.sub}</div>
@@ -494,7 +498,7 @@ export function AnalysisPanel({ stock, onSaveFundamentals, rank = 0 }) {
               <div>
                 <div style={{ fontSize: 10.5, color: "#8b93b8" }}>アナリスト目標株価（平均）</div>
                 <div style={{ fontFamily: "'DotGothic16', monospace", fontSize: 18, color: "#c7cdec" }}>
-                  {currency === "JPY" ? `${Math.round(auto.targetPrice).toLocaleString("ja-JP")}円` : `$${auto.targetPrice.toFixed(2)}`}
+                  {currency === "JPY" ? `${Math.round(auto.targetPrice).toLocaleString("ja-JP")}円` : `$${auto.targetPrice.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
                 </div>
               </div>
             )}
@@ -604,7 +608,7 @@ export function AnalysisView({ stocks, onSelect }) {
 
   const th = { fontSize: 12, color: "#8b93b8", fontWeight: 700, padding: "8px 6px", textAlign: "right", verticalAlign: "bottom", lineHeight: 1.4 };
   const td = { padding: "7px 6px", textAlign: "right" };
-  const val = { fontWeight: 700, color: "#dfe4ff" }, none = <span style={{ fontSize: 13, color: "#3f4666" }}>—</span>;
+  const val = { fontWeight: 700, color: "#dfe4ff" }, none = <span style={{ fontSize: 13, color: "#6f77a0" }}>—</span>;
   const isTarget = grp.key === "target";
 
   return (

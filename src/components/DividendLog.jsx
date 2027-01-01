@@ -100,8 +100,8 @@ export function DividendLog({ stock, onSave }) {
             <div key={d.id} data-dividend style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 8, alignItems: "center", padding: "6px 0", borderBottom: "1px dashed #262d4d", fontSize: 13, color: "#dfe4ff" }}>
               <span><span style={{ color: "#8b93b8", fontVariantNumeric: "tabular-nums", marginRight: 8 }}>{ymd(d.date)}</span>{fmtMoney(Number(d.amount), cur)}</span>
               <span style={{ display: "flex", gap: 2 }}>
-                <button onClick={() => edit(d)} title="この配当を直す" style={{ all: "unset", cursor: "pointer", color: "#8b93b8", fontSize: 13, padding: "2px 6px" }}>✏️</button>
-                <button onClick={() => remove(d)} title="この配当を消す" style={{ all: "unset", cursor: "pointer", color: "#8088ad", fontSize: 15, padding: "2px 6px" }}>✕</button>
+                <button onClick={() => edit(d)} title="この配当を直す" className="kzHit" style={{ all: "unset", cursor: "pointer", color: "#8b93b8", fontSize: 13, padding: "2px 6px" }}>✏️</button>
+                <button onClick={() => remove(d)} title="この配当を消す" className="kzHit" style={{ all: "unset", cursor: "pointer", color: "#8088ad", fontSize: 15, padding: "2px 6px" }}>✕</button>
               </span>
             </div>
           ))}

@@ -150,7 +150,7 @@ export function DailyView({ stocks, onSelect, onQuotes, fund = null, onFund }) {
               <div style={{ fontSize: 12, color: "#8b93b8", marginTop: 2 }}>
                 <span style={{ display: "inline-block" }}>評価額 {m(c.value, c.currency)}　</span><span style={{ display: "inline-block" }}>含み損益（買ってから） {m(c.total, c.currency, true)}</span>
               </div>
-              <div style={{ display: "flex", height: 9, borderRadius: 5, overflow: "hidden", marginTop: 8, background: "#1b2140" }}>
+              <div style={{ opacity: (c.key === "fund" ? all.dayIn : c.key === "comb" || !old(c.key)) ? 1 : 0.4, display: "flex", height: 9, borderRadius: 5, overflow: "hidden", marginTop: 8, background: "#1b2140" }}>
                 <div style={{ width: `${(c.up / tug) * 100}%`, background: PLUS }} />
                 <div style={{ width: `${(-c.down / tug) * 100}%`, background: MINUS }} />
               </div>
@@ -172,7 +172,7 @@ export function DailyView({ stocks, onSelect, onQuotes, fund = null, onFund }) {
           {[["pct", "％"], ["amt", "金額"]].map(([k, l]) => (
             <button key={k} onClick={() => { setBarBy(k); try { localStorage.setItem("kabu-daily-bar", k); } catch (er) { /* 表示だけ */ } }}
               style={{ all: "unset", cursor: "pointer", padding: "3px 10px", borderRadius: 8, fontSize: 12, fontWeight: 700,
-                border: `1px solid ${barBy === k ? "#dfe4ff" : "#2a3050"}`, background: barBy === k ? "#dfe4ff1f" : "transparent", color: barBy === k ? "#dfe4ff" : "#6b7394" }}>{l}</button>
+                border: `1px solid ${barBy === k ? "#dfe4ff" : "#2a3050"}`, background: barBy === k ? "#dfe4ff1f" : "transparent", color: barBy === k ? "#dfe4ff" : "#8b93b8" }}>{l}</button>
           ))}
         </span>
         <select value={sort} onChange={(e) => { setSort(e.target.value); try { localStorage.setItem("kabu-daily-sort2", e.target.value); } catch (er) { /* 表示だけ */ } }}

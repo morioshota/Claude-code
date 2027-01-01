@@ -376,7 +376,7 @@ function FilterChip({ active, onClick, color, children }) {
       padding: "5px 12px", borderRadius: 999,
       border: `1.5px solid ${active ? color : "#252b48"}`,
       background: active ? `${color}26` : "#ffffff08",
-      color: active ? color : "#6b7394", fontSize: 12, fontWeight: 700,
+      color: active ? color : "#8b93b8", fontSize: 12, fontWeight: 700,
       whiteSpace: "nowrap", "--kzBtnShadow": active ? `${color}55` : "#00000066",
     }}>
       {children}

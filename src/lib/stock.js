@@ -41,7 +41,7 @@ const urFxOf = (s) => UR_FX[Math.floor(mulberry32(hashStr(String(s.code || s.id 
 const freshInfo = (stock) => {
   if (stock.status === "sold") return null;
   const days = daysSince(stock.lastResearch);
-  if (days === null) return { icon: "❔", label: "記録なし", color: "#5b6284", pct: 0, days: null };
+  if (days === null) return { icon: "❔", label: "記録なし", color: "#8088ad", pct: 0, days: null };
   if (days <= 14) return { icon: "🌱", label: "みずみずしい", color: "#4ade80", pct: 100, days };
   if (days <= 45) return { icon: "🍃", label: "まだ新しい", color: "#a3e635", pct: 70, days };
   if (days <= 90) return { icon: "🍂", label: "風化しつつある", color: "#fbbf24", pct: 40, days };
