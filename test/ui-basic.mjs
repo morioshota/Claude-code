@@ -13,7 +13,7 @@ await runAll([
     if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/stale.png` });
     await page.getByRole("button", { name: "▼ くわしく見る" }).click(); assert.match(await page.locator('[data-day-total="USD"]').innerText(), /12\/24 の取引・日本時間 12\/25 03:00 時点/); assert.ok(await overflowX(page) <= 0);
     await openTab(page, "分析"); assert.match(await page.locator("[data-comb-day]").innerText(), /\+2,000円[\s\S]*日本 12\/28 の値動き[\s\S]*最後は12\/24/); assert.ok(await overflowX(page) <= 0);
-    await openTab(page, "図鑑"); assert.match(await page.locator("body").innerText(), /（12\/24）/); assert.ok(await overflowX(page) <= 0); assert.deepEqual(page.errors, []);
+    await openTab(page, "図鑑"); assert.match(await page.locator("body").innerText(), /（12\/24・前回）/); assert.ok(await overflowX(page) <= 0); assert.deepEqual(page.errors, []);
   }],
   ["日本が休みで米国だけ開いた日(大みそか): 日本株と積立は合計に入れず、灰色の「前回」で出す", async () => {
     const page = await openApp({ stocks: [makeStock(0, { name: "日本の会社", shares: 20000 }), makeStock(1, { name: "米国の会社", code: "VOO", shares: 1000, avgPrice: 900 })], width: 320 });
@@ -24,6 +24,9 @@ await runAll([
     await page.locator("[data-day-stale]").getByText("日本株は新しい取引がないため、合計に入れていません（最後は12/30）").waitFor(); const t = await page.locator("body").innerText();
     assert.match(t, /今日の損益[\s\S]*?-1,500,000円[\s\S]*?米国株だけ[\s\S]*?12\/30・前回[\s\S]*?\+400,000円/); assert.match(t, /積立（12\/30・前回）[\s\S]*積立は新しい基準価額がないため、合計に入れていません（最後は12\/30）/); assert.ok(await overflowX(page) <= 0);
     assert.deepEqual(await page.locator("[data-lit]").allInnerTexts(), ["🇺🇸 米国株（12/31）"]); if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/stale-jp.png` }); 
+    await openTab(page, "図鑑"); const cell = (k) => page.locator(`[data-cell="${k}-2"]`).innerText(); assert.match(await page.locator("[data-total-day]").innerText(), /今日 -1,500,000円/); assert.match(await cell("JPY"), /\+400,000円[\s\S]*12\/30・前回/); assert.match(await cell("USD"), /-\$10,000[\s\S]*（12\/31）/); assert.match(await cell("fund"), /12\/30・前回/);
+    assert.deepEqual(await page.locator("[data-lit-day]").evaluateAll((l) => l.map((e) => e.dataset.cell)), ["USD-2"]); assert.ok(await overflowX(page) <= 0); if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/dex-jp.png`, clip: { x: 0, y: 0, width: 320, height: 420 } });
+    await page.getByLabel("保有資産をくわしく").click(); assert.match(await page.locator('[data-asset-block="JPY"]').innerText(), /12\/30 の増減・前回/); assert.ok(await overflowX(page) <= 0); await page.getByRole("button", { name: "▲ たたむ", exact: true }).click(); await page.locator("[data-total-day]").click(); await page.getByText("📅 今日の損益").waitFor();
     await openTab(page, "分析"); await page.locator('[data-asset-tab="all"]').click(); await page.getByText(/今日の増減に、日本株は新しい取引がないため[\s\S]*積立は新しい基準価額がないため/).first().waitFor(); assert.ok(await overflowX(page) <= 0);
     assert.deepEqual(page.errors, []);
   }],

@@ -12,6 +12,8 @@ import { Row, FoldBtn, MARKET, STOCKS, FUND, TOTAL, signCol } from "./parts.jsx"
 import { ymd, today } from "../lib/util.js";
 
 const PLUS = "#7dd3fc", MINUS = "#c4b5fd";
+/* 今日の列: 合計に入っているぶんは、＋−の色のまま数字をほんのり光らせる(動かさない)。入っていないぶんは灰色＋「前回」(2027-01・オーナー承認) */
+const OFF = "#8b93b8", glow = (c) => ({ textShadow: `0 0 4px ${c}cc, 0 0 11px ${c}88`, fontWeight: 700 });
 const mono = "'DotGothic16', ui-monospace, monospace";
 
 /* 折りたたんだときの表(💼保有資産・💰始めてからの損益で共用)。1列目は大きく、2・3列目は色つき＋小さい％。▼か、行き先の無い数字を押すと開く */
@@ -24,7 +26,7 @@ export function FoldRows({ top, heads, rows, onOpen, label, empty, note }) {
         <button onClick={onOpen} aria-label={label} style={{ all: "unset", cursor: "pointer", color: "#ffd166", fontSize: 12, textAlign: "right", padding: "2px 0 8px", margin: "-2px 0 -8px" }}>▼</button>
         {empty && <span style={{ gridColumn: "1 / -1", fontSize: 12, color: "#8088ad" }}>{empty}</span>}
         {rows.map((r) => r.cells.map((c, i) => (
-          <div key={r.key + i} onClick={c.onClick || onOpen} style={{ cursor: "pointer", minWidth: 0, gridColumn: i === 2 ? "3 / 5" : undefined, color: c.color || "#f2f4ff" }}>
+          <div key={r.key + i} data-cell={`${r.key}-${i}`} data-lit-day={c.lit || undefined} onClick={c.onClick || onOpen} style={{ cursor: "pointer", minWidth: 0, gridColumn: i === 2 ? "3 / 5" : undefined, color: c.color || "#f2f4ff", ...(c.lit ? glow(c.color) : {}) }}>
             {c.top && <Fit max={10.5} style={{ color: "#c7cdec", fontWeight: 700 }}>{c.top}</Fit>}
             <Fit max={i === 0 ? 16 : 12.5} style={i === 0 ? { fontFamily: mono } : undefined}>{c.main}</Fit>
             {c.sub && <Fit max={10.5} style={i === 0 ? { color: "#8b93b8" } : undefined}>{c.sub}</Fit>}
@@ -40,7 +42,7 @@ export function PortfolioSummary({ stocks, quotes, onOpen, onOpenToday, fund, on
   const [open, setOpen] = useState(false); // くわしい内わけを開いているか
   const { list, missing, held } = summarize(stocks, quotes);
   const daySums = daySummary(stocks, quotes);
-  const old = new Set(splitFresh(daySums).stale.map((d) => d.currency)); // 新しい取引のない市場は、日付を添える
+  const old = new Set(splitFresh(daySums).stale.map((d) => d.currency)); // 新しい取引がなく、今日の合計に入れていない市場
   const days = Object.fromEntries(daySums.map((d) => [d.currency, d]));
   // 円とドルの両方があるときだけ、参考レートで円にそろえた合計を出す(lib/fx.js)
   const both = list.some((c) => c.currency === "USD") && list.some((c) => c.currency === "JPY");
@@ -53,19 +55,21 @@ export function PortfolioSummary({ stocks, quotes, onOpen, onOpenToday, fund, on
   const combDay = comb ? dayTotalJpy(daySums, fx.rate) : null;
   // 🌳積立を登録していれば、いちばん上に総資産(個別株＋積立)を1行
   const all = fund && fund.items.length ? totalAssets({ stocks, quotes, fund, rate: fx ? fx.rate : null }) : null;
+  const inDay = (cur) => !old.has(cur) && !(cur === "USD" && all && all.noRate), many = list.length + (all ? 1 : 0) > 1; // 1つしか無いときは、光らせて区別する必要がない
+  const dayCell = (d, cur, on) => ({ main: fmtMoney(d.pnl, cur, true), sub: `${fmtDayPct(d.pct)}${d.date ? `（${+d.date.slice(5, 7)}/${+d.date.slice(8, 10)}${on ? "" : "・前回"}）` : ""}`, color: on ? (d.pnl < 0 ? MINUS : PLUS) : OFF, lit: on && many, onClick: onOpenToday });
   const top = all && (
     <div data-total-line role="button" onClick={(e) => { e.stopPropagation(); onOpenTotal(); }} style={{ cursor: "pointer", display: "grid", gridTemplateColumns: "auto minmax(0,1fr) auto", gap: 10, alignItems: "baseline", paddingBottom: 6, marginBottom: 6, borderBottom: "1px solid #2a3050" }}>
       <span style={{ fontSize: 10.5, color: "#5eead4", fontWeight: 700 }}>{TOTAL}</span><Fit max={18} style={{ fontFamily: mono, color: "#f2f4ff" }}>{fmtMoney(all.value, "JPY")}</Fit>
-      <span style={{ fontSize: 10.5, color: "#8b93b8" }}>{all.noRate ? "ドル株を除く ›" : "個別株＋積立 ›"}</span>
+      {daySums.length || !held ? <span data-total-day role="button" onClick={(e) => { e.stopPropagation(); onOpenToday(); }} style={{ fontSize: 10.5, color: "#8b93b8", textAlign: "right", whiteSpace: "nowrap" }}>{all.noRate ? "ドル株を除く " : "今日 "}<b style={{ fontSize: 13, color: signCol(all.day), ...glow(all.day < 0 ? MINUS : PLUS) }}>{fmtMoney(all.day, "JPY", true)}</b> ›</span> : <span style={{ fontSize: 10.5, color: "#8b93b8" }}>個別株＋積立 ›</span>}
     </div>
   );
   if (held === 0 && !all) return null;
   // 🌳 積立の行。基準価額は夜に決まるので、いつのぶんかを添える
-  const fd = all ? { pct: fund.value > fund.dayPnl ? (fund.dayPnl / (fund.value - fund.dayPnl)) * 100 : 0, md: fund.date ? `${+fund.date.slice(5, 7)}/${+fund.date.slice(8, 10)}` : "" } : null;
+  const fd = all ? { pct: fund.value > fund.dayPnl ? (fund.dayPnl / (fund.value - fund.dayPnl)) * 100 : 0 } : null;
   const fundRow = all && { key: "fund", cells: [
     { main: fmtMoney(fund.value, "JPY"), top: FUND, onClick: onOpenFund },
     { main: fmtMoney(fund.pnl, "JPY", true), sub: fmtPct(fund.cost > 0 ? (fund.pnl / fund.cost) * 100 : 0), color: fund.pnl >= 0 ? PLUS : MINUS, onClick: onOpenFund },
-    { main: fmtMoney(fund.dayPnl, "JPY", true), sub: `${fmtDayPct(fd.pct)}${fd.md ? `（${fd.md}）` : ""}`, color: fund.dayPnl < 0 ? MINUS : PLUS, onClick: onOpenToday },
+    dayCell({ pnl: fund.dayPnl, pct: fd.pct, date: fund.date }, "JPY", all.dayIn),
   ] };
   // ふだんは通貨ごとに1行(評価額・含み損益・今日)。▼で従来のくわしい表示
   if (!open) return (
@@ -74,7 +78,7 @@ export function PortfolioSummary({ stocks, quotes, onOpen, onOpenToday, fund, on
       rows={[...list.map((c) => { const d = days[c.currency]; return { key: c.currency, cells: [
         { main: fmtMoney(c.value, c.currency), top: all || list.length > 1 ? MARKET[c.currency] : "", onClick: onOpen },
         { main: fmtMoney(c.pnl, c.currency, true), sub: fmtPct(c.pct), color: c.pnl >= 0 ? PLUS : MINUS, onClick: onOpen },
-        { main: d ? fmtMoney(d.pnl, c.currency, true) : "—", sub: d ? `${fmtDayPct(d.pct)}${old.has(c.currency) ? `（${+d.date.slice(5, 7)}/${+d.date.slice(8, 10)}）` : ""}` : "", color: d && d.pnl < 0 ? MINUS : PLUS, onClick: onOpenToday },
+        d ? dayCell(d, c.currency, inDay(c.currency)) : { main: "—", color: OFF, onClick: onOpenToday },
       ] }; }), ...(fundRow ? [fundRow] : [])]} />
   );
   /* 開いたとき: 個別株の合計(日本株＋米国株) → 日本株 → 米国株 → 積立。
@@ -85,7 +89,7 @@ export function PortfolioSummary({ stocks, quotes, onOpen, onOpenToday, fund, on
       <Fit max={18} style={{ fontFamily: mono, color: "#f2f4ff" }}>{fmtMoney(value, cur)}</Fit>
       <Row label="含み損益（取得額比）" color={signCol(pnl)}>{`${fmtMoney(pnl, cur, true)}（${fmtPct(pct)}）`}</Row>
       <Row label="取得額">{fmtMoney(cost, cur)}</Row>
-      {day && <Row label={day.label} color={signCol(day.pnl)}>{`${fmtMoney(day.pnl, cur, true)}（${fmtDayPct(day.pct)}）`}</Row>}
+      {day && <Row label={`${day.label}${day.off ? "・前回" : ""}`} color={day.off ? OFF : signCol(day.pnl)}>{`${fmtMoney(day.pnl, cur, true)}（${fmtDayPct(day.pct)}）`}</Row>}
       {extra}
     </div>
   );
@@ -105,8 +109,8 @@ export function PortfolioSummary({ stocks, quotes, onOpen, onOpenToday, fund, on
       {list.length === 0 && held > 0 && <div style={{ fontSize: 12, color: "#8088ad", marginTop: 4 }}>参考株価を取得中…</div>}
       {comb && block({ key: "stocks", label: STOCKS, value: comb.value, cur: "JPY", pnl: comb.pnl, pct: comb.pct, cost: comb.cost, first: true, onClick: onOpen, day: combDay && { ...combDay, label: "直近の増減" },
         extra: <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 3, lineHeight: 1.6 }}>{MARKET.JPY}＋{MARKET.USD}・円換算{combDay ? `（${combDay.dates} の値動き）` : ""}。{combDay && combDay.note ? `${combDay.note}。` : ""}1ドル＝{fx.rate.toFixed(2)}円（{ymd(fx.date)} {fx.time}・遅延）で、取得額も今のレートで直した目安です</div> })}
-      {list.map((c, i) => { const d = days[c.currency]; return block({ key: c.currency, label: MARKET[c.currency] || c.currency, value: c.value, cur: c.currency, pnl: c.pnl, pct: c.pct, cost: c.cost, first: !comb && i === 0, onClick: onOpen, day: d && { ...d, label: dayLabel(d.date) }, extra: <>{c.build > 0 && <><Row label="うち⚖️信用の含み損益" color={signCol(c.mPnl)}>{fmtMoney(c.mPnl, c.currency, true)}</Row><Row label="⚖️信用の建玉（別）">{fmtMoney(c.build, c.currency)}</Row></>}{tug(c)}</> }); })}
-      {all && block({ key: "fund", label: FUND, value: fund.value, cur: "JPY", pnl: fund.pnl, pct: fund.cost > 0 ? (fund.pnl / fund.cost) * 100 : 0, cost: fund.cost, first: !list.length, onClick: onOpenFund, day: { pnl: fund.dayPnl, pct: fd.pct, label: dayLabel(fund.date) } })}
+      {list.map((c, i) => { const d = days[c.currency]; return block({ key: c.currency, label: MARKET[c.currency] || c.currency, value: c.value, cur: c.currency, pnl: c.pnl, pct: c.pct, cost: c.cost, first: !comb && i === 0, onClick: onOpen, day: d && { ...d, label: dayLabel(d.date), off: !inDay(c.currency) }, extra: <>{c.build > 0 && <><Row label="うち⚖️信用の含み損益" color={signCol(c.mPnl)}>{fmtMoney(c.mPnl, c.currency, true)}</Row><Row label="⚖️信用の建玉（別）">{fmtMoney(c.build, c.currency)}</Row></>}{tug(c)}</> }); })}
+      {all && block({ key: "fund", label: FUND, value: fund.value, cur: "JPY", pnl: fund.pnl, pct: fund.cost > 0 ? (fund.pnl / fund.cost) * 100 : 0, cost: fund.cost, first: !list.length, onClick: onOpenFund, day: { pnl: fund.dayPnl, pct: fd.pct, label: dayLabel(fund.date), off: !all.dayIn } })}
       <div style={{ fontSize: 10.5, color: "#8088ad", marginTop: 8 }}>
         株価は遅延データ{all ? "、積立は公表された基準価額" : ""}{missing > 0 ? `・株価未取得 ${missing}銘柄` : ""}{list.some((c) => c.build > 0) ? "。信用の建玉は評価額・取得額に入れず、含み損益だけを足しています" : ""}
       </div>
